@@ -1,4 +1,5 @@
 import { importOpenverseAsset, importLocalMediaFile } from "./jai-visual-asset-store.js";
+import { buildProceduralIllustration, rasterizeProceduralScene } from "./jai-procedural-illustrator.js";
 import { easeMotionProgress, interpolateMotionTransform, resolveMotionTransform, resolveLayerMotionChain } from "./jai-2d-motion-engine.js";
 window.JAI2DMotionEngine = { easeMotionProgress, interpolateMotionTransform, resolveMotionTransform, resolveLayerMotionChain };
 import { prepareVisualAsset, prepareVisualSequence, drawPreparedVisualNow, awaitPreparedVisualFrame } from "./jai-media-renderer.js";
@@ -37,7 +38,7 @@ function visualTerms(value) {
 }
 async function autoAssignShotAssets(shots) {
   const list=Array.isArray(shots)?shots:[];
-  const report={provider:"Openverse",attempted:0,assigned:0,skipped:0,errors:[]};
+  const report={provider:"Openverse + J.A.I. procedural fallback",attempted:0,assigned:0,proceduralAssigned:0,skipped:0,errors:[]};
   for(let index=0;index<list.length;index++){
     const shot=list[index],shotId=String(shot?.shot_id||"");
     if(!shotId||window.jaiVisualAssignments?.[shotId]?.prepared){report.skipped++;continue;}
@@ -56,7 +57,16 @@ async function autoAssignShotAssets(shots) {
         return {asset,score:overlap/Math.max(1,Math.min(5,shotSet.size))};
       }).sort((a,b)=>b.score-a.score);
       const match=ranked.find(item=>item.score>=0.35 && ["cc0","pdm","by"].includes(String(item.asset.license||"").toLowerCase()));
-      if(!match){report.skipped++;continue;}
+      if(!match){
+        const scene=buildProceduralIllustration(shot);
+        const png=await rasterizeProceduralScene(scene);
+        const file=new File([png],"jai-"+shotId.replace(/[^a-zA-Z0-9_-]/g,"-")+".png",{type:"image/png"});
+        const stored=await importLocalMediaFile(file);
+        const prepared=await prepareVisualAsset(stored);
+        document.dispatchEvent(new CustomEvent("jai:visual-asset-ready",{detail:{asset:stored,prepared,autoAssignShotId:shotId,visualProducer:"procedural-2d"}}));
+        report.proceduralAssigned++;
+        continue;
+      }
       const stored=await importOpenverseAsset(match.asset);
       const prepared=await prepareVisualAsset(stored);
       document.dispatchEvent(new CustomEvent("jai:visual-asset-ready",{detail:{asset:stored,prepared,autoAssignShotId:shotId}}));
