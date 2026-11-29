@@ -188,8 +188,40 @@ try {
       audioDuration: 12,
       audioSampleRate: 24000,
       audioEdit: { trimStart: 0, trimEnd: 12, gain: 1 },
-      captions: [{ start: 0, end: 1, text: "Subtítulo restaurado" }]
+      captions: [{ start: 0, end: 1, text: "Subtítulo restaurado" }],
+      shotPlan: [{
+        shot_id: "browser-test-shot-0",
+        scene_index: 0,
+        procedural_layer_asset_ids: ["browser-layer-environment", "browser-layer-subject", "browser-layer-title"]
+      }]
     });
+    const mediaDb = await new Promise((resolve, reject) => {
+      const request = indexedDB.open("jai-visual-assets-v2", 1);
+      request.onupgradeneeded = () => request.result.createObjectStore("media", { keyPath: "asset_id" });
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const layerRecords = await Promise.all(["#18324a", "#16a6b5", "#f2b66d"].map(async (color, index) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 96; canvas.height = 96;
+      const context = canvas.getContext("2d");
+      context.fillStyle = color; context.fillRect(0, 0, 96, 96);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+      return {
+        asset_id: ["browser-layer-environment", "browser-layer-subject", "browser-layer-title"][index],
+        blob, mime_type: "image/png", width: 96, height: 96,
+        sha256: "fixture-layer-sha256-" + index,
+        title: "Browser fixture layer " + index
+      };
+    }));
+    await new Promise((resolve, reject) => {
+      const tx = mediaDb.transaction("media", "readwrite");
+      for (const record of layerRecords) tx.objectStore("media").put(record);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error || new Error("No se pudieron guardar las capas fixture."));
+    });
+    mediaDb.close();
     localStorage.setItem("jaiProjects", JSON.stringify([project]));
   }, uiProject);
   await page.reload({ waitUntil: "domcontentloaded" });
