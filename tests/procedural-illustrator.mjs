@@ -22,5 +22,5 @@ for(const [shot,kind] of cases){
 }
 const hostile=buildProceduralIllustration({subject:"Router",on_screen_text:'<script>alert("x")</script>'});
 assert.doesNotMatch(hostile.svg,/<script>/);
-assert.match(hostile.svg,/&lt;script&gt;/);
+assert.match(hostile.svg,/&lt;\/script&gt;/);
 console.log("Procedural 2D illustration templates, 9:16 composition, separated layers and XML escaping: PASS");
