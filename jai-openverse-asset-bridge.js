@@ -39,13 +39,21 @@ function visualTerms(value) {
 async function autoAssignShotAssets(shots) {
   const list=Array.isArray(shots)?shots:[];
   const report={provider:"Openverse + J.A.I. procedural fallback",attempted:0,assigned:0,proceduralAssigned:0,skipped:0,errors:[]};
+  async function assignProcedural(shot,shotId){
+    const scene=buildProceduralIllustration(shot);
+    const png=await rasterizeProceduralScene(scene);
+    const file=new File([png],"jai-"+shotId.replace(/[^a-zA-Z0-9_-]/g,"-")+".png",{type:"image/png"});
+    const stored=await importLocalMediaFile(file);
+    const prepared=await prepareVisualAsset(stored);
+    document.dispatchEvent(new CustomEvent("jai:visual-asset-ready",{detail:{asset:stored,prepared,autoAssignShotId:shotId,visualProducer:"procedural-2d"}}));
+  }
   for(let index=0;index<list.length;index++){
     const shot=list[index],shotId=String(shot?.shot_id||"");
     if(!shotId||window.jaiVisualAssignments?.[shotId]?.prepared){report.skipped++;continue;}
     const concepts=[shot.subject,shot.visual_subject,shot.visual_state,shot.visual_action,shot.visual_composition,shot.setting,shot.environment,shot.background,shot.location,shot.on_screen_text,shot.continuity_anchor,shot.visual_prompt_en].filter(Boolean).join(" ");
     const terms=[...new Set(visualTerms(concepts))];
     const query=terms.slice(0,7).join(" ");
-    if(query.length<3){report.skipped++;continue;}
+    if(query.length<3){await assignProcedural(shot,shotId);report.proceduralAssigned++;continue;}
     report.attempted++;
     try{
       const response=await fetch(API_BASE+"/api/search-visual-assets",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query})});
@@ -57,16 +65,7 @@ async function autoAssignShotAssets(shots) {
         return {asset,score:overlap/Math.max(1,Math.min(5,shotSet.size))};
       }).sort((a,b)=>b.score-a.score);
       const match=ranked.find(item=>item.score>=0.35 && ["cc0","pdm","by"].includes(String(item.asset.license||"").toLowerCase()));
-      if(!match){
-        const scene=buildProceduralIllustration(shot);
-        const png=await rasterizeProceduralScene(scene);
-        const file=new File([png],"jai-"+shotId.replace(/[^a-zA-Z0-9_-]/g,"-")+".png",{type:"image/png"});
-        const stored=await importLocalMediaFile(file);
-        const prepared=await prepareVisualAsset(stored);
-        document.dispatchEvent(new CustomEvent("jai:visual-asset-ready",{detail:{asset:stored,prepared,autoAssignShotId:shotId,visualProducer:"procedural-2d"}}));
-        report.proceduralAssigned++;
-        continue;
-      }
+if(!match){await assignProcedural(shot,shotId);report.proceduralAssigned++;continue;}
       const stored=await importOpenverseAsset(match.asset);
       const prepared=await prepareVisualAsset(stored);
       document.dispatchEvent(new CustomEvent("jai:visual-asset-ready",{detail:{asset:stored,prepared,autoAssignShotId:shotId}}));
@@ -74,7 +73,7 @@ async function autoAssignShotAssets(shots) {
       if(!library.some(item=>item.id===match.asset.id))library.unshift(match.asset);
       saveLibrary(library);
       report.assigned++;
-    }catch(error){report.errors.push({shot_id:shotId,message:String(error?.message||error).slice(0,180)});}
+    }catch(error){try{await assignProcedural(shot,shotId);report.proceduralAssigned++;}catch(fallbackError){report.errors.push({shot_id:shotId,message:String(error?.message||error).slice(0,120),fallback:String(fallbackError?.message||fallbackError).slice(0,120)});}}
   }
   const saved=document.getElementById("jaiAssetSaved");if(saved)renderLibrary(saved);
   return report;
