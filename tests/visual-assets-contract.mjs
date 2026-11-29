@@ -53,5 +53,7 @@ assert.match(procedural, /rasterizeProceduralScene/);
 assert.match(bridge, /buildProceduralIllustration/);
 assert.match(bridge, /proceduralAssigned/);
 assert.match(bridge, /visualProducer:"procedural-2d"/);
-assert.match(bridge, /new File\(\[png\]/);\nassert.match(renderer, /assignedCount<currentShotPlan.length/, "The visuals stage may continue only when every shot has either a valid base visual or an assigned local asset");\nassert.match(renderer, /procedural-2d-fallback/, "The orchestrator must report when procedural art substitutes for the vector preview");
+assert.match(bridge, /new File\(\[png\]/);
+assert.match(renderer, /assignedCount<currentShotPlan.length/, "The visuals stage may continue only when every shot has either a valid base visual or an assigned local asset");
+assert.match(renderer, /procedural-2d-fallback/, "The orchestrator must report when procedural art substitutes for the vector preview");
 console.log("Procedural visual fallback is wired to local asset storage and automatic shot assignment: PASS");
