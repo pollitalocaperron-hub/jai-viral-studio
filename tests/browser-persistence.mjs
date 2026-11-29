@@ -179,7 +179,12 @@ try {
   }, uiProject);
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "Cargar" }).click();
-  await page.waitForFunction(() => document.querySelector("#status")?.textContent.includes("Proyecto restaurado con"), null, { timeout: 10000 });
+  await page.waitForFunction(() => {
+    const status = document.querySelector("#status")?.textContent || "";
+    return status.includes("Proyecto restaurado con") || status.includes("No se pudo recuperar el proyecto completo") || status.includes("La sesión cambió") || status.includes("Espera a que termine");
+  }, null, { timeout: 15000 });
+  const recoveryStatus = await page.locator("#status").innerText();
+  assert.match(recoveryStatus, /Proyecto restaurado con/, "Project restore failed: " + recoveryStatus);
   assert.equal(await page.locator("#topic").inputValue(), uiProject.topic);
   assert.equal(await page.locator("#script").innerText(), "Guion persistido");
   assert.equal(await page.locator("#kokoroAudio").isVisible(), true);
