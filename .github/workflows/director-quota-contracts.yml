@@ -24,6 +24,10 @@ jobs:
       - run: npx playwright install --with-deps chrome
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: npm run test:api
+      - name: Test locked visual style and automatic asset assignment
+        run: npm run test:visual-assets
+      - name: Test layered procedural 2D illustration producer
+        run: npm run test:procedural-illustrator
       - name: Test keyframed 2D motion and character rig propagation
         run: npm run test:2d-motion
       - name: Run production orchestrator recovery contracts
