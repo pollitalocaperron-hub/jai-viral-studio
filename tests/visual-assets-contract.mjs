@@ -62,3 +62,8 @@ assert.match(renderer, /function drawProceduralLayerStack/);
 assert.match(renderer, /drawProceduralLayerStack\(ctx,w,h,assigned\.preparedLayers,p\)/, "Procedural environment, subject and title must be drawn as independent prepared layers");
 assert.match(renderer, /procedural_layer_asset_ids/, "Procedural layer asset identifiers must be attached to the shot metadata");
 console.log("Procedural visual fallback is wired to local asset storage and automatic shot assignment: PASS");
+
+assert.match(bridge, /getStoredAsset/,"Persisted visual layers must be read back from IndexedDB");
+assert.match(bridge, /restoreProceduralLayerAssignments/,"The bridge must reconstruct procedural layer stacks after reload");
+assert.match(renderer, /layerRecovery=await window\.JAIAutoVisualAssets\?\.restoreProceduralLayerAssignments/,"Project recovery must await restored layers before rendering");
+console.log("Procedural layer IndexedDB recovery contract: PASS");
