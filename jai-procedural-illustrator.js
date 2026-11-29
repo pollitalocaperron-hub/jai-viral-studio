@@ -79,3 +79,8 @@ export async function renderProceduralIllustration(shot={}) {
   }
   return {...scene,layers,rendered:true,source:"procedural-vector"};
 }
+
+export async function rasterizeProceduralScene(scene) {
+  if(!scene?.svg)throw new Error("La escena procedural no contiene SVG.");
+  return rasterizeProceduralLayer({svg:scene.svg});
+}
