@@ -6,15 +6,30 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const html = fs.readFileSync(path.join(root, "index.html"));
+const contentTypes = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png"
+};
 const server = http.createServer((req, res) => {
-  if (req.url === "/" || req.url === "/index.html") {
-    res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-    res.end(html);
-    return;
+  let pathname;
+  try { pathname = decodeURIComponent(new URL(req.url, "http://127.0.0.1").pathname); }
+  catch { res.writeHead(400); res.end("Bad request"); return; }
+  const relativePath = pathname === "/" ? "index.html" : pathname.replace(/^\\/+/, "");
+  const filePath = path.resolve(root, relativePath);
+  if (filePath !== root && !filePath.startsWith(root + path.sep)) {
+    res.writeHead(403); res.end("Forbidden"); return;
   }
-  res.writeHead(404);
-  res.end("Not found");
+  let stat;
+  try { stat = fs.statSync(filePath); }
+  catch { res.writeHead(404); res.end("Not found"); return; }
+  if (!stat.isFile()) { res.writeHead(404); res.end("Not found"); return; }
+  res.writeHead(200, { "content-type": contentTypes[path.extname(filePath)] || "application/octet-stream" });
+  fs.createReadStream(filePath).pipe(res);
 });
 
 await new Promise((resolve) => server.listen(4173, "127.0.0.1", resolve));
