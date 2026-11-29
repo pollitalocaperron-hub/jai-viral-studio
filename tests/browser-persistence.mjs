@@ -232,6 +232,21 @@ try {
   }, null, { timeout: 15000 });
   const recoveryStatus = await page.locator("#status").innerText();
   assert.match(recoveryStatus, /Proyecto restaurado con/, "Project restore failed: " + recoveryStatus);
+  const restoredLayerState = await page.evaluate(() => {
+    const assignment = window.jaiVisualAssignments?.["browser-test-shot-0"];
+    return {
+      count: assignment?.preparedLayers?.length || 0,
+      roles: assignment?.preparedLayers?.map(layer => layer.role) || [],
+      decoded: assignment?.preparedLayers?.every(layer => layer.prepared?.image?.naturalWidth === 96 && layer.prepared?.image?.naturalHeight === 96) || false,
+      producer: assignment?.visualProducer || null
+    };
+  });
+  assert.deepEqual(restoredLayerState, {
+    count: 3,
+    roles: ["environment", "subject", "title"],
+    decoded: true,
+    producer: "procedural-2d-layer-stack-restored"
+  }, "All three IndexedDB-backed procedural layers must be restored and decoded after a full page reload");
   assert.equal(await page.locator("#topic").inputValue(), uiProject.topic);
   assert.equal(await page.locator("#script").innerText(), "Guion persistido");
   assert.equal(await page.locator("#kokoroAudio").isVisible(), true);
