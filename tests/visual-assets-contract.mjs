@@ -47,3 +47,11 @@ assert.match(renderer, /if\(detail\.autoAssignShotId\)/, "Automatic assignments 
 assert.match(renderer, /scheduleJaiAutosave\(\)/, "Automatic assignments must persist the project");
 assert.match(bridge, /IndexedDB/);
 console.log("Locked style, character bible and visual asset library contracts: PASS");
+
+const procedural = readFileSync(new URL("../jai-procedural-illustrator.js", import.meta.url), "utf8");
+assert.match(procedural, /rasterizeProceduralScene/);
+assert.match(bridge, /buildProceduralIllustration/);
+assert.match(bridge, /proceduralAssigned/);
+assert.match(bridge, /visualProducer:"procedural-2d"/);
+assert.match(bridge, /new File\(\[png\]/);
+console.log("Procedural visual fallback is wired to local asset storage and automatic shot assignment: PASS");
