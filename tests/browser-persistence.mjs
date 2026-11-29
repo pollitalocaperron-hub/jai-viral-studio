@@ -192,6 +192,10 @@ try {
       shotPlan: [{
         shot_id: "browser-test-shot-0",
         scene_index: 0,
+        start_seconds: 0,
+        end_seconds: 3,
+        layers: [],
+        animation_steps: [],
         procedural_layer_asset_ids: ["browser-layer-environment", "browser-layer-subject", "browser-layer-title"]
       }]
     });
