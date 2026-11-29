@@ -17,6 +17,7 @@ for(const [shot,kind] of cases){
   assert.equal(scene.aspect_ratio,"9:16");
   assert.equal(scene.layers.length,3);
   assert.deepEqual(scene.layers.map(layer=>layer.role),["environment","subject","title"]);
+  for(const layer of scene.layers)assert.match(layer.svg,/id="glow"/,`${layer.role} layer must carry its own filter definitions when rasterized independently`);
   assert.match(scene.svg,/viewBox="0 0 720 1280"/);
   assert.match(scene.svg,/linearGradient/);
 }
