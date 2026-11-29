@@ -9,11 +9,11 @@ function words(shot) {
   return [shot?.subject,shot?.visual_subject,shot?.visual_action,shot?.visual_state,shot?.setting,shot?.environment,shot?.visual_prompt_en,shot?.on_screen_text,shot?.description].filter(Boolean).join(" ").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
 }
 function svgWrap(content, label="J.A.I. 2D illustration") {
-  const sharedFilters=`<defs></defs>`;
+  const sharedFilters=`<defs><filter id="glow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}" role="img" aria-label="${escapeXml(label)}">${sharedFilters}${content}</svg>`;
 }
 function background() {
-  return `<defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="${C.navy2}"/><stop offset="1" stop-color="${C.navy}"/></linearGradient><linearGradient id="wood" x2="1" y2="1"><stop stop-color="#C58A56"/><stop offset="1" stop-color="${C.wood}"/></linearGradient><filter id="glow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse"><path d="M48 0H0V48" fill="none" stroke="${C.cyan}" stroke-opacity=".09" stroke-width="1"/></pattern></defs><rect width="720" height="1280" fill="url(#bg)"/><rect width="720" height="1280" fill="url(#grid)"/><path d="M-80 900C120 680 230 1110 430 870S680 760 820 890" fill="none" stroke="${C.cyan}" stroke-opacity=".16" stroke-width="5" filter="url(#glow)"/><path d="M0 1040H720" stroke="${C.wood}" stroke-opacity=".35" stroke-width="3"/>`;
+  return `<defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="${C.navy2}"/><stop offset="1" stop-color="${C.navy}"/></linearGradient><linearGradient id="wood" x2="1" y2="1"><stop stop-color="#C58A56"/><stop offset="1" stop-color="${C.wood}"/></linearGradient><pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse"><path d="M48 0H0V48" fill="none" stroke="${C.cyan}" stroke-opacity=".09" stroke-width="1"/></pattern></defs><rect width="720" height="1280" fill="url(#bg)"/><rect width="720" height="1280" fill="url(#grid)"/><path d="M-80 900C120 680 230 1110 430 870S680 760 820 890" fill="none" stroke="${C.cyan}" stroke-opacity=".16" stroke-width="5" filter="url(#glow)"/><path d="M0 1040H720" stroke="${C.wood}" stroke-opacity=".35" stroke-width="3"/>`;
 }
 function titleLayer(title, kicker) {
   const safeTitle=escapeXml(String(title||"IDEA EN MOVIMIENTO").slice(0,72));
