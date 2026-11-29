@@ -1,5 +1,5 @@
 import { importOpenverseAsset, importLocalMediaFile } from "./jai-visual-asset-store.js";
-import { buildProceduralIllustration, rasterizeProceduralScene } from "./jai-procedural-illustrator.js";
+import { renderProceduralIllustration } from "./jai-procedural-illustrator.js";
 import { easeMotionProgress, interpolateMotionTransform, resolveMotionTransform, resolveLayerMotionChain } from "./jai-2d-motion-engine.js";
 window.JAI2DMotionEngine = { easeMotionProgress, interpolateMotionTransform, resolveMotionTransform, resolveLayerMotionChain };
 import { prepareVisualAsset, prepareVisualSequence, drawPreparedVisualNow, awaitPreparedVisualFrame } from "./jai-media-renderer.js";
@@ -40,12 +40,15 @@ async function autoAssignShotAssets(shots) {
   const list=Array.isArray(shots)?shots:[];
   const report={provider:"Openverse + J.A.I. procedural fallback",attempted:0,assigned:0,proceduralAssigned:0,skipped:0,errors:[]};
   async function assignProcedural(shot,shotId){
-    const scene=buildProceduralIllustration(shot);
-    const png=await rasterizeProceduralScene(scene);
-    const file=new File([png],"jai-"+shotId.replace(/[^a-zA-Z0-9_-]/g,"-")+".png",{type:"image/png"});
-    const stored=await importLocalMediaFile(file);
-    const prepared=await prepareVisualAsset(stored);
-    document.dispatchEvent(new CustomEvent("jai:visual-asset-ready",{detail:{asset:stored,prepared,autoAssignShotId:shotId,visualProducer:"procedural-2d"}}));
+    const scene=await renderProceduralIllustration(shot);
+    const preparedLayers=[];
+    for(const layer of scene.layers){
+      const file=new File([layer.blob],"jai-"+shotId.replace(/[^a-zA-Z0-9_-]/g,"-")+"-"+layer.id+".png",{type:"image/png"});
+      const stored=await importLocalMediaFile(file);
+      preparedLayers.push({id:layer.id,role:layer.role,z:layer.z,asset:stored,prepared:await prepareVisualAsset(stored)});
+    }
+    const asset={asset_id:"procedural-"+shotId,title:"Ilustración procedural 2D · "+shotId,mime_type:"image/png",sha256:preparedLayers.map(layer=>layer.asset.sha256)};
+    document.dispatchEvent(new CustomEvent("jai:visual-asset-ready",{detail:{asset,preparedLayers,autoAssignShotId:shotId,visualProducer:"procedural-2d-layer-stack"}}));
   }
   for(let index=0;index<list.length;index++){
     const shot=list[index],shotId=String(shot?.shot_id||"");
