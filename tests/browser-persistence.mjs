@@ -19,7 +19,7 @@ const server = http.createServer((req, res) => {
   let pathname;
   try { pathname = decodeURIComponent(new URL(req.url, "http://127.0.0.1").pathname); }
   catch { res.writeHead(400); res.end("Bad request"); return; }
-  const relativePath = pathname === "/" ? "index.html" : pathname.replace(/^\\/+/, "");
+  const relativePath = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
   const filePath = path.resolve(root, relativePath);
   if (filePath !== root && !filePath.startsWith(root + path.sep)) {
     res.writeHead(403); res.end("Forbidden"); return;
