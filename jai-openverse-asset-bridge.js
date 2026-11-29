@@ -102,7 +102,7 @@ async function restoreProceduralLayerAssignments(shots){
  return {restored,missing};
 }
 window.JAIAutoVisualAssets={assignShotAssets:autoAssignShotAssets,restoreProceduralLayerAssignments};
-window.dispatchEvent(new Event("jai:visual-asset-store-ready"));
+document.dispatchEvent(new Event("jai:visual-asset-store-ready"));
 function init() {
   const studio = $("visualStudio");
   if (!studio || $("jaiAssetLibrary")) return;
