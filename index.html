@@ -1268,6 +1268,7 @@ document.addEventListener("jai:visual-asset-ready",event=>{
 function drawProceduralLayerStack(ctx,w,h,stack,progress){
  if(!Array.isArray(stack)||stack.length<3)return false;
  const p=Math.max(0,Math.min(1,Number(progress)||0)),ordered=stack.slice().sort((a,b)=>(Number(a.z)||0)-(Number(b.z)||0));
+ if(!ordered.every(entry=>entry?.prepared?.image))return false;
  ctx.save();ctx.scale(w/720,h/1280);
  for(const entry of ordered){
   const image=entry?.prepared?.image;if(!image)return false;
