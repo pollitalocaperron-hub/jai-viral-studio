@@ -1,4 +1,4 @@
-import { importOpenverseAsset, importLocalMediaFile } from "./jai-visual-asset-store.js";
+import { importOpenverseAsset, importLocalMediaFile, getStoredAsset } from "./jai-visual-asset-store.js";
 import { renderProceduralIllustration } from "./jai-procedural-illustrator.js";
 import { easeMotionProgress, interpolateMotionTransform, resolveMotionTransform, resolveLayerMotionChain } from "./jai-2d-motion-engine.js";
 window.JAI2DMotionEngine = { easeMotionProgress, interpolateMotionTransform, resolveMotionTransform, resolveLayerMotionChain };
@@ -81,7 +81,28 @@ if(!match){await assignProcedural(shot,shotId);report.proceduralAssigned++;conti
   const saved=document.getElementById("jaiAssetSaved");if(saved)renderLibrary(saved);
   return report;
 }
-window.JAIAutoVisualAssets={assignShotAssets:autoAssignShotAssets};
+async function restoreProceduralLayerAssignments(shots){
+ const restored=[],missing=[];
+ for(const shot of Array.isArray(shots)?shots:[]){
+  const shotId=String(shot?.shot_id||""),ids=Array.isArray(shot?.procedural_layer_asset_ids)?shot.procedural_layer_asset_ids:[];
+  if(!shotId||ids.length!==3)continue;
+  const records=await Promise.all(ids.map(id=>getStoredAsset(String(id))));
+  if(records.some(record=>!record?.blob)){missing.push(shotId);continue;}
+  const roles=["environment","subject","title"],preparedLayers=[];
+  for(let index=0;index<records.length;index++){
+   const asset=records[index];
+   if(!String(asset.mime_type||asset.blob.type).startsWith("image/"))throw new Error("La capa "+roles[index]+" de "+shotId+" no es una imagen.");
+   const prepared=await prepareVisualAsset(asset);
+   preparedLayers.push({id:roles[index],role:roles[index],z:[0,20,30][index],asset,prepared});
+  }
+  const asset={asset_id:"procedural-"+shotId,title:"Ilustración procedural 2D · "+shotId,mime_type:"image/png",sha256:preparedLayers.map(layer=>layer.asset.sha256)};
+  document.dispatchEvent(new CustomEvent("jai:visual-asset-ready",{detail:{asset,preparedLayers,autoAssignShotId:shotId,visualProducer:"procedural-2d-layer-stack-restored"}}));
+  restored.push(shotId);
+ }
+ return {restored,missing};
+}
+window.JAIAutoVisualAssets={assignShotAssets:autoAssignShotAssets,restoreProceduralLayerAssignments};
+window.dispatchEvent(new Event("jai:visual-asset-store-ready"));
 function init() {
   const studio = $("visualStudio");
   if (!studio || $("jaiAssetLibrary")) return;
