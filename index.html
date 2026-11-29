@@ -1227,15 +1227,16 @@ function drawReferenceSubtitle(ctx,text,w,h,profile){
 }
 window.jaiVisualAssignments=window.jaiVisualAssignments||Object.create(null);
 document.addEventListener("jai:visual-asset-ready",event=>{
- const detail=event.detail||{},asset=detail.asset,prepared=detail.prepared;
- if(!asset||!prepared||!Array.isArray(currentShotPlan)||!currentShotPlan.length)return;
+ const detail=event.detail||{},asset=detail.asset,prepared=detail.prepared,preparedLayers=Array.isArray(detail.preparedLayers)?detail.preparedLayers:null;
+ if(!asset||(!prepared&&(!preparedLayers||preparedLayers.length<3))||!Array.isArray(currentShotPlan)||!currentShotPlan.length)return;
  const host=$("visualScenes");if(!host)return;
  if(detail.autoAssignShotId){
   const shotId=String(detail.autoAssignShotId),shot=currentShotPlan.find(item=>String(item.shot_id)===shotId);
   if(!shot)return;
-  window.jaiVisualAssignments[shotId]={asset,prepared};
-  shot.visual_asset_id=asset.asset_id;shot.visual_source_type=prepared.source_type;
-  if(Array.isArray(timelineState.items))timelineState.items.forEach(item=>{if(String(item.shot_id)===shotId)item.mediaAsset=prepared;});
+  window.jaiVisualAssignments[shotId]={asset,prepared,preparedLayers};
+  shot.visual_asset_id=asset.asset_id;shot.visual_source_type=prepared?.source_type||"procedural_layer_stack";
+  if(preparedLayers)shot.procedural_layer_asset_ids=preparedLayers.map(layer=>layer.asset.asset_id);
+  if(Array.isArray(timelineState.items))timelineState.items.forEach(item=>{if(String(item.shot_id)===shotId&&prepared)item.mediaAsset=prepared;});
   if(typeof stopTimelinePreview==="function")stopTimelinePreview("");
   if(typeof renderTimeline==="function")renderTimeline();
   if(typeof updateRenderGate==="function")updateRenderGate();
@@ -1264,14 +1265,36 @@ document.addEventListener("jai:visual-asset-ready",event=>{
  });
  panel.append(title,info,select,assign);host.prepend(panel);panel.scrollIntoView({behavior:"smooth",block:"nearest"});
 });
+function drawProceduralLayerStack(ctx,w,h,stack,progress){
+ if(!Array.isArray(stack)||stack.length<3)return false;
+ const p=Math.max(0,Math.min(1,Number(progress)||0)),ordered=stack.slice().sort((a,b)=>(Number(a.z)||0)-(Number(b.z)||0));
+ ctx.save();ctx.scale(w/720,h/1280);
+ for(const entry of ordered){
+  const image=entry?.prepared?.image;if(!image)return false;
+  const role=String(entry.role||"");
+  const phase=p*Math.PI*2;
+  ctx.save();
+  if(role==="subject"){
+   ctx.translate(360,640);ctx.translate(0,Math.sin(phase)*9);ctx.rotate(Math.sin(phase)*.012);ctx.scale(1+.008*Math.sin(phase),1+.008*Math.sin(phase));ctx.translate(-360,-640);
+  }else if(role==="title"){
+   const reveal=Math.max(0,Math.min(1,p/.18));ctx.globalAlpha=reveal;ctx.translate(0,(1-reveal)*16);
+  }
+  ctx.drawImage(image,0,0,720,1280);
+  ctx.restore();
+ }
+ ctx.restore();return true;
+}
 function drawVideoScene(item,index,progress,audioElapsed=0){
  const ctx=renderCtx,w=renderCanvas.width,h=renderCanvas.height,p=Math.max(0,Math.min(1,Number(progress)||0));
  ctx.clearRect(0,0,w,h);
  const vectorShot=item?.directedShot;
  const assigned=window.jaiVisualAssignments?.[item?.shot_id];
  const hasAssignedMedia=!!(assigned?.prepared&&window.JAIMediaRenderer?.drawPreparedVisualNow);
+ const hasProceduralLayers=Array.isArray(assigned?.preparedLayers)&&assigned.preparedLayers.length>=3;
  const hasVector=!!(vectorShot&&Array.isArray(vectorShot.layers)&&vectorShot.layers.length>=3);
- if(hasAssignedMedia){
+ if(hasProceduralLayers){
+  if(!drawProceduralLayerStack(ctx,w,h,assigned.preparedLayers,p)){ctx.fillStyle="#071326";ctx.fillRect(0,0,w,h);}
+ }else if(hasAssignedMedia){
   const rendered=window.JAIMediaRenderer.drawPreparedVisualNow(ctx,w,h,assigned.prepared,p,{fit:"cover",background:"#071326"});
   if(!rendered&&hasVector)paintVectorShot(ctx,w,h,vectorShot,p);
   else if(!rendered){ctx.fillStyle="#071326";ctx.fillRect(0,0,w,h);}
@@ -1931,7 +1954,7 @@ async function getJaiProductionOrchestrator(){
     let assetReport={attempted:0,assigned:0,proceduralAssigned:0,skipped:currentShotPlan.length,errors:[]};
     for(let wait=0;wait<40&&!window.JAIAutoVisualAssets;wait++)await new Promise(resolve=>setTimeout(resolve,100));
     if(window.JAIAutoVisualAssets?.assignShotAssets)assetReport=await window.JAIAutoVisualAssets.assignShotAssets(currentShotPlan);
-    const assignedCount=currentShotPlan.filter(shot=>window.jaiVisualAssignments?.[shot.shot_id]?.prepared).length;
+    const assignedCount=currentShotPlan.filter(shot=>{const assigned=window.jaiVisualAssignments?.[shot.shot_id];return !!(assigned?.prepared||(Array.isArray(assigned?.preparedLayers)&&assigned.preparedLayers.length>=3));}).length;
     if(!ready&&assignedCount<currentShotPlan.length)throw new Error(baseVisualError||$("visualStatus").textContent||"No se generaron ilustraciones base ni se pudieron asignar recursos alternativos a todas las tomas.");
     if(assetReport.assigned||assetReport.proceduralAssigned)$("visualStatus").textContent="Recursos visuales asignados automáticamente: "+assetReport.assigned+" originales Openverse verificados y "+assetReport.proceduralAssigned+" ilustraciones 2D procedurales locales.";
     else $("visualStatus").textContent="Ilustraciones base 2D listas; no se encontraron recursos Openverse pertinentes.";
