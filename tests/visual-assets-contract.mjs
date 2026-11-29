@@ -50,10 +50,15 @@ console.log("Locked style, character bible and visual asset library contracts: P
 
 const procedural = readFileSync(new URL("../jai-procedural-illustrator.js", import.meta.url), "utf8");
 assert.match(procedural, /rasterizeProceduralScene/);
-assert.match(bridge, /buildProceduralIllustration/);
+assert.match(bridge, /renderProceduralIllustration/);
+assert.match(bridge, /preparedLayers\.push/);
+assert.match(bridge, /visualProducer:"procedural-2d-layer-stack"/);
 assert.match(bridge, /proceduralAssigned/);
 assert.match(bridge, /visualProducer:"procedural-2d"/);
 assert.match(bridge, /new File\(\[png\]/);
 assert.match(renderer, /assignedCount<currentShotPlan.length/, "The visuals stage may continue only when every shot has either a valid base visual or an assigned local asset");
 assert.match(renderer, /procedural-2d-fallback/, "The orchestrator must report when procedural art substitutes for the vector preview");
+assert.match(renderer, /function drawProceduralLayerStack/);
+assert.match(renderer, /drawProceduralLayerStack\(ctx,w,h,assigned\.preparedLayers,p\)/, "Procedural environment, subject and title must be drawn as independent prepared layers");
+assert.match(renderer, /procedural_layer_asset_ids/, "Procedural layer asset identifiers must be attached to the shot metadata");
 console.log("Procedural visual fallback is wired to local asset storage and automatic shot assignment: PASS");
