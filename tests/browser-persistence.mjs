@@ -238,14 +238,14 @@ try {
       count: assignment?.preparedLayers?.length || 0,
       roles: assignment?.preparedLayers?.map(layer => layer.role) || [],
       decoded: assignment?.preparedLayers?.every(layer => layer.prepared?.image?.naturalWidth === 96 && layer.prepared?.image?.naturalHeight === 96) || false,
-      producer: assignment?.visualProducer || null
+      assetId: assignment?.asset?.asset_id || null
     };
   });
   assert.deepEqual(restoredLayerState, {
     count: 3,
     roles: ["environment", "subject", "title"],
     decoded: true,
-    producer: "procedural-2d-layer-stack-restored"
+    assetId: "procedural-browser-test-shot-0"
   }, "All three IndexedDB-backed procedural layers must be restored and decoded after a full page reload");
   assert.equal(await page.locator("#topic").inputValue(), uiProject.topic);
   assert.equal(await page.locator("#script").innerText(), "Guion persistido");
