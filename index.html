@@ -157,7 +157,7 @@ let jaiAutosaveTimer=null,jaiAutosaveBusy=false,jaiAutosavePending=false,project
 function openJaiRecoveryDB(){return new Promise((resolve,reject)=>{if(!("indexedDB" in window)){reject(new Error("IndexedDB no disponible"));return;}const request=indexedDB.open(JAI_AUTOSAVE_DB,1);request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains(JAI_AUTOSAVE_STORE))db.createObjectStore(JAI_AUTOSAVE_STORE);};request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error||new Error("No se pudo abrir el almacenamiento local"));});}
 function jaiRecoverySnapshot(){if(!currentPlanData||!currentTopic)return null;return {savedAt:Date.now(),topic:currentTopic,notes:$("research").value,plan:currentPlan,data:currentPlanData,retentionMap:currentRetentionMap,shotPlan:currentShotPlan,characterBible:currentCharacterBible,reusableRigs:currentReusableRigs,seriesBible:currentSeriesBible,images:jaiSceneImages.map(item=>item&&item.src?{src:item.src,shot:item.shot,time:item.time,sceneIndex:item.sceneIndex,prompt:item.prompt}:null),audit:visualAuditResults,timeline:timelineState.items.map(item=>({...item})),audio:kokoroAudioBlob,audioDuration:kokoroAudioDuration,audioSampleRate:kokoroSampleRate,audioEdit:{...audioEdit},audioTrackOffset,subtitleTrackOffset,captions:captionCues.map(cue=>({...cue})),productionRun:jaiProductionRunState};}
 async function writeJaiRecovery(){if(jaiAutosaveBusy){jaiAutosavePending=true;return;}const snapshot=jaiRecoverySnapshot();if(!snapshot)return;const revision=jaiAutosaveRevision;jaiAutosaveBusy=true;let db=null;try{db=await openJaiRecoveryDB();if(revision!==jaiAutosaveRevision)return;await new Promise((resolve,reject)=>{const tx=db.transaction(JAI_AUTOSAVE_STORE,"readwrite");tx.objectStore(JAI_AUTOSAVE_STORE).put(snapshot,JAI_AUTOSAVE_KEY);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("Guardado cancelado"));});const status=$("autosaveStatus");if(status)status.textContent="Recuperación automática guardada · "+new Date(snapshot.savedAt).toLocaleTimeString("es-MX");}catch(error){const status=$("autosaveStatus");if(status)status.textContent="No se pudo guardar automáticamente: "+(error?.name==="QuotaExceededError"?"almacenamiento del dispositivo lleno":error.message);}finally{if(db)db.close();jaiAutosaveBusy=false;if(jaiAutosavePending){jaiAutosavePending=false;writeJaiRecovery();}}}
-function scheduleJaiAutosave(){if(!currentPlanData||!currentTopic)return;if(jaiAutosaveTimer)clearTimeout(jaiAutosaveTimer);const status=$("autosaveStatus");if(status)status.textContent="Guardando cambios de recuperación…";jaiAutosaveTimer=setTimeout(writeJaiRecovery,900);}
+function scheduleJaiAutosave(){if(projectRecoveryInProgress||!currentPlanData||!currentTopic)return;if(jaiAutosaveTimer)clearTimeout(jaiAutosaveTimer);const status=$("autosaveStatus");if(status)status.textContent="Guardando cambios de recuperación…";jaiAutosaveTimer=setTimeout(writeJaiRecovery,900);}
 function syncRecoveredPipeline(){
  const hasPlan=!!(currentPlanData&&currentScenes.length);
  const imagesReady=hasPlan&&jaiSceneImages.length===currentScenes.length&&currentScenes.every((scene,i)=>jaiSceneImages[i]?.image);
@@ -208,9 +208,10 @@ async function waitForJaiVisualAssetBridge(timeoutMs=8000){
  return true;
 }
 async function restoreJaiProjectRecord(project){
+ let recoveryReadyToAutosave=false;
  if(projectRecoveryInProgress||planningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){$("status").textContent="Espera a que termine la tarea actual antes de cambiar de proyecto.";return;}
  if(!project?.data){$("status").textContent="Este registro no contiene un plan completo.";return;}
- if(!project.snapshotKey){projectRecoveryInProgress=true;try{loadSavedProject(project,{recovery:true});$("status").textContent="Proyecto antiguo restaurado: solo contiene el plan editorial. Los medios deben generarse de nuevo.";}finally{projectRecoveryInProgress=false;}return;}
+ if(!project.snapshotKey){projectRecoveryInProgress=true;try{loadSavedProject(project,{recovery:true});$("status").textContent="Proyecto antiguo restaurado: solo contiene el plan editorial. Los medios deben generarse de nuevo.";recoveryReadyToAutosave=true;}finally{projectRecoveryInProgress=false;if(recoveryReadyToAutosave)scheduleJaiAutosave();}return;}
  projectRecoveryInProgress=true;
  try{
   $("status").textContent="Recuperando proyecto completo y sus medios…";
@@ -250,11 +251,12 @@ async function restoreJaiProjectRecord(project){
   const missingImages=currentScenes.filter((scene,index)=>!jaiSceneImages[index]?.image).length;
   $("autosaveStatus").textContent="Proyecto completo recuperado · "+new Date(snapshot.savedAt||project.savedAt||Date.now()).toLocaleString("es-MX");
   $("status").textContent="Proyecto restaurado con "+(currentScenes.length-missingImages)+"/"+currentScenes.length+" ilustraciones, "+(kokoroAudioBlob?"narración y ":"")+"línea de tiempo y subtítulos. "+(missingImages?"Faltan "+missingImages+" ilustraciones vectoriales por recuperar; vuelve a generarlos.":"Revisa la secuencia antes de exportar.");
-   scheduleJaiAutosave();
+  recoveryReadyToAutosave=true;
  }catch(error){$("status").textContent="No se pudo recuperar el proyecto completo: "+(error?.message||"error de almacenamiento");}
- finally{projectRecoveryInProgress=false;}
+ finally{projectRecoveryInProgress=false;if(recoveryReadyToAutosave)scheduleJaiAutosave();}
 }
 async function restoreJaiRecovery(){
+ let recoveryReadyToAutosave=false;
  if(projectRecoveryInProgress)return;
  projectRecoveryInProgress=true;
  let db=null;
@@ -320,7 +322,7 @@ async function restoreJaiRecovery(){
   const status=$("autosaveStatus");
   if(status)status.textContent="Sesión recuperada automáticamente · "+new Date(snapshot.savedAt).toLocaleString("es-MX");
   $("status").textContent="J.A.I. recuperó tu último proyecto y los recursos guardados en este dispositivo. "+(missingImages?"Faltan "+missingImages+" ilustraciones vectoriales; vuelve a generarlos antes de exportar.":"Revisa el montaje antes de exportar.");
-   scheduleJaiAutosave();
+  recoveryReadyToAutosave=true;
  }catch(error){
   const status=$("autosaveStatus");
   if(status)status.textContent="La recuperación automática no está disponible en este navegador.";
@@ -328,6 +330,7 @@ async function restoreJaiRecovery(){
  }finally{
   if(db)db.close();
   projectRecoveryInProgress=false;
+  if(recoveryReadyToAutosave)scheduleJaiAutosave();
  }
 }
 
