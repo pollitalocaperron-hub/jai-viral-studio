@@ -1995,7 +1995,7 @@ async function getJaiProductionOrchestrator(){
     return {ok:true,output:{sceneImages:jaiSceneImages.length,assignedShots:assignedCount,renderer:ready?"vector-2d":"procedural-2d-fallback",openverse:assetReport}};
    }},
    {name:"inspection",run:async()=>{
-    if(!visualAuditPassed()||visualAuditResults.some(item=>item?.simulated)){
+    if(!visualAuditPassed()||visualAuditResults.some(item=>item?.simulated||item?.manual)){
      visualAuditResults=Array.from({length:visualAuditUnitCount()},()=>null);
      await inspectVisuals(true);
     }
