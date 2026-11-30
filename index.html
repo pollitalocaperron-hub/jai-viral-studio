@@ -429,9 +429,9 @@ function renderVisualScenes(){
 }
 
 $("exportCharacterLayers").addEventListener("click",exportCharacterLayerPNGs);
-async function designAnimationShots(){
+async function designAnimationShots(internal=false){
  if(!currentPlanData||!currentScenes.length){$("directScenesStatus").textContent="Primero genera un plan editorial completo.";return false;}
- if((jaiProductionRunning&&!jaiProductionInternalAction)||shotPlanningInProgress||projectRecoveryInProgress||planningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){$("directScenesStatus").textContent="Espera a que termine la tarea actual.";return false;}
+ if((jaiProductionRunning&&!internal)||shotPlanningInProgress||projectRecoveryInProgress||planningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){$("directScenesStatus").textContent="Espera a que termine la tarea actual.";return false;}
  const button=$("directScenes");currentCinematicReady=false;currentSceneContracts=[];scheduleJaiAutosave();shotPlanningInProgress=true;button.disabled=true;$("makeVisuals").disabled=true;
  $("directScenesStatus").textContent="El director está descomponiendo las escenas, trazando objetos vectoriales y asignando transformaciones…";
  setTaskProgress("directScenesStatus",5,"Diseñando tomas y capas vectoriales…","indeterminate");
@@ -474,14 +474,14 @@ async function designAnimationShots(){
   return false;
  }finally{shotPlanningInProgress=false;button.disabled=false;$("makeVisuals").disabled=false;}
 }
-async function generateAIVisuals(){
+async function generateAIVisuals(internal=false){
  if(currentPlanData?.clarification_required){$("visualStatus").textContent="Producción visual detenida: "+(currentPlanData.clarification_question||"primero aclara el enfoque del tema.");return;}
  const productionCheck=validateStoryboardForProduction();if(!productionCheck.ok){$("visualStatus").textContent="Producción visual bloqueada: "+productionCheck.reason;return;}
- if((jaiProductionRunning&&!jaiProductionInternalAction)||projectRecoveryInProgress||planningInProgress||shotPlanningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){$("visualStatus").textContent="Espera a que termine la tarea actual antes de generar ilustraciones o recuperar un proyecto.";return;}
+ if((jaiProductionRunning&&!internal)||projectRecoveryInProgress||planningInProgress||shotPlanningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){$("visualStatus").textContent="Espera a que termine la tarea actual antes de generar ilustraciones o recuperar un proyecto.";return;}
  if(!Array.isArray(currentScenes)||!currentScenes.length){$("visualStatus").textContent="Primero genera el guion y storyboard.";return;}
  if(!Array.isArray(currentShotPlan)||currentShotPlan.length===0){
   $("visualStatus").textContent="J.A.I. está diseñando las tomas y sus objetos vectoriales independientes…";
-  const directed=await designAnimationShots();
+  const directed=await designAnimationShots(internal);
   if(!directed||!Array.isArray(currentShotPlan)||currentShotPlan.length===0){
    $("visualStatus").textContent="Producción detenida: el director gratuito no entregó capas vectoriales válidas. No se generarán imágenes genéricas ni se marcará la animación como lista.";
    return;
@@ -526,8 +526,8 @@ async function generateAIVisuals(){
   updateRenderGate();
  }
 }
-async function inspectVisuals(){
- if((jaiProductionRunning&&!jaiProductionInternalAction)||projectRecoveryInProgress||planningInProgress||shotPlanningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){$("visualAuditStatus").textContent="Espera a que termine la tarea actual o la recuperación del proyecto.";return;}
+async function inspectVisuals(internal=false){
+ if((jaiProductionRunning&&!internal)||projectRecoveryInProgress||planningInProgress||shotPlanningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){$("visualAuditStatus").textContent="Espera a que termine la tarea actual o la recuperación del proyecto.";return;}
  if(!currentScenes.length||jaiSceneImages.length!==currentScenes.length||!currentScenes.every((scene,index)=>jaiSceneImages[index]?.image)){$("visualAuditStatus").textContent="Primero genera todas las ilustraciones vectoriales.";return;}
  const auditUnits=currentShotPlan.length?currentShotPlan.map((shot,index)=>({shot,sceneIndex:Number(shot.scene_index),auditIndex:index})):currentScenes.map((scene,index)=>({shot:null,sceneIndex:index,auditIndex:index}));
  const total=auditUnits.length,button=$("inspectVisuals");visualAuditResults=Array.from({length:total},()=>null);
@@ -1975,7 +1975,7 @@ async function getJaiProductionOrchestrator(){
     return {ok:true,output:{topic:currentTopic,sceneCount:currentScenes.length}};
    }},
    {name:"director",run:async()=>{
-    if(!currentShotPlan.length){jaiLastStageError=null;jaiProductionInternalAction=true;let ok;try{ok=await designAnimationShots();}finally{jaiProductionInternalAction=false;}if(!ok)throw Object.assign(new Error($("directScenesStatus").textContent||"El director no completó las tomas."),jaiLastStageError||{});}
+    if(!currentShotPlan.length){jaiLastStageError=null;const ok=await designAnimationShots(true);if(!ok)throw Object.assign(new Error($("directScenesStatus").textContent||"El director no completó las tomas."),jaiLastStageError||{});}
     if(!currentShotPlan.length)throw new Error("El director no produjo tomas utilizables.");
     setPipelineStage("director",100,"Dirección completada · "+currentShotPlan.length+" tomas","done");
     return {ok:true,output:{shotCount:currentShotPlan.length,style:currentVisualStyleProfileId}};
@@ -1983,7 +1983,7 @@ async function getJaiProductionOrchestrator(){
    {name:"visuals",run:async()=>{
     let ready=jaiSceneImages.length===currentScenes.length&&currentScenes.every((scene,index)=>jaiSceneImages[index]?.image);
     let baseVisualError=null;
-    if(!ready){jaiProductionInternalAction=true;try{await generateAIVisuals();}catch(error){baseVisualError=String(error?.message||error);}finally{jaiProductionInternalAction=false;}}
+    if(!ready){try{await generateAIVisuals(true);}catch(error){baseVisualError=String(error?.message||error);}}
     ready=jaiSceneImages.length===currentScenes.length&&currentScenes.every((scene,index)=>jaiSceneImages[index]?.image);
     let assetReport={attempted:0,assigned:0,proceduralAssigned:0,skipped:currentShotPlan.length,errors:[]};
     for(let wait=0;wait<40&&!window.JAIAutoVisualAssets;wait++)await new Promise(resolve=>setTimeout(resolve,100));
@@ -1997,7 +1997,7 @@ async function getJaiProductionOrchestrator(){
    {name:"inspection",run:async()=>{
     if(!visualAuditPassed()||visualAuditResults.some(item=>item?.simulated)){
      visualAuditResults=Array.from({length:visualAuditUnitCount()},()=>null);
-     jaiProductionInternalAction=true;try{await inspectVisuals();}finally{jaiProductionInternalAction=false;}
+     await inspectVisuals(true);
     }
     if(!visualAuditPassed())throw Object.assign(new Error($("visualAuditStatus").textContent||"La inspección visual no aprobó todas las tomas."),jaiLastStageError||{});
     const simulated=visualAuditResults.some(item=>item?.simulated);
