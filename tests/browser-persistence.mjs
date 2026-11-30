@@ -332,13 +332,13 @@ try {
   assert.equal(await page.locator("#downloadVideo").isVisible(), false, "No final video download may be exposed before the render has completed its technical quality checks");
   assert.match(await page.locator("#renderStatus").innerText(), /Exportación bloqueada:.*(revisión visual|animación 2D)/i, "The UI must explain that vector previews are not final cinematic assets");
   await page.evaluate(() => buildTimeline());
-  assert.equal(await page.locator("#timelineTracks .scene").count(), 12, "A 36-second storyboard with twelve three-second beats must build twelve timeline blocks, not a truncated three-second clip");
+  assert.equal(await page.locator("#timelineTracks .scene").count(), 4, "A recovered four-shot directed plan must rebuild four timeline blocks, preserving the full 36-second storyboard");
   const rebuiltTimeline = await page.evaluate(() => ({
     total: timelineState.items.reduce((sum, item) => sum + Number(item.seconds || 0), 0),
     sceneAssignments: timelineState.items.map(item => item.visualIndex)
   }));
   assert.equal(rebuiltTimeline.total, 36, "The rebuilt timeline must preserve the full storyboard duration");
-  assert.deepEqual(rebuiltTimeline.sceneAssignments, [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3], "Every conceptual scene must contribute all of its corresponding rhythm beats");
+  assert.deepEqual(rebuiltTimeline.sceneAssignments, [0, 1, 2, 3], "Each recovered directed shot must remain assigned to its corresponding conceptual scene");
   assert.deepEqual(pageErrors, [], "The application must not throw uncaught browser errors during recovery, editing, synchronization, export, or timeline rebuilding");
   console.log("PASS: API-independent Chromium recovery, storyboard/timeline editing, wipe transition, audio/subtitle synchronization, and strict final-export gate for projects without cinematic assets.");
 } finally {
