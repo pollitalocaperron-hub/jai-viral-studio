@@ -184,10 +184,10 @@ try {
       images: project.data.story.map((scene, sceneIndex) => ({ src: makeFrame(sceneIndex), sceneIndex, shot: sceneIndex, time: scene.time })),
       audit: project.data.story.map((scene, scene_index) => ({ scene_index, status: "pass", score: 92, explanation: "La imagen corresponde a la escena y explica el concepto.", issues: [] })),
       timeline: project.data.story.map((scene, index) => ({ id: "scene-" + (index + 1), sceneIndex: index, scene_index: index, visualIndex: index, time: scene.time, on_screen_text: scene.on_screen_text, seconds: 3, transition: "fade" })),
-      audio: makeWav(12, 24000),
-      audioDuration: 12,
+      audio: makeWav(36, 24000),
+      audioDuration: 36,
       audioSampleRate: 24000,
-      audioEdit: { trimStart: 0, trimEnd: 12, gain: 1 },
+      audioEdit: { trimStart: 0, trimEnd: 36, gain: 1 },
       captions: [{ start: 0, end: 1, text: "Subtítulo restaurado" }],
       shotPlan: Array.from({ length: 4 }, (_, sceneIndex) => ({
         shot_id: "browser-test-shot-" + sceneIndex,
