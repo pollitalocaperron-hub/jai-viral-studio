@@ -65,5 +65,5 @@ console.log("Procedural visual fallback is wired to local asset storage and auto
 
 assert.match(bridge, /getStoredAsset/,"Persisted visual layers must be read back from IndexedDB");
 assert.match(bridge, /restoreProceduralLayerAssignments/,"The bridge must reconstruct procedural layer stacks after reload");
-assert.match(renderer, /layerRecovery=await window\.JAIAutoVisualAssets(?:\?\.)?\.restoreProceduralLayerAssignments/,"Project recovery must await restored layers before rendering");
+assert.match(renderer, /layerRecovery=await window\.JAIAutoVisualAssets(?:\?\.|\.)restoreProceduralLayerAssignments/,"Project recovery must await restored layers before rendering");
 console.log("Procedural layer IndexedDB recovery contract: PASS");
