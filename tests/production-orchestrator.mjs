@@ -142,4 +142,4 @@ const build = (handlers, calls, store, options = {}) => createProductionOrchestr
   assert.deepEqual(receivedContext, { topic: "Historia del océano", language: "es-MX", format: "vertical" });
 }
 
-console.log("Production orchestrator contract: 8 scenarios passed.");
+console.log("Production orchestrator contract: 9 scenarios passed.");
