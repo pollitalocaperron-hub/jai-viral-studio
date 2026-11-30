@@ -189,15 +189,15 @@ try {
       audioSampleRate: 24000,
       audioEdit: { trimStart: 0, trimEnd: 12, gain: 1 },
       captions: [{ start: 0, end: 1, text: "Subtítulo restaurado" }],
-      shotPlan: [{
-        shot_id: "browser-test-shot-0",
-        scene_index: 0,
-        start_seconds: 0,
-        end_seconds: 3,
+      shotPlan: Array.from({ length: 4 }, (_, sceneIndex) => ({
+        shot_id: "browser-test-shot-" + sceneIndex,
+        scene_index: sceneIndex,
+        start_seconds: sceneIndex * 9,
+        end_seconds: (sceneIndex + 1) * 9,
         layers: [],
         animation_steps: [],
-        procedural_layer_asset_ids: ["browser-layer-environment", "browser-layer-subject", "browser-layer-title"]
-      }]
+        ...(sceneIndex === 0 ? { procedural_layer_asset_ids: ["browser-layer-environment", "browser-layer-subject", "browser-layer-title"] } : {})
+      }))
     });
     const mediaDb = await new Promise((resolve, reject) => {
       const request = indexedDB.open("jai-visual-assets-v2", 1);
