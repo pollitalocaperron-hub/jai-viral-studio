@@ -229,6 +229,7 @@ async function restoreJaiProjectRecord(project){
    if(layerRecovery?.missing?.length)console.warn("[JAI] Capas procedurales no recuperadas:",layerRecovery.missing);
   }currentCharacterBible=Array.isArray(snapshot.characterBible)?snapshot.characterBible:[];currentReusableRigs=Array.isArray(snapshot.reusableRigs)?snapshot.reusableRigs:[];currentSeriesBible=snapshot.seriesBible&&typeof snapshot.seriesBible==="object"?snapshot.seriesBible:null;updateSeriesProgress();jaiSceneImages=prepared.images;
   jaiProductionRunState=snapshot.productionRun&&snapshot.productionRun.version===1?snapshot.productionRun:null;
+  if(jaiProductionRunState)await writeJaiRecoveryKey("latest-production-run",jaiProductionRunState);else await deleteJaiRecoveryKey("latest-production-run");
   visualAuditResults=Array.isArray(snapshot.audit)?snapshot.audit.map((item,index)=>item&&item.scene_index===index&&["pass","revise"].includes(item.status)?item:null):[];
   const expectedAuditCount=visualAuditUnitCount();if(visualAuditResults.length!==expectedAuditCount)visualAuditResults=Array.from({length:expectedAuditCount},(_,index)=>visualAuditResults[index]||null);
   jaiSceneImages.forEach((item,sceneIndex)=>{if(!item?.image){if(currentShotPlan.length)currentShotPlan.forEach((shot,shotIndex)=>{if(Number(shot.scene_index)===sceneIndex)visualAuditResults[shotIndex]=null;});else visualAuditResults[sceneIndex]=null;}});
