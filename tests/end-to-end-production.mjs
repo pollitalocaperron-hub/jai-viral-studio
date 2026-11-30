@@ -237,9 +237,12 @@ try {
   assert.equal(counters.inspect, 2, "Eight directed shots must be split into two batches of four, matching the inspector API limit");
   assert.equal(counters.inspectedImages, 8, "Every directed shot must be independently inspected before export");
   assert.match(await page.locator("#visualAuditStatus").innerText(), /PRUEBA SIMULADA.*no acredita calidad artística real/i, "Fixture inspection must be visibly distinguished from real visual quality approval");
-  assert.equal(await page.locator("#renderVideo").isEnabled(), true, "An audited 2D motion-graphics timeline with narration must unlock final export");
+  assert.equal(await page.locator("#renderVideo").isEnabled(), false, "A simulated inspection must never unlock final export");
   assert.equal(await page.locator("#downloadVideo").isVisible(), false, "The download link appears only after render and technical QC complete");
-  assert.match(await page.locator("#renderStatus").innerText(), /Control de calidad aprobado|puede exportarse/i, "The UI confirms the audited 2D render is ready");
+  const manualApprovals=page.locator("#visualScenes .visual-card button:enabled");
+  while(await manualApprovals.count()) await manualApprovals.first().click();
+  assert.equal(await page.locator("#renderVideo").isEnabled(), true, "Explicit per-shot manual review must unlock the export gate after simulated inspection");
+  assert.match(await page.locator("#renderStatus").innerText(), /Control de calidad aprobado|puede exportarse/i, "The UI confirms the manually reviewed 2D render is ready");
 
   // Exercise the real export button; save its generated Blob for independent FFprobe inspection.
   await page.locator("#renderVideo").click();
