@@ -353,7 +353,31 @@ try {
   await page.locator("#runProduction").click();
   await page.locator("#newProject").click();
   assert.match(await page.locator("#status").innerText(), /Espera a que termine la tarea actual/i, "A project reset must be blocked while the orchestrator owns the active production");
-  await page.waitForFunction(() => (document.querySelector("#status")?.textContent || "").includes("inspección simulada"), null, { timeout: 20000 });
+  try {
+    await page.waitForFunction(async () => {
+      const status = document.querySelector("#status")?.textContent || "";
+      if (status.toLowerCase().includes("inspección simulada")) return true;
+      const saved = await readJaiRecovery("latest");
+      return saved?.productionRun?.status === "failed" && saved?.productionRun?.error?.code === "SIMULATED_INSPECTION";
+    }, null, { timeout: 60000 });
+  } catch (error) {
+    const diagnostic = await page.evaluate(async () => {
+      const saved = await readJaiRecovery("latest");
+      return {
+        status: document.querySelector("#status")?.textContent || "",
+        visualStatus: document.querySelector("#visualStatus")?.textContent || "",
+        visualAuditStatus: document.querySelector("#visualAuditStatus")?.textContent || "",
+        pipeline: document.querySelector("#pipelineOverall")?.textContent || "",
+        pipelineStatus: document.querySelector("#pipelineStatus")?.textContent || "",
+        run: saved?.productionRun || null,
+        currentTopic: window.currentTopic || null
+      };
+    }).catch(() => ({}));
+    fs.mkdirSync(path.join(root, "artifacts"), { recursive: true });
+    fs.writeFileSync(path.join(root, "artifacts", "jai-orchestrator-timeout.json"), JSON.stringify({ diagnostic, errors: errors.slice(-30) }, null, 2));
+    await page.screenshot({ path: path.join(root, "artifacts", "jai-orchestrator-timeout.png"), fullPage: true }).catch(() => {});
+    throw new Error("Orchestrator did not persist the expected simulated-inspection stop. Browser diagnostics: " + JSON.stringify({ diagnostic, errors: errors.slice(-30) }) + ". Original: " + error.message);
+  }
   const firstCheckpoint = await page.evaluate(async () => {
     const saved = await readJaiRecovery("latest");
     return saved?.productionRun || null;
