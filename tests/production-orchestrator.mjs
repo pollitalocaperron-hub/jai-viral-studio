@@ -63,6 +63,20 @@ const build = (handlers, calls, store, options = {}) => createProductionOrchestr
   assert.equal(calls.director, 2);
 }
 
+// 5. Invalid Retry-After values must never permit an early retry.
+{
+  for (const invalidDelay of [-5, 0, Number.POSITIVE_INFINITY, Number.NaN]) {
+    const calls = {}, store = memory();
+    let clock = 5000;
+    const result = await build({ director: () => { throw Object.assign(new Error("rate limited"), { status: 429, retryAfterSeconds: invalidDelay }); } }, calls, store, { nowMs: () => clock }).run({ resume: false });
+    assert.equal(result.state.status, "waiting_retry");
+    assert.equal(result.state.error.retryAfterSeconds, 30, String(invalidDelay) + " must use the safe 30-second fallback");
+    const early = await build({}, calls, store, { nowMs: () => clock }).run({ resume: true });
+    assert.equal(early.state.status, "waiting_retry");
+    assert.equal(calls.director, 1, "Invalid Retry-After must not trigger a second provider call");
+  }
+}
+
 // 5. A simulated visual inspection is never accepted as real QA.
 {
   const calls = {}, store = memory();
