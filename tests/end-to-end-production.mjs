@@ -348,6 +348,8 @@ try {
   // Exercise the app-integrated orchestrator and durable resume after a simulated QA rejection.
   const providerCallsBeforeOrchestration = { ...counters };
   await page.locator("#runProduction").click();
+  await page.locator("#newProject").click();
+  assert.match(await page.locator("#status").innerText(), /Espera a que termine la tarea actual/i, "A project reset must be blocked while the orchestrator owns the active production");
   await page.waitForFunction(() => (document.querySelector("#status")?.textContent || "").includes("inspección simulada"), null, { timeout: 20000 });
   const firstCheckpoint = await page.evaluate(async () => {
     const saved = await readJaiRecovery("latest");
