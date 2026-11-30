@@ -1679,8 +1679,8 @@ function continueWithClarification(answer){
 }
 $("clarificationSubmit").addEventListener("click",()=>{const answer=$("clarificationOther").value.trim();if(!answer){$("clarificationOther").focus();return;}continueWithClarification(answer);});
 $("ctaGoal").addEventListener("change",()=>{$("ctaCustom").style.display=$("ctaGoal").value==="custom"?"block":"none";});
-async function makePlan(){
- if(projectRecoveryInProgress||jaiProductionRunning||planningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){$("status").textContent="Espera a que termine la tarea actual o la recuperación antes de iniciar otro plan.";return;}
+async function makePlan(internal=false){
+ if(projectRecoveryInProgress||(jaiProductionRunning&&!internal)||planningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){$("status").textContent="Espera a que termine la tarea actual o la recuperación antes de iniciar otro plan.";return;}
  planningInProgress=true;
  const topic=$("topic").value.trim(),notes=$("research").value.trim();if(!topic){planningInProgress=false;$("topic").focus();$("status").textContent="Primero escribe el tema del vídeo.";return;}
  $("create").disabled=true;$("status").textContent="J.A.I. está preparando tu guion…";setPipelineStage("plan",5,"Analizando tema y preparando el plan…","running");
@@ -1970,7 +1970,7 @@ async function getJaiProductionOrchestrator(){
   stages:[
    {name:"plan",run:async()=>{
     const requestedTopic=$("topic").value.trim();
-    if(!currentPlanData||!currentScenes.length||currentTopic!==requestedTopic){jaiLastStageError=null;await makePlan();}
+    if(!currentPlanData||!currentScenes.length||currentTopic!==requestedTopic){jaiLastStageError=null;await makePlan(true);}
     if(!currentPlanData||!currentScenes.length||currentTopic!==requestedTopic||currentPlanData.clarification_required)throw Object.assign(new Error(currentPlanData?.clarification_question||$("status").textContent||"El plan editorial no quedó listo para el tema solicitado."),jaiLastStageError||{});
     return {ok:true,output:{topic:currentTopic,sceneCount:currentScenes.length}};
    }},
