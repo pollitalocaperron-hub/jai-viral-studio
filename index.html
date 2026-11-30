@@ -2062,7 +2062,7 @@ async function runJaiProduction(){
 }
 
 $("newProject").addEventListener("click",async()=>{
- if(projectRecoveryInProgress||planningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){$("status").textContent="Espera a que termine la tarea actual o la recuperación antes de iniciar otro proyecto.";return;}
+ if(projectRecoveryInProgress||jaiProductionRunning||planningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){$("status").textContent="Espera a que termine la tarea actual o la recuperación antes de iniciar otro proyecto.";return;}
  if(!window.confirm("¿Iniciar un proyecto nuevo? Se borrará la recuperación automática de la sesión actual. Los proyectos guardados manualmente no se eliminarán."))return;
  const button=$("newProject");button.disabled=true;button.textContent="Preparando…";
  try{
