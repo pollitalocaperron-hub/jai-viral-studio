@@ -59,11 +59,12 @@ button{border:0;border-radius:12px;padding:13px 16px;font:700 14px system-ui;cur
 <div class="jai-pipeline" id="pipelineProgress" aria-live="polite">
  <div class="row" style="justify-content:space-between"><b>Progreso de producción</b><span class="tag" id="pipelineOverall">0 de 6 etapas</span></div>
  <div class="jai-pipeline-row" data-pipeline="plan"><div><div class="jai-pipeline-name">01 · Investigación</div><div class="jai-pipeline-detail">Esperando tema</div></div><div class="jai-pipeline-track"><div class="jai-pipeline-fill"></div></div></div>
- <div class="jai-pipeline-row" data-pipeline="visual"><div><div class="jai-pipeline-name">02 · Fotogramas</div><div class="jai-pipeline-detail">Esperando storyboard</div></div><div class="jai-pipeline-track"><div class="jai-pipeline-fill"></div></div></div>
- <div class="jai-pipeline-row" data-pipeline="audit"><div><div class="jai-pipeline-name">03 · Revisión visual</div><div class="jai-pipeline-detail">Pendiente de imágenes</div></div><div class="jai-pipeline-track"><div class="jai-pipeline-fill"></div></div></div>
- <div class="jai-pipeline-row" data-pipeline="voice"><div><div class="jai-pipeline-name">04 · Narración</div><div class="jai-pipeline-detail">Pendiente de guion</div></div><div class="jai-pipeline-track"><div class="jai-pipeline-fill"></div></div></div>
- <div class="jai-pipeline-row" data-pipeline="timeline"><div><div class="jai-pipeline-name">05 · Estructura de montaje</div><div class="jai-pipeline-detail">Pendiente de escenas</div></div><div class="jai-pipeline-track"><div class="jai-pipeline-fill"></div></div></div>
- <div class="jai-pipeline-row" data-pipeline="render"><div><div class="jai-pipeline-name">06 · Exportación</div><div class="jai-pipeline-detail">Pendiente de aprobación</div></div><div class="jai-pipeline-track"><div class="jai-pipeline-fill"></div></div></div>
+ <div class="jai-pipeline-row" data-pipeline="director"><div><div class="jai-pipeline-name">02 · Dirección de tomas</div><div class="jai-pipeline-detail">Pendiente de storyboard</div></div><div class="jai-pipeline-track"><div class="jai-pipeline-fill"></div></div></div>
+ <div class="jai-pipeline-row" data-pipeline="visual"><div><div class="jai-pipeline-name">03 · Fotogramas</div><div class="jai-pipeline-detail">Esperando storyboard</div></div><div class="jai-pipeline-track"><div class="jai-pipeline-fill"></div></div></div>
+ <div class="jai-pipeline-row" data-pipeline="audit"><div><div class="jai-pipeline-name">04 · Revisión visual</div><div class="jai-pipeline-detail">Pendiente de imágenes</div></div><div class="jai-pipeline-track"><div class="jai-pipeline-fill"></div></div></div>
+ <div class="jai-pipeline-row" data-pipeline="voice"><div><div class="jai-pipeline-name">05 · Narración</div><div class="jai-pipeline-detail">Pendiente de guion</div></div><div class="jai-pipeline-track"><div class="jai-pipeline-fill"></div></div></div>
+ <div class="jai-pipeline-row" data-pipeline="timeline"><div><div class="jai-pipeline-name">06 · Estructura de montaje</div><div class="jai-pipeline-detail">Pendiente de escenas</div></div><div class="jai-pipeline-track"><div class="jai-pipeline-fill"></div></div></div>
+ <div class="jai-pipeline-row" data-pipeline="render"><div><div class="jai-pipeline-name">07 · Exportación</div><div class="jai-pipeline-detail">Pendiente de aprobación</div></div><div class="jai-pipeline-track"><div class="jai-pipeline-fill"></div></div></div>
  <div class="jai-pipeline-detail" id="pipelineHint">Cada barra refleja el avance real; las tareas externas muestran actividad mientras responden.</div>
 </div>
 <section id="clarificationPanel" class="clarification-panel" hidden aria-live="polite"><h3>J.A.I. necesita una aclaración</h3><p id="clarificationQuestion"></p><div id="clarificationOptions" class="clarification-options"></div><div id="clarificationOtherWrap" hidden><label for="clarificationOther">Cuéntanos qué quieres decir</label><textarea id="clarificationOther" rows="2" placeholder="Escribe tu aclaración…"></textarea><button id="clarificationSubmit" class="primary" type="button">Continuar con esta aclaración</button></div><p class="hint">Al elegir una respuesta, J.A.I. conserva tu tema y continúa la producción con el enfoque indicado.</p></section>
@@ -128,14 +129,14 @@ function setTaskProgress(statusId,percent,label,mode="determinate"){
  wrap.querySelector(".jai-progress-label").textContent=label||"";
  wrap.querySelector(".jai-progress-fill").style.width=value+"%";
 }
-const pipelineState={plan:{percent:0,label:"Esperando tema",status:"idle"},visual:{percent:0,label:"Esperando storyboard",status:"idle"},audit:{percent:0,label:"Pendiente de imágenes",status:"idle"},voice:{percent:0,label:"Pendiente de guion",status:"idle"},timeline:{percent:0,label:"Pendiente de escenas",status:"idle"},render:{percent:0,label:"Pendiente de aprobación",status:"idle"}};
+const pipelineState={plan:{percent:0,label:"Esperando tema",status:"idle"},director:{percent:0,label:"Pendiente de storyboard",status:"idle"},visual:{percent:0,label:"Esperando storyboard",status:"idle"},audit:{percent:0,label:"Pendiente de imágenes",status:"idle"},voice:{percent:0,label:"Pendiente de guion",status:"idle"},timeline:{percent:0,label:"Pendiente de escenas",status:"idle"},render:{percent:0,label:"Pendiente de aprobación",status:"idle"}};
 function setPipelineStage(key,percent,label,status){
  const item=pipelineState[key];if(!item)return;
  item.percent=Math.max(0,Math.min(100,Number(percent)||0));item.label=label||item.label;item.status=status||(item.percent>=100?"done":"running");
  const row=document.querySelector('[data-pipeline="'+key+'"]');
  if(row){row.classList.remove("running","done","error");if(item.status==="running")row.classList.add("running");if(item.status==="done")row.classList.add("done");if(item.status==="error")row.classList.add("error");row.querySelector(".jai-pipeline-fill").style.width=item.percent+"%";row.querySelector(".jai-pipeline-detail").textContent=item.label;}
  const done=Object.values(pipelineState).filter(x=>x.status==="done").length;
- $("pipelineOverall").textContent=done+" de 6 etapas"+(Object.values(pipelineState).some(x=>x.status==="running")?" · en proceso":"");
+ $("pipelineOverall").textContent=done+" de "+Object.keys(pipelineState).length+" etapas"+(Object.values(pipelineState).some(x=>x.status==="running")?" · en proceso":"");
 }
 function updateRenderGate(){
  const voiceReady=!!(kokoroAudioBlob&&kokoroAudioDuration>0);
@@ -163,6 +164,8 @@ function syncRecoveredPipeline(){
  const hasVoice=!!(kokoroAudioBlob&&kokoroAudioDuration>0);
  const auditReady=visualAuditPassed();
  setPipelineStage("plan",hasPlan?100:0,hasPlan?"Investigación y storyboard recuperados":"Esperando tema",hasPlan?"done":"idle");
+ const directorReady=hasPlan&&currentShotPlan.length>0;
+ setPipelineStage("director",directorReady?100:hasPlan?35:0,directorReady?"Dirección recuperada · "+currentShotPlan.length+" tomas":hasPlan?"Pendiente de dirección de tomas":"Esperando storyboard",directorReady?"done":"idle");
  setPipelineStage("visual",imagesReady?100:hasPlan?Math.round(jaiSceneImages.filter(x=>x?.image).length/Math.max(1,currentScenes.length)*100):0,imagesReady?"Fotogramas recuperados · "+jaiSceneImages.length+" escenas":hasPlan?"Fotogramas incompletos":"Esperando storyboard",imagesReady?"done":"idle");
  setPipelineStage("audit",auditReady?100:imagesReady?75:0,auditReady?"Revisión visual aprobada":imagesReady?"Fotogramas listos · falta aprobar la revisión":"Pendiente de imágenes",auditReady?"done":"idle");
  setPipelineStage("voice",hasVoice?100:currentPlanData?.script?55:0,hasVoice?"Narración recuperada · "+kokoroAudioDuration.toFixed(1)+" s":currentPlanData?.script?"Guion listo · falta generar narración":"Pendiente de guion",hasVoice?"done":"idle");
@@ -1968,6 +1971,7 @@ async function getJaiProductionOrchestrator(){
    {name:"director",run:async()=>{
     if(!currentShotPlan.length){jaiLastStageError=null;const ok=await designAnimationShots();if(!ok)throw Object.assign(new Error($("directScenesStatus").textContent||"El director no completó las tomas."),jaiLastStageError||{});}
     if(!currentShotPlan.length)throw new Error("El director no produjo tomas utilizables.");
+    setPipelineStage("director",100,"Dirección completada · "+currentShotPlan.length+" tomas","done");
     return {ok:true,output:{shotCount:currentShotPlan.length,style:currentVisualStyleProfileId}};
    }},
    {name:"visuals",run:async()=>{
