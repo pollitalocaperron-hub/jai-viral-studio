@@ -177,6 +177,8 @@ try {
     errors.push("requestfailed: " + request.url() + " :: " + failure);
   });
   await page.goto("http://127.0.0.1:4174/", { waitUntil: "domcontentloaded" });
+  assert.equal(await page.locator("#pipelineProgress [data-pipeline]").count(), 7, "The production UI must expose all seven orchestrated stages");
+  assert.equal(await page.locator("#pipelineOverall").innerText(), "0 de 7 etapas", "The initial progress counter must match the seven-stage pipeline");
   await page.locator("#topic").fill("Cómo se transforma el chocolate al calentarse");
   await page.route("https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/images/generations", async route => {
     counters.images++;
