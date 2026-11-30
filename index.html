@@ -209,7 +209,7 @@ async function waitForJaiVisualAssetBridge(timeoutMs=8000){
 }
 async function restoreJaiProjectRecord(project){
  let recoveryReadyToAutosave=false;
- if(projectRecoveryInProgress||planningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){$("status").textContent="Espera a que termine la tarea actual antes de cambiar de proyecto.";return;}
+ if(projectRecoveryInProgress||jaiProductionRunning||planningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){$("status").textContent="Espera a que termine la tarea actual antes de cambiar de proyecto.";return;}
  if(!project?.data){$("status").textContent="Este registro no contiene un plan completo.";return;}
  if(!project.snapshotKey){projectRecoveryInProgress=true;try{loadSavedProject(project,{recovery:true});$("status").textContent="Proyecto antiguo restaurado: solo contiene el plan editorial. Los medios deben generarse de nuevo.";recoveryReadyToAutosave=true;}finally{projectRecoveryInProgress=false;if(recoveryReadyToAutosave)scheduleJaiAutosave();}return;}
  projectRecoveryInProgress=true;
@@ -1680,7 +1680,7 @@ function continueWithClarification(answer){
 $("clarificationSubmit").addEventListener("click",()=>{const answer=$("clarificationOther").value.trim();if(!answer){$("clarificationOther").focus();return;}continueWithClarification(answer);});
 $("ctaGoal").addEventListener("change",()=>{$("ctaCustom").style.display=$("ctaGoal").value==="custom"?"block":"none";});
 async function makePlan(){
- if(projectRecoveryInProgress||planningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){$("status").textContent="Espera a que termine la tarea actual o la recuperación antes de iniciar otro plan.";return;}
+ if(projectRecoveryInProgress||jaiProductionRunning||planningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){$("status").textContent="Espera a que termine la tarea actual o la recuperación antes de iniciar otro plan.";return;}
  planningInProgress=true;
  const topic=$("topic").value.trim(),notes=$("research").value.trim();if(!topic){planningInProgress=false;$("topic").focus();$("status").textContent="Primero escribe el tema del vídeo.";return;}
  $("create").disabled=true;$("status").textContent="J.A.I. está preparando tu guion…";setPipelineStage("plan",5,"Analizando tema y preparando el plan…","running");
@@ -2085,7 +2085,7 @@ $("copy").addEventListener("click",async()=>{if(!currentPlan)return;try{await na
 function getProjects(){try{const value=JSON.parse(localStorage.getItem("jaiProjects")||"[]");return Array.isArray(value)?value:[]}catch(e){return[]}}
 function escapeHtml(value){return String(value).replace(/[&<>"\']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","\'":"&#39;"}[char]));}
 function loadSavedProject(project,options={}){
- if((projectRecoveryInProgress&&!options.recovery)||planningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){
+ if((projectRecoveryInProgress&&!options.recovery)||(jaiProductionRunning&&!options.recovery)||planningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){
   $("status").textContent="No se puede cambiar de proyecto mientras J.A.I. está generando o exportando. Espera a que termine la tarea actual.";
   return;
  }
@@ -2152,7 +2152,7 @@ function renderProjects(){
  });
 }
 $("save").addEventListener("click",async()=>{
- if(projectRecoveryInProgress||planningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){$("status").textContent="Espera a que termine la producción o la recuperación antes de guardar el proyecto.";return;}
+ if(projectRecoveryInProgress||jaiProductionRunning||planningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){$("status").textContent="Espera a que termine la producción o la recuperación antes de guardar el proyecto.";return;}
  const topic=currentTopic||$("topic").value.trim();
  if(!topic||!currentPlan||!currentPlanData){$("status").textContent="Primero genera un plan completo antes de guardarlo.";return;}
  const button=$("save");button.disabled=true;button.textContent="Guardando medios…";
