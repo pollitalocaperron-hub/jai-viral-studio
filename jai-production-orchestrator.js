@@ -66,7 +66,10 @@ export function createProductionOrchestrator({ stages, loadCheckpoint, saveCheck
         } catch (error) {
           const rateLimited = error?.status === 429 || error?.statusCode === 429 || error?.code === 429;
           state.status = rateLimited ? "waiting_retry" : "failed";
-          const retryAfterSeconds = Number(error?.retryAfterSeconds) || (rateLimited ? 30 : null);
+          const requestedRetryAfter = Number(error?.retryAfterSeconds);
+          const retryAfterSeconds = rateLimited
+            ? (Number.isFinite(requestedRetryAfter) && requestedRetryAfter > 0 ? Math.ceil(requestedRetryAfter) : 30)
+            : null;
           state.error = { stage: stage.name, code: error?.code || (rateLimited ? "HTTP_429" : "STAGE_FAILED"), message: String(error?.message || error), retryAfterSeconds, retryAtMs: rateLimited ? nowMs() + retryAfterSeconds * 1000 : null };
           await persist(state);
           return { ok: false, state: structuredClone(state), error };
