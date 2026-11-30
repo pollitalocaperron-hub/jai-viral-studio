@@ -241,7 +241,7 @@ try {
     return {
       count: assignment?.preparedLayers?.length || 0,
       roles: assignment?.preparedLayers?.map(layer => layer.role) || [],
-      decoded: assignment?.preparedLayers?.every(layer => layer.prepared?.image?.naturalWidth === 96 && layer.prepared?.image?.naturalHeight === 96) || false,
+      decoded: assignment?.preparedLayers?.every(layer => layer.prepared?.image?.width === 96 && layer.prepared?.image?.height === 96) || false,
       assetId: assignment?.asset?.asset_id || null
     };
   });
