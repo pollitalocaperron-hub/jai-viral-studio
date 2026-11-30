@@ -213,6 +213,7 @@ async function restoreJaiProjectRecord(project){
  if(!project?.data){$("status").textContent="Este registro no contiene un plan completo.";return;}
  if(!project.snapshotKey){projectRecoveryInProgress=true;try{loadSavedProject(project,{recovery:true});$("status").textContent="Proyecto antiguo restaurado: solo contiene el plan editorial. Los medios deben generarse de nuevo.";recoveryReadyToAutosave=true;}finally{projectRecoveryInProgress=false;if(recoveryReadyToAutosave)scheduleJaiAutosave();}return;}
  projectRecoveryInProgress=true;
+ jaiAutosaveRevision++;if(jaiAutosaveTimer){clearTimeout(jaiAutosaveTimer);jaiAutosaveTimer=null;}
  try{
   $("status").textContent="Recuperando proyecto completo y sus medios…";
   const stateAtRequest=currentPlanData;
@@ -259,6 +260,7 @@ async function restoreJaiRecovery(){
  let recoveryReadyToAutosave=false;
  if(projectRecoveryInProgress)return;
  projectRecoveryInProgress=true;
+ jaiAutosaveRevision++;if(jaiAutosaveTimer){clearTimeout(jaiAutosaveTimer);jaiAutosaveTimer=null;}
  let db=null;
  try{
   db=await openJaiRecoveryDB();
