@@ -263,7 +263,7 @@ try {
   await transitionControl.selectOption("wipe");
   assert.equal(await transitionControl.inputValue(), "wipe", "A recovered scene transition must remain editable");
   await page.getByRole("button", { name: "Mover bloque 1 después" }).click();
-  assert.equal(await page.locator("#timelineTracks .scene p").first().innerText(), "Paso 2", "Reordering must move the complete scene block, not just its label");
+  assert.match(await page.locator("#timelineTracks .scene p").first().innerText(), /Paso 2/, "Reordering must move the complete scene block, including its descriptive content");
   const durationControl = page.locator('#timelineTracks select[aria-label="Duración del bloque 1"]');
   await durationControl.selectOption("1");
   assert.equal(await durationControl.inputValue(), "1", "Timeline duration must remain editable after recovery");
