@@ -39,6 +39,23 @@ export function createProductionOrchestrator({ stages, loadCheckpoint, saveCheck
       } else {
         state.context = { ...(state.context || {}), ...context };
       }
+      // A checkpoint is resumable only while every completed stage still has its output.
+      // Trim the first inconsistent stage and every downstream stage to avoid skipping lost data.
+      const validCompleted = [];
+      for (const name of stages.map(stage => stage.name)) {
+        const completedIndex = state.completed.indexOf(name);
+        if (completedIndex === -1) break;
+        if (completedIndex !== validCompleted.length || !Object.prototype.hasOwnProperty.call(state.outputs || {}, name)) break;
+        validCompleted.push(name);
+      }
+      if (validCompleted.length !== state.completed.length) {
+        const retained = new Set(validCompleted);
+        state.completed = validCompleted;
+        for (const name of Object.keys(state.outputs || {})) if (!retained.has(name)) delete state.outputs[name];
+        state.currentStage = null;
+        state.status = "running";
+        state.error = null;
+      }
       if (!topicChanged && wasWaitingRetry && Number(previousError?.retryAtMs) > nowMs()) {
         const remaining = Math.ceil((Number(previousError.retryAtMs) - nowMs()) / 1000);
         const error = Object.assign(new Error("El proveedor pidió esperar "+remaining+" segundos antes de reintentar. No se realizó ninguna llamada."), { status: 429, retryAfterSeconds: remaining });
