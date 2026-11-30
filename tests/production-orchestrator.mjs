@@ -63,6 +63,23 @@ const build = (handlers, calls, store, options = {}) => createProductionOrchestr
   assert.equal(calls.director, 2);
 }
 
+// 5. A checkpoint missing a completed stage output must rerun from that stage.
+{
+  const calls = {}, store = memory();
+  await build({ narration: () => { throw new Error("pause for checkpoint test"); } }, calls, store).run({ resume: false });
+  const corrupted = store.get();
+  delete corrupted.outputs.visuals;
+  corrupted.outputs.render = "stale-render-output";
+  await store.save(corrupted);
+  const resumed = await build({}, calls, store).run({ resume: true });
+  assert.equal(resumed.ok, true);
+  assert.equal(calls.plan, 1, "Valid earlier stage must remain checkpointed");
+  assert.equal(calls.director, 1, "Valid director output must remain checkpointed");
+  assert.equal(calls.visuals, 2, "Stage with missing output must rerun");
+  assert.equal(calls.inspection, 2, "Downstream stages must rerun after checkpoint repair");
+  assert.equal(resumed.state.outputs.render, "render-output", "Stale downstream output must be discarded");
+}
+
 // 5. Invalid Retry-After values must never permit an early retry.
 {
   for (const invalidDelay of [-5, 0, Number.POSITIVE_INFINITY, Number.NaN]) {
@@ -142,4 +159,4 @@ const build = (handlers, calls, store, options = {}) => createProductionOrchestr
   assert.deepEqual(receivedContext, { topic: "Historia del océano", language: "es-MX", format: "vertical" });
 }
 
-console.log("Production orchestrator contract: 9 scenarios passed.");
+console.log("Production orchestrator contract: 10 scenarios passed.");
