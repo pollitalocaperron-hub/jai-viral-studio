@@ -376,12 +376,14 @@ try {
     await page.screenshot({ path: path.join(root, "artifacts", "jai-orchestrator-timeout.png"), fullPage: true }).catch(() => {});
     throw new Error("Orchestrator did not persist the expected simulated-inspection stop. Browser diagnostics: " + JSON.stringify({ diagnostic, errors: errors.slice(-30) }) + ". Original: " + error.message);
   }
-  const firstCheckpoint = await page.evaluate(async () => {
-    const saved = await readJaiRecovery("latest");
-    return saved?.productionRun || null;
-  });
+  const recoverySnapshot = await page.evaluate(async () => readJaiRecovery("latest"));
+  assert.ok(recoverySnapshot?.topic, "The first orchestration checkpoint must create a recoverable project snapshot even when the debounced autosave has not run");
+  assert.ok(recoverySnapshot?.data?.story?.length > 0, "The initial recovery snapshot must retain the generated storyboard, not only the production state");
+  assert.ok(recoverySnapshot?.plan, "The initial recovery snapshot must retain the generated production plan");
+  const firstCheckpoint = recoverySnapshot?.productionRun || null;
   assert.ok(firstCheckpoint, "The app must persist the orchestration checkpoint alongside the recoverable project");
   const durableCheckpoint = await page.evaluate(async () => readJaiRecovery("latest-production-run"));
+  assert.deepEqual(firstCheckpoint, durableCheckpoint, "The project snapshot and durable checkpoint must represent the same production run");
   assert.deepEqual(firstCheckpoint.completed, ["plan", "director", "visuals"], "Completed app stages must be checkpointed before the simulated inspector blocks the run; narration must not start before visual approval. Snapshot=" + JSON.stringify(firstCheckpoint) + " Durable=" + JSON.stringify(durableCheckpoint));
   assert.equal(firstCheckpoint.status, "failed");
   assert.equal(firstCheckpoint.error.code, "SIMULATED_INSPECTION");
