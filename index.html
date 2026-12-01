@@ -2046,9 +2046,12 @@ async function getJaiProductionOrchestrator(){
      store.put(state,"latest-production-run");
      const request=store.get(JAI_AUTOSAVE_KEY);
      request.onsuccess=()=>{
-      const snapshot=request.result;
-      if(snapshot)snapshot.productionRun=state;
-      if(snapshot)store.put(snapshot,JAI_AUTOSAVE_KEY);
+      // The first orchestration checkpoint can arrive before the debounced autosave.
+      // Create the initial recovery snapshot here so the durable run is never stored
+      // without its matching project snapshot.
+      let snapshot=request.result;
+      if(!snapshot&&currentPlanData&&currentTopic)snapshot=jaiRecoverySnapshot();
+      if(snapshot){snapshot.productionRun=state;store.put(snapshot,JAI_AUTOSAVE_KEY);}
      };
      request.onerror=()=>{try{tx.abort();}catch{}};
      tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("No se pudo guardar el checkpoint de producción."));
