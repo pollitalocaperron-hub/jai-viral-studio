@@ -6,7 +6,7 @@ concurrency:
 
 on:
   push:
-    branches: [main, 'jai/visual-assets-preview-20261123']
+    branches: [main, 'jai/visual-assets-preview-20261123', 'jai/build-production-checkpoint-recovery']
   pull_request:
     branches: [main]
 
