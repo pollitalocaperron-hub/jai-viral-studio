@@ -355,8 +355,11 @@ try {
   assert.match(await page.locator("#status").innerText(), /Espera a que termine la tarea actual/i, "A project reset must be blocked while the orchestrator owns the active production");
   try {
     await page.waitForFunction(async () => {
-      const saved = await readJaiRecovery("latest");
-      return saved?.productionRun?.status === "failed" && saved?.productionRun?.error?.code === "SIMULATED_INSPECTION";
+      const [saved, durable] = await Promise.all([readJaiRecovery("latest"), readJaiRecovery("latest-production-run")]);
+      return saved?.productionRun?.status === "failed"
+        && saved?.productionRun?.error?.code === "SIMULATED_INSPECTION"
+        && saved?.productionRun?.runId === durable?.runId
+        && JSON.stringify(saved.productionRun) === JSON.stringify(durable);
     }, null, { timeout: 60000 });
   } catch (error) {
     const diagnostic = await page.evaluate(async () => {
