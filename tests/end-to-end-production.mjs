@@ -358,7 +358,7 @@ try {
       const status = document.querySelector("#status")?.textContent || "";
       return status.includes("Producción detenida y guardada")
         && status.toLowerCase().includes("inspección simulada");
-    }, null, { timeout: 180000 });
+    }, null, { timeout: 60000 });
   } catch (error) {
     const diagnostic = await page.evaluate(async () => {
       const saved = await readJaiRecovery("latest");
