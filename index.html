@@ -169,7 +169,7 @@ function chooseJaiRecoveryCheckpoint(candidate,current){
  if(candidateTime!==currentTime)return candidateTime>currentTime?candidate:current;
  return candidate;
 }
-async function writeJaiRecovery(){if(projectRecoveryInProgress){jaiAutosavePending=true;return;}if(jaiAutosaveBusy){jaiAutosavePending=true;return;}const snapshot=jaiRecoverySnapshot();if(!snapshot)return;const revision=jaiAutosaveRevision;jaiAutosaveBusy=true;let db=null;try{db=await openJaiRecoveryDB();if(revision!==jaiAutosaveRevision)return;/* Keep project snapshot and durable checkpoint in one transaction; reconcile progress rather than write completion order. */await new Promise((resolve,reject)=>{const tx=db.transaction(JAI_AUTOSAVE_STORE,"readwrite"),store=tx.objectStore(JAI_AUTOSAVE_STORE),checkpoint=store.get("latest-production-run");checkpoint.onsuccess=()=>{const latest=chooseJaiRecoveryCheckpoint(jaiProductionRunState,checkpoint.result||snapshot.productionRun);snapshot.productionRun=latest||null;if(latest)store.put(latest,"latest-production-run");store.put(snapshot,JAI_AUTOSAVE_KEY);};checkpoint.onerror=()=>{try{tx.abort();}catch{};};tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("Guardado cancelado"));});const status=$("autosaveStatus");if(status)status.textContent="Recuperación automática guardada · "+new Date(snapshot.savedAt).toLocaleTimeString("es-MX");}catch(error){const status=$("autosaveStatus");if(status)status.textContent="No se pudo guardar automáticamente: "+(error?.name==="QuotaExceededError"?"almacenamiento del dispositivo lleno":error.message);}finally{if(db)db.close();jaiAutosaveBusy=false;if(jaiAutosavePending){jaiAutosavePending=false;writeJaiRecovery();}}}
+async function writeJaiRecovery(){if(projectRecoveryInProgress){jaiAutosavePending=true;return;}if(jaiAutosaveBusy){jaiAutosavePending=true;return;}const snapshot=jaiRecoverySnapshot();if(!snapshot)return;const revision=jaiAutosaveRevision;jaiAutosaveBusy=true;let db=null;try{db=await openJaiRecoveryDB();if(revision!==jaiAutosaveRevision)return;/* Keep project snapshot and durable checkpoint in one transaction; reconcile progress rather than write completion order. */await new Promise((resolve,reject)=>{const tx=db.transaction(JAI_AUTOSAVE_STORE,"readwrite"),store=tx.objectStore(JAI_AUTOSAVE_STORE),checkpoint=store.get("latest-production-run");checkpoint.onsuccess=()=>{const latest=chooseJaiRecoveryCheckpoint(jaiProductionRunState,chooseJaiRecoveryCheckpoint(snapshot.productionRun,checkpoint.result));snapshot.productionRun=latest||null;if(latest){jaiProductionRunState=latest;store.put(latest,"latest-production-run");}store.put(snapshot,JAI_AUTOSAVE_KEY);};checkpoint.onerror=()=>{try{tx.abort();}catch{};};tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("Guardado cancelado"));});const status=$("autosaveStatus");if(status)status.textContent="Recuperación automática guardada · "+new Date(snapshot.savedAt).toLocaleTimeString("es-MX");}catch(error){const status=$("autosaveStatus");if(status)status.textContent="No se pudo guardar automáticamente: "+(error?.name==="QuotaExceededError"?"almacenamiento del dispositivo lleno":error.message);}finally{if(db)db.close();jaiAutosaveBusy=false;if(jaiAutosavePending){jaiAutosavePending=false;writeJaiRecovery();}}}
 function scheduleJaiAutosave(){if(projectRecoveryInProgress||!currentPlanData||!currentTopic)return;if(jaiAutosaveTimer)clearTimeout(jaiAutosaveTimer);const status=$("autosaveStatus");if(status)status.textContent="Guardando cambios de recuperación…";jaiAutosaveTimer=setTimeout(writeJaiRecovery,900);}
 function syncRecoveredPipeline(){
  const hasPlan=!!(currentPlanData&&currentScenes.length);
@@ -2047,10 +2047,6 @@ async function getJaiProductionOrchestrator(){
   ],
   loadCheckpoint:async()=>{const [snapshot,durableCheckpoint]=await Promise.all([readJaiRecovery(JAI_AUTOSAVE_KEY),readJaiRecovery("latest-production-run")]);return durableCheckpoint||snapshot?.productionRun||jaiProductionRunState||null;},
   saveCheckpoint:async state=>{
-   jaiProductionRunState=state;
-   // Persist the durable checkpoint and refresh the existing project snapshot in one
-   // IndexedDB transaction. Separate writes allowed a delayed autosave to replace a
-   // newer snapshot with an older in-memory checkpoint.
    let db=null;
    try{
     db=await openJaiRecoveryDB();
@@ -2058,15 +2054,16 @@ async function getJaiProductionOrchestrator(){
      const tx=db.transaction(JAI_AUTOSAVE_STORE,"readwrite"),store=tx.objectStore(JAI_AUTOSAVE_STORE);
      const durableRequest=store.get("latest-production-run");
      durableRequest.onsuccess=()=>{
-      const checkpoint=chooseJaiRecoveryCheckpoint(state,durableRequest.result);
-      if(checkpoint===state)store.put(state,"latest-production-run");
       const snapshotRequest=store.get(JAI_AUTOSAVE_KEY);
       snapshotRequest.onsuccess=()=>{
-       // Create the first recovery snapshot if autosave has not run yet, and bind it
-       // to the newest checkpoint in this same IndexedDB transaction.
+       // Reconcile all three copies before committing either key. This also repairs
+       // an already-diverged snapshot/checkpoint pair instead of trusting one side.
        let snapshot=snapshotRequest.result;
        if(!snapshot&&currentPlanData&&currentTopic)snapshot=jaiRecoverySnapshot();
-       if(snapshot){snapshot.productionRun=checkpoint;store.put(snapshot,JAI_AUTOSAVE_KEY);}
+       const checkpoint=chooseJaiRecoveryCheckpoint(state,chooseJaiRecoveryCheckpoint(snapshot?.productionRun,durableRequest.result));
+       jaiProductionRunState=checkpoint||null;
+       if(checkpoint)store.put(checkpoint,"latest-production-run");
+       if(snapshot){snapshot.productionRun=checkpoint||null;store.put(snapshot,JAI_AUTOSAVE_KEY);}
       };
       snapshotRequest.onerror=()=>{try{tx.abort();}catch{}};
      };
