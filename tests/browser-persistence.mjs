@@ -361,7 +361,7 @@ try {
   // Change the loaded project, wait for the automatic snapshot to commit, and prove it survives another reload.
   await page.locator("#subtitleTrackOffset").fill("0.75");
   await page.locator("#subtitleTrackOffset").dispatchEvent("change");
-  await page.waitForFunction(() => (document.querySelector("#autosaveStatus")?.textContent || "").includes("Recuperación automática guardada"), null, { timeout: 10000 });
+  await page.waitForFunction(async () => Number((await readJaiRecovery("latest"))?.subtitleTrackOffset) === 0.75, null, { timeout: 10000 });
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.locator("#topic").waitFor();
   await page.waitForFunction(() => (document.querySelector("#status")?.textContent || "").includes("J.A.I. recuperó tu último proyecto"), null, { timeout: 15000 });
