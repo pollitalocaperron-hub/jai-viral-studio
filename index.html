@@ -2062,7 +2062,6 @@ async function getJaiProductionOrchestrator(){
      tx.objectStore(JAI_AUTOSAVE_STORE).put(state,"latest-production-run");
      tx.oncomplete=()=>{window.__jaiRecoveryTrace.push({event:"durable-commit",stage:state.currentStage});resolve();};tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("No se pudo guardar el checkpoint de producción."));
     });
-    const durableAfter=await readJaiRecovery("latest-production-run");window.__jaiRecoveryTrace.push({event:"durable-readback",stage:state.currentStage,storedStage:durableAfter?.currentStage,storedCompleted:durableAfter?.completed});
     await new Promise((resolve,reject)=>{
      const tx=db.transaction(JAI_AUTOSAVE_STORE,"readwrite"),store=tx.objectStore(JAI_AUTOSAVE_STORE);
      const request=store.get(JAI_AUTOSAVE_KEY);
