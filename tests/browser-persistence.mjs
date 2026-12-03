@@ -362,11 +362,11 @@ try {
   assert.equal(await page.locator('#captionEditor textarea[aria-label="Texto del subtítulo"]').inputValue(), "Subtítulo restaurado",
     "The saved project's captions must remain editable after reload");
   // Change the loaded project, wait for the automatic snapshot to commit, and prove it survives another reload.
-  await page.locator("#subtitleTrackOffset").fill("0.75");
+  await page.locator("#subtitleTrackOffset").fill("0.7");
   await page.locator("#subtitleTrackOffset").dispatchEvent("change");
-  await page.waitForFunction(async () => Number((await readJaiRecovery("latest"))?.subtitleTrackOffset) === 0.75, null, { timeout: 10000 });
+  await page.waitForFunction(async () => Number((await readJaiRecovery("latest"))?.subtitleTrackOffset) === 0.7, null, { timeout: 10000 });
   await page.waitForTimeout(1200);
-  assert.equal(await page.evaluate(async () => Number((await readJaiRecovery("latest"))?.subtitleTrackOffset)), 0.75,
+  assert.equal(await page.evaluate(async () => Number((await readJaiRecovery("latest"))?.subtitleTrackOffset)), 0.7,
     "A later queued autosave must not roll back the newest project edit");
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.locator("#topic").waitFor();
@@ -374,7 +374,7 @@ try {
   assert.equal(await page.locator("#topic").inputValue(), uiProject.topic,
     "The active project must be restored automatically after a second reload");
   const restoredOffsetState = await page.evaluate(async () => ({ field: document.querySelector("#subtitleTrackOffset")?.value, state: subtitleTrackOffset, stored: (await readJaiRecovery("latest"))?.subtitleTrackOffset, autosave: document.querySelector("#autosaveStatus")?.textContent || "" }));
-  assert.equal(restoredOffsetState.field, "0.75",
+  assert.equal(restoredOffsetState.field, "0.7",
     "Edits made after recovery must be autosaved and restored on the next reload: " + JSON.stringify(restoredOffsetState));
   assert.equal(await page.locator("#projects button").filter({ hasText: "Cargar" }).count(), 2,
     "Named project records must remain available after automatic session recovery");
