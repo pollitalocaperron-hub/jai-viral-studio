@@ -194,13 +194,31 @@ async function readJaiRecoveryRaw(key){
  finally{if(db)db.close();}
 }
 async function readJaiRecovery(key){
- if(key!==JAI_AUTOSAVE_KEY)return readJaiRecoveryRaw(key);
- const [snapshot,durable]=await Promise.all([readJaiRecoveryRaw(JAI_AUTOSAVE_KEY),readJaiRecoveryRaw("latest-production-run")]);
- if(!snapshot)return null;
- const latest=durable?(snapshot.productionRun?.runId===durable.runId?chooseJaiRecoveryCheckpoint(snapshot.productionRun,durable):durable):(snapshot.productionRun||null);
- snapshot.productionRun=latest;
- if(latest){try{await writeJaiRecoveryKey(JAI_AUTOSAVE_KEY,snapshot);}catch(error){console.warn("[JAI] No se pudo reconciliar la copia de recuperación:",error);}}
- return snapshot;
+ let db=null;
+ try{
+  db=await openJaiRecoveryDB();
+  if(key!==JAI_AUTOSAVE_KEY)return await new Promise((resolve,reject)=>{const tx=db.transaction(JAI_AUTOSAVE_STORE,"readonly"),request=tx.objectStore(JAI_AUTOSAVE_STORE).get(key);request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>reject(request.error);tx.onabort=()=>reject(tx.error||new Error("Lectura cancelada"));});
+  return await new Promise((resolve,reject)=>{
+   const tx=db.transaction(JAI_AUTOSAVE_STORE,"readwrite"),store=tx.objectStore(JAI_AUTOSAVE_STORE);
+   let snapshotReady=false,checkpointReady=false,snapshot=null,checkpoint=null,result=null;
+   const reconcile=()=>{
+    if(!snapshotReady||!checkpointReady)return;
+    if(snapshot){
+     const latest=checkpoint?(snapshot.productionRun?.runId===checkpoint.runId?chooseJaiRecoveryCheckpoint(snapshot.productionRun,checkpoint):checkpoint):(snapshot.productionRun||null);
+     snapshot.productionRun=latest;
+     if(latest)store.put(latest,"latest-production-run");
+     store.put(snapshot,JAI_AUTOSAVE_KEY);
+     result=snapshot;
+    }
+   };
+   const snapshotRequest=store.get(JAI_AUTOSAVE_KEY),checkpointRequest=store.get("latest-production-run");
+   snapshotRequest.onsuccess=()=>{snapshot=snapshotRequest.result||null;snapshotReady=true;reconcile();};
+   checkpointRequest.onsuccess=()=>{checkpoint=checkpointRequest.result||null;checkpointReady=true;reconcile();};
+   snapshotRequest.onerror=()=>{try{tx.abort();}catch{}};
+   checkpointRequest.onerror=()=>{try{tx.abort();}catch{}};
+   tx.oncomplete=()=>resolve(result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("Lectura cancelada"));
+  });
+ }finally{if(db)db.close();}
 }
 async function deleteJaiRecoveryKey(key){
  let db=null;try{db=await openJaiRecoveryDB();await new Promise((resolve,reject)=>{const tx=db.transaction(JAI_AUTOSAVE_STORE,"readwrite");tx.objectStore(JAI_AUTOSAVE_STORE).delete(key);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}finally{if(db)db.close();}
