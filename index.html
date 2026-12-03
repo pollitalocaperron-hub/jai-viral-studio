@@ -198,12 +198,15 @@ async function readJaiRecoveryPair(){
  try{
   db=await openJaiRecoveryDB();
   return await new Promise((resolve,reject)=>{
-   const tx=db.transaction(JAI_AUTOSAVE_STORE,"readwrite"),store=tx.objectStore(JAI_AUTOSAVE_STORE);
+   /* A recovery read must never open a readwrite transaction. The browser's
+      polling/recovery readers can otherwise contend with checkpoint commits
+      and prevent the next production stage from being durably saved. */
+   const tx=db.transaction(JAI_AUTOSAVE_STORE,"readonly"),store=tx.objectStore(JAI_AUTOSAVE_STORE);
    let snapshot=null,checkpoint=null,snapshotReady=false,checkpointReady=false,pair=null;
    const reconcile=()=>{
     if(!snapshotReady||!checkpointReady)return;
     const latest=checkpoint?(snapshot?.productionRun?.runId===checkpoint.runId?chooseJaiRecoveryCheckpoint(snapshot.productionRun,checkpoint):checkpoint):(snapshot?.productionRun||null);
-    if(snapshot){snapshot.productionRun=latest;if(latest)store.put(latest,"latest-production-run");store.put(snapshot,JAI_AUTOSAVE_KEY);}
+    if(snapshot&&latest)snapshot={...snapshot,productionRun:latest};
     pair={snapshot,checkpoint:latest};
    };
    const a=store.get(JAI_AUTOSAVE_KEY),b=store.get("latest-production-run");
