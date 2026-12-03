@@ -153,6 +153,19 @@ const JAI_AUTOSAVE_DB="jai-viral-studio-recovery",JAI_AUTOSAVE_STORE="sessions",
 let jaiAutosaveTimer=null,jaiAutosaveBusy=false,jaiAutosavePending=false,projectRecoveryInProgress=false,jaiAutosaveRevision=0,jaiProductionOrchestrator=null,jaiProductionRunState=null,jaiProductionRunning=false,jaiProductionInternalAction=false;
 function openJaiRecoveryDB(){return new Promise((resolve,reject)=>{if(!("indexedDB" in window)){reject(new Error("IndexedDB no disponible"));return;}const request=indexedDB.open(JAI_AUTOSAVE_DB,1);request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains(JAI_AUTOSAVE_STORE))db.createObjectStore(JAI_AUTOSAVE_STORE);};request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error||new Error("No se pudo abrir el almacenamiento local"));});}
 function jaiRecoverySnapshot(fallbackTopic=""){const recoveryTopic=currentTopic||$("topic").value.trim()||String(fallbackTopic||"").trim();const recoveryData=currentPlanData||(Array.isArray(currentScenes)&&currentScenes.length?{story:currentScenes}:null);if(!recoveryTopic||!recoveryData)return null;return {savedAt:Date.now(),topic:recoveryTopic,notes:$("research").value,plan:currentPlan||JSON.stringify(recoveryData),data:recoveryData,retentionMap:currentRetentionMap,shotPlan:currentShotPlan,characterBible:currentCharacterBible,reusableRigs:currentReusableRigs,seriesBible:currentSeriesBible,images:jaiSceneImages.map(item=>item&&item.src?{src:item.src,shot:item.shot,time:item.time,sceneIndex:item.sceneIndex,prompt:item.prompt}:null),audit:visualAuditResults,timeline:timelineState.items.map(item=>({...item})),audio:kokoroAudioBlob,audioDuration:kokoroAudioDuration,audioSampleRate:kokoroSampleRate,audioEdit:{...audioEdit},audioTrackOffset,subtitleTrackOffset,captions:captionCues.map(cue=>({...cue})),productionRun:jaiProductionRunState};}
+let jaiLastCheckpointSnapshotSignature=null;
+function jaiRecoverySnapshotSignature(snapshot){
+ if(!snapshot)return null;
+ return JSON.stringify({
+  topic:snapshot.topic,plan:snapshot.plan,data:snapshot.data,retentionMap:snapshot.retentionMap,
+  shotPlan:snapshot.shotPlan,characterBible:snapshot.characterBible,reusableRigs:snapshot.reusableRigs,
+  seriesBible:snapshot.seriesBible,
+  images:(snapshot.images||[]).map(item=>item?{length:item.src?.length||0,head:item.src?.slice(0,48)||"",tail:item.src?.slice(-48)||"",shot:item.shot,time:item.time,sceneIndex:item.sceneIndex,prompt:item.prompt}:null),
+  audit:snapshot.audit,timeline:snapshot.timeline,audioSize:snapshot.audio?.size||0,audioType:snapshot.audio?.type||"",
+  audioDuration:snapshot.audioDuration,audioSampleRate:snapshot.audioSampleRate,audioEdit:snapshot.audioEdit,
+  audioTrackOffset:snapshot.audioTrackOffset,subtitleTrackOffset:snapshot.subtitleTrackOffset,captions:snapshot.captions
+ });
+}
 const PRODUCTION_STAGE_ORDER=["plan","director","visuals","inspection","narration","timeline","render"];
 function chooseJaiRecoveryCheckpoint(candidate,current){
  if(!candidate)return current||null;
@@ -2089,7 +2102,7 @@ async function getJaiProductionOrchestrator(){
      const tx=db.transaction(JAI_AUTOSAVE_STORE,"readwrite"),store=tx.objectStore(JAI_AUTOSAVE_STORE);
      window.__jaiRecoveryTrace.push({event:"checkpoint-tx-start",stage:state.currentStage,runId:state.runId});
      const durableRequest=store.get("latest-production-run");
-     let durable=null;
+     let durable=null,nextSnapshotSignature=null;
      const reconcile=()=>{
       /* The current project snapshot is already available in memory. Reading it
          again inside this write transaction created a second IDB request that
@@ -2116,11 +2129,21 @@ async function getJaiProductionOrchestrator(){
       const checkpoint=chooseJaiRecoveryCheckpoint(state,base);
       jaiProductionRunState=checkpoint||null;
       if(checkpoint)store.put(checkpoint,"latest-production-run");
-      if(snapshot&&checkpoint){snapshot.productionRun=checkpoint;store.put(snapshot,JAI_AUTOSAVE_KEY);}
+      if(snapshot&&checkpoint){
+       snapshot.productionRun=checkpoint;
+       const signature=jaiRecoverySnapshotSignature(snapshot);
+       if(signature!==jaiLastCheckpointSnapshotSignature){
+        nextSnapshotSignature=signature;
+        window.__jaiRecoveryTrace.push({event:"checkpoint-snapshot-write",stage:state.currentStage});
+        store.put(snapshot,JAI_AUTOSAVE_KEY);
+       }else{
+        window.__jaiRecoveryTrace.push({event:"checkpoint-snapshot-unchanged",stage:state.currentStage});
+       }
+      }
      };
      durableRequest.onsuccess=()=>{durable=durableRequest.result||null;window.__jaiRecoveryTrace.push({event:"checkpoint-durable-read",stage:state.currentStage,found:!!durable});reconcile();};
      durableRequest.onerror=()=>{window.__jaiRecoveryTrace.push({event:"checkpoint-durable-error",stage:state.currentStage,error:durableRequest.error?.message||"unknown"});try{tx.abort();}catch{}};
-     tx.oncomplete=()=>{window.__jaiRecoveryTrace.push({event:"checkpoint-tx-complete",stage:state.currentStage});resolve();};tx.onerror=()=>{window.__jaiRecoveryTrace.push({event:"checkpoint-tx-error",stage:state.currentStage,error:tx.error?.message||"unknown"});reject(tx.error);};tx.onabort=()=>{window.__jaiRecoveryTrace.push({event:"checkpoint-tx-abort",stage:state.currentStage,error:tx.error?.message||"unknown"});reject(tx.error||new Error("No se pudo guardar el checkpoint de producción."));};
+     tx.oncomplete=()=>{if(nextSnapshotSignature!==null)jaiLastCheckpointSnapshotSignature=nextSnapshotSignature;window.__jaiRecoveryTrace.push({event:"checkpoint-tx-complete",stage:state.currentStage});resolve();};tx.onerror=()=>{window.__jaiRecoveryTrace.push({event:"checkpoint-tx-error",stage:state.currentStage,error:tx.error?.message||"unknown"});reject(tx.error);};tx.onabort=()=>{window.__jaiRecoveryTrace.push({event:"checkpoint-tx-abort",stage:state.currentStage,error:tx.error?.message||"unknown"});reject(tx.error||new Error("No se pudo guardar el checkpoint de producción."));};
     });
    }finally{if(db)db.close();}
    if(state.completed.includes("render")&&jaiRenderedVideoBlob)await writeJaiRecoveryKey("latest-render",{topic:currentTopic,savedAt:Date.now(),filename:$("downloadVideo").download,blob:jaiRenderedVideoBlob});
