@@ -2092,15 +2092,11 @@ async function getJaiProductionOrchestrator(){
   loadCheckpoint:async()=>{const [snapshot,durableCheckpoint]=await Promise.all([readJaiRecovery(JAI_AUTOSAVE_KEY),readJaiRecovery("latest-production-run")]);return durableCheckpoint||snapshot?.productionRun||jaiProductionRunState||null;},
   saveCheckpoint:async state=>{
    const freshSnapshot=jaiRecoverySnapshot(state.context?.topic);
-   window.__jaiRecoveryTrace=window.__jaiRecoveryTrace||[];
-   window.__jaiRecoveryTrace.push({event:"checkpoint-open-start",stage:state.currentStage,runId:state.runId});
    let db=null;
    try{
     db=await openJaiRecoveryDB();
-    window.__jaiRecoveryTrace.push({event:"checkpoint-open-done",stage:state.currentStage,runId:state.runId});
     await new Promise((resolve,reject)=>{
      const tx=db.transaction(JAI_AUTOSAVE_STORE,"readwrite"),store=tx.objectStore(JAI_AUTOSAVE_STORE);
-     window.__jaiRecoveryTrace.push({event:"checkpoint-tx-start",stage:state.currentStage,runId:state.runId});
      const durableRequest=store.get("latest-production-run");
      let durable=null,nextSnapshotSignature=null;
      const reconcile=()=>{
@@ -2123,8 +2119,6 @@ async function getJaiProductionOrchestrator(){
       if(snapshot&&checkpointData&&(!snapshot.data?.story?.length)&&Array.isArray(currentScenes)&&currentScenes.length){
        snapshot={...snapshot,data:{...(snapshot.data||{}),story:currentScenes},plan:currentPlan||snapshot.plan||JSON.stringify(checkpointData)};
       }
-      window.__jaiRecoveryTrace=window.__jaiRecoveryTrace||[];
-      window.__jaiRecoveryTrace.push({event:"checkpoint-snapshot",stage:state.currentStage,topic:snapshot?.topic||null,hasStory:!!snapshot?.data?.story?.length,runId:state.runId});
       const base=chooseJaiRecoveryCheckpoint(snapshot?.productionRun,durable);
       const checkpoint=chooseJaiRecoveryCheckpoint(state,base);
       jaiProductionRunState=checkpoint||null;
@@ -2134,16 +2128,11 @@ async function getJaiProductionOrchestrator(){
        const signature=jaiRecoverySnapshotSignature(snapshot);
        if(signature!==jaiLastCheckpointSnapshotSignature){
         nextSnapshotSignature=signature;
-        window.__jaiRecoveryTrace.push({event:"checkpoint-snapshot-write",stage:state.currentStage});
         store.put(snapshot,JAI_AUTOSAVE_KEY);
        }else{
-        window.__jaiRecoveryTrace.push({event:"checkpoint-snapshot-unchanged",stage:state.currentStage});
        }
       }
      };
-     durableRequest.onsuccess=()=>{durable=durableRequest.result||null;window.__jaiRecoveryTrace.push({event:"checkpoint-durable-read",stage:state.currentStage,found:!!durable});reconcile();};
-     durableRequest.onerror=()=>{window.__jaiRecoveryTrace.push({event:"checkpoint-durable-error",stage:state.currentStage,error:durableRequest.error?.message||"unknown"});try{tx.abort();}catch{}};
-     tx.oncomplete=()=>{if(nextSnapshotSignature!==null)jaiLastCheckpointSnapshotSignature=nextSnapshotSignature;window.__jaiRecoveryTrace.push({event:"checkpoint-tx-complete",stage:state.currentStage});resolve();};tx.onerror=()=>{window.__jaiRecoveryTrace.push({event:"checkpoint-tx-error",stage:state.currentStage,error:tx.error?.message||"unknown"});reject(tx.error);};tx.onabort=()=>{window.__jaiRecoveryTrace.push({event:"checkpoint-tx-abort",stage:state.currentStage,error:tx.error?.message||"unknown"});reject(tx.error||new Error("No se pudo guardar el checkpoint de producción."));};
     });
    }finally{if(db)db.close();}
    if(state.completed.includes("render")&&jaiRenderedVideoBlob)await writeJaiRecoveryKey("latest-render",{topic:currentTopic,savedAt:Date.now(),filename:$("downloadVideo").download,blob:jaiRenderedVideoBlob});
