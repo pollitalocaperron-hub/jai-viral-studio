@@ -388,6 +388,7 @@ try {
   }
   const recoveryPair = await page.evaluate(() => window.__jaiFinalRecoveryPair || null);
   const recoverySnapshot = recoveryPair?.snapshot;
+  if (!recoverySnapshot?.topic) console.error("RECOVERY_SNAPSHOT_DIAGNOSTIC", JSON.stringify({ recoverySnapshot, recoveryPair, trace: await page.evaluate(() => window.__jaiRecoveryTrace || []), currentTopic: await page.evaluate(() => window.currentTopic || null), topicInput: await page.locator("#topic").inputValue() }));
   assert.ok(recoverySnapshot?.topic, "The first orchestration checkpoint must create a recoverable project snapshot even when the debounced autosave has not run");
   assert.ok(recoverySnapshot?.data?.story?.length > 0, "The initial recovery snapshot must retain the generated storyboard, not only the production state");
   assert.ok(recoverySnapshot?.plan, "The initial recovery snapshot must retain the generated production plan");
