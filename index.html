@@ -2053,15 +2053,23 @@ async function getJaiProductionOrchestrator(){
    let db=null;
    try{
     db=await openJaiRecoveryDB();
+    // Commit the durable checkpoint first. The following snapshot transaction
+    // cannot start until this write is durable, so an overlapping autosave will
+    // either see the previous pair or this new checkpoint, never overwrite it.
     await new Promise((resolve,reject)=>{
-     const tx=db.transaction(JAI_AUTOSAVE_STORE,"readwrite"),store=tx.objectStore(JAI_AUTOSAVE_STORE);
-     // Capture the current project synchronously and commit both records together;
-     // no follow-up IndexedDB read can race a delayed autosave callback.
-     store.put(state,"latest-production-run");
-     const snapshot=jaiRecoverySnapshot();
-     if(snapshot){snapshot.productionRun=state;store.put(snapshot,JAI_AUTOSAVE_KEY);}
+     const tx=db.transaction(JAI_AUTOSAVE_STORE,"readwrite");
+     tx.objectStore(JAI_AUTOSAVE_STORE).put(state,"latest-production-run");
      tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("No se pudo guardar el checkpoint de producción."));
     });
+    const snapshot=jaiRecoverySnapshot();
+    if(snapshot){
+     snapshot.productionRun=state;
+     await new Promise((resolve,reject)=>{
+      const tx=db.transaction(JAI_AUTOSAVE_STORE,"readwrite");
+      tx.objectStore(JAI_AUTOSAVE_STORE).put(snapshot,JAI_AUTOSAVE_KEY);
+      tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("No se pudo guardar la copia de recuperación."));
+     });
+    }
    }finally{if(db)db.close();}
    if(state.completed.includes("render")&&jaiRenderedVideoBlob)await writeJaiRecoveryKey("latest-render",{topic:currentTopic,savedAt:Date.now(),filename:$("downloadVideo").download,blob:jaiRenderedVideoBlob});
   }
