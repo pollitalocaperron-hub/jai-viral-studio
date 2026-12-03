@@ -23,7 +23,12 @@ export function createProductionOrchestrator({ stages, loadCheckpoint, saveCheck
 
   async function persist(state) {
     state.updatedAt = now();
+    if (typeof window !== "undefined") {
+      window.__jaiRecoveryTrace = window.__jaiRecoveryTrace || [];
+      window.__jaiRecoveryTrace.push({ event: "orchestrator-persist-start", stage: state.currentStage, status: state.status, completed: [...state.completed] });
+    }
     await saveCheckpoint(structuredClone(state));
+    if (typeof window !== "undefined") window.__jaiRecoveryTrace.push({ event: "orchestrator-persist-done", stage: state.currentStage, status: state.status, completed: [...state.completed] });
   }
 
   async function run({ context = {}, resume = true } = {}) {
