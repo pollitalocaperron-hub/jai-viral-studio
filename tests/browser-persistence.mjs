@@ -370,8 +370,9 @@ try {
   await page.waitForFunction(() => (document.querySelector("#status")?.textContent || "").includes("J.A.I. recuperó tu último proyecto"), null, { timeout: 15000 });
   assert.equal(await page.locator("#topic").inputValue(), uiProject.topic,
     "The active project must be restored automatically after a second reload");
-  assert.equal(await page.locator("#subtitleTrackOffset").inputValue(), "0.75",
-    "Edits made after recovery must be autosaved and restored on the next reload");
+  const restoredOffsetState = await page.evaluate(async () => ({ field: document.querySelector("#subtitleTrackOffset")?.value, state: subtitleTrackOffset, stored: (await readJaiRecovery("latest"))?.subtitleTrackOffset, autosave: document.querySelector("#autosaveStatus")?.textContent || "" }));
+  assert.equal(restoredOffsetState.field, "0.75",
+    "Edits made after recovery must be autosaved and restored on the next reload: " + JSON.stringify(restoredOffsetState));
   assert.equal(await page.locator("#projects button").filter({ hasText: "Cargar" }).count(), 2,
     "Named project records must remain available after automatic session recovery");
   assert.deepEqual(pageErrors, [], "The application must not throw uncaught browser errors during recovery, editing, synchronization, export, or timeline rebuilding");
