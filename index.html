@@ -2144,10 +2144,9 @@ async function runJaiProduction(){
  if(jaiProductionRunning||projectRecoveryInProgress||planningInProgress||shotPlanningInProgress||visualGenerationRunning||narrationGenerating||renderRecording)return;
  if(!$("topic").value.trim()&&!currentPlanData){$("topic").focus();$("status").textContent="Escribe el tema antes de crear el vídeo.";return;}
  jaiProductionRunning=true;$("runProduction").disabled=true;$("create").disabled=true;
- let audioActivation=Promise.resolve();try{const AudioCtx=window.AudioContext||window.webkitAudioContext;if(AudioCtx){kokoroAudioContext=kokoroAudioContext||new AudioCtx();audioActivation=kokoroAudioContext.resume();}}catch{}
+ try{const AudioCtx=window.AudioContext||window.webkitAudioContext;if(AudioCtx){kokoroAudioContext=kokoroAudioContext||new AudioCtx();const activation=kokoroAudioContext.resume();if(activation&&typeof activation.catch==="function")activation.catch(()=>{});}}catch{}
  $("status").textContent="Producción automática iniciada. J.A.I. guardará cada etapa y podrá reanudarla.";
  try{
-  await audioActivation;
   const orchestrator=await getJaiProductionOrchestrator();
   const result=await orchestrator.run({resume:true,context:{topic:$("topic").value.trim()||currentTopic}});
   if(result.ok){
