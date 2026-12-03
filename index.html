@@ -2051,6 +2051,7 @@ async function getJaiProductionOrchestrator(){
    // Preserve the last complete snapshot when a stage temporarily clears its
    // in-memory project fields, then commit it with the durable checkpoint atomically.
    const snapshot=jaiRecoverySnapshot()||await readJaiRecovery(JAI_AUTOSAVE_KEY);
+   window.__jaiRecoveryTrace=window.__jaiRecoveryTrace||[];window.__jaiRecoveryTrace.push({event:"save-snapshot-source",stage:state.currentStage,hasSnapshot:!!snapshot,snapshotStage:snapshot?.productionRun?.currentStage,hasPlan:!!currentPlanData,topic:currentTopic});
    if(snapshot)snapshot.productionRun=state;
    let db=null;
    try{
@@ -2059,7 +2060,7 @@ async function getJaiProductionOrchestrator(){
      const tx=db.transaction(JAI_AUTOSAVE_STORE,"readwrite"),store=tx.objectStore(JAI_AUTOSAVE_STORE);
      store.put(state,"latest-production-run");
      if(snapshot)store.put(snapshot,JAI_AUTOSAVE_KEY);
-     tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("No se pudo guardar el checkpoint de producción."));
+     tx.oncomplete=()=>{window.__jaiRecoveryTrace.push({event:"save-snapshot-commit",stage:state.currentStage,wroteSnapshot:!!snapshot});resolve();};tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("No se pudo guardar el checkpoint de producción."));
     });
    }finally{if(db)db.close();}
    if(state.completed.includes("render")&&jaiRenderedVideoBlob)await writeJaiRecoveryKey("latest-render",{topic:currentTopic,savedAt:Date.now(),filename:$("downloadVideo").download,blob:jaiRenderedVideoBlob});
