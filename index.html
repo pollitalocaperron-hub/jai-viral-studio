@@ -2045,7 +2045,10 @@ async function getJaiProductionOrchestrator(){
     ready=jaiSceneImages.length===currentScenes.length&&currentScenes.every((scene,index)=>jaiSceneImages[index]?.image);
     let assetReport={attempted:0,assigned:0,proceduralAssigned:0,skipped:currentShotPlan.length,errors:[]};
     for(let wait=0;wait<40&&!window.JAIAutoVisualAssets;wait++)await new Promise(resolve=>setTimeout(resolve,100));
-    if(window.JAIAutoVisualAssets?.assignShotAssets)assetReport=await window.JAIAutoVisualAssets.assignShotAssets(currentShotPlan);
+    /* A complete vector storyboard already renders directly from its validated
+       shot geometry. Procedural asset imports are only the fallback when base
+       scene previews could not be produced. */
+    if(!ready&&window.JAIAutoVisualAssets?.assignShotAssets)assetReport=await window.JAIAutoVisualAssets.assignShotAssets(currentShotPlan);
     const assignedCount=currentShotPlan.filter(shot=>{const assigned=window.jaiVisualAssignments?.[shot.shot_id];return !!(assigned?.prepared||(Array.isArray(assigned?.preparedLayers)&&assigned.preparedLayers.length>=3));}).length;
     if(!ready&&assignedCount<currentShotPlan.length)throw new Error(baseVisualError||$("visualStatus").textContent||"No se generaron ilustraciones base ni se pudieron asignar recursos alternativos a todas las tomas.");
     if(assetReport.assigned||assetReport.proceduralAssigned)$("visualStatus").textContent="Recursos visuales asignados automáticamente: "+assetReport.assigned+" originales Openverse verificados y "+assetReport.proceduralAssigned+" ilustraciones 2D procedurales locales.";
