@@ -2087,7 +2087,7 @@ async function getJaiProductionOrchestrator(){
       if(!durableReady||!snapshotReady)return;
       /* Capture the live project at checkpoint commit time, after the stage handler has finished mutating the plan/storyboard. A debounced autosave may not have run yet, and an older stored snapshot must not hide the current project. */
       const liveSnapshot=jaiRecoverySnapshot();
-      snapshot=liveSnapshot||snapshot||freshSnapshot;
+      snapshot=liveSnapshot||freshSnapshot||snapshot;
       const base=chooseJaiRecoveryCheckpoint(snapshot?.productionRun,durable);
       const checkpoint=chooseJaiRecoveryCheckpoint(state,base);
       jaiProductionRunState=checkpoint||null;
