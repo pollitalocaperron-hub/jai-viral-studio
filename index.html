@@ -2088,13 +2088,13 @@ async function getJaiProductionOrchestrator(){
     await new Promise((resolve,reject)=>{
      const tx=db.transaction(JAI_AUTOSAVE_STORE,"readwrite"),store=tx.objectStore(JAI_AUTOSAVE_STORE);
      window.__jaiRecoveryTrace.push({event:"checkpoint-tx-start",stage:state.currentStage,runId:state.runId});
-     const durableRequest=store.get("latest-production-run"),snapshotRequest=store.get(JAI_AUTOSAVE_KEY);
-     let durableReady=false,snapshotReady=false,durable=null,snapshot=null;
+     const durableRequest=store.get("latest-production-run");
+     let durable=null;
      const reconcile=()=>{
-      if(!durableReady||!snapshotReady)return;
-      /* Capture the live project at checkpoint commit time, after the stage handler has finished mutating the plan/storyboard. A debounced autosave may not have run yet, and an older stored snapshot must not hide the current project. */
-      const liveSnapshot=jaiRecoverySnapshot(state.context?.topic);
-      snapshot=liveSnapshot||freshSnapshot||snapshot;
+      /* The current project snapshot is already available in memory. Reading it
+         again inside this write transaction created a second IDB request that
+         could remain pending and stall every checkpoint after the first. */
+      let snapshot=jaiRecoverySnapshot(state.context?.topic)||freshSnapshot||null;
       /* Bind the recoverable project to the run's explicit topic. A stale or
          partially populated autosave must not leave a durable run without its
          project identity/storyboard. Prefer current in-memory project data. */
@@ -2118,10 +2118,8 @@ async function getJaiProductionOrchestrator(){
       if(checkpoint)store.put(checkpoint,"latest-production-run");
       if(snapshot&&checkpoint){snapshot.productionRun=checkpoint;store.put(snapshot,JAI_AUTOSAVE_KEY);}
      };
-     durableRequest.onsuccess=()=>{durable=durableRequest.result||null;durableReady=true;window.__jaiRecoveryTrace.push({event:"checkpoint-durable-read",stage:state.currentStage,found:!!durable});reconcile();};
-     snapshotRequest.onsuccess=()=>{snapshot=snapshotRequest.result||null;snapshotReady=true;window.__jaiRecoveryTrace.push({event:"checkpoint-snapshot-read",stage:state.currentStage,found:!!snapshot,topic:snapshot?.topic||null});reconcile();};
+     durableRequest.onsuccess=()=>{durable=durableRequest.result||null;window.__jaiRecoveryTrace.push({event:"checkpoint-durable-read",stage:state.currentStage,found:!!durable});reconcile();};
      durableRequest.onerror=()=>{window.__jaiRecoveryTrace.push({event:"checkpoint-durable-error",stage:state.currentStage,error:durableRequest.error?.message||"unknown"});try{tx.abort();}catch{}};
-     snapshotRequest.onerror=()=>{window.__jaiRecoveryTrace.push({event:"checkpoint-snapshot-error",stage:state.currentStage,error:snapshotRequest.error?.message||"unknown"});try{tx.abort();}catch{}};
      tx.oncomplete=()=>{window.__jaiRecoveryTrace.push({event:"checkpoint-tx-complete",stage:state.currentStage});resolve();};tx.onerror=()=>{window.__jaiRecoveryTrace.push({event:"checkpoint-tx-error",stage:state.currentStage,error:tx.error?.message||"unknown"});reject(tx.error);};tx.onabort=()=>{window.__jaiRecoveryTrace.push({event:"checkpoint-tx-abort",stage:state.currentStage,error:tx.error?.message||"unknown"});reject(tx.error||new Error("No se pudo guardar el checkpoint de producción."));};
     });
    }finally{if(db)db.close();}
