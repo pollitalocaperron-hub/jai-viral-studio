@@ -2063,15 +2063,18 @@ async function getJaiProductionOrchestrator(){
      tx.oncomplete=()=>{window.__jaiRecoveryTrace.push({event:"durable-commit",stage:state.currentStage});resolve();};tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("No se pudo guardar el checkpoint de producción."));
     });
     const durableAfter=await readJaiRecovery("latest-production-run");window.__jaiRecoveryTrace.push({event:"durable-readback",stage:state.currentStage,storedStage:durableAfter?.currentStage,storedCompleted:durableAfter?.completed});
-    const snapshot=jaiRecoverySnapshot();
-    if(snapshot){
-     snapshot.productionRun=state;
-     await new Promise((resolve,reject)=>{
-      const tx=db.transaction(JAI_AUTOSAVE_STORE,"readwrite");
-      tx.objectStore(JAI_AUTOSAVE_STORE).put(snapshot,JAI_AUTOSAVE_KEY);
-      tx.oncomplete=()=>{window.__jaiRecoveryTrace.push({event:"snapshot-commit",stage:state.currentStage});resolve();};tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("No se pudo guardar la copia de recuperación."));
-     });
-    }
+    await new Promise((resolve,reject)=>{
+     const tx=db.transaction(JAI_AUTOSAVE_STORE,"readwrite"),store=tx.objectStore(JAI_AUTOSAVE_STORE);
+     const request=store.get(JAI_AUTOSAVE_KEY);
+     request.onsuccess=()=>{
+      // Preserve the last complete project snapshot even if a stage temporarily
+      // clears in-memory project fields while it runs.
+      const snapshot=request.result||jaiRecoverySnapshot();
+      if(snapshot){snapshot.productionRun=state;store.put(snapshot,JAI_AUTOSAVE_KEY);}
+     };
+     request.onerror=()=>{try{tx.abort();}catch{}};
+     tx.oncomplete=()=>{window.__jaiRecoveryTrace.push({event:"snapshot-commit",stage:state.currentStage});resolve();};tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("No se pudo guardar la copia de recuperación."));
+    });
     const snapshotAfter=await readJaiRecovery(JAI_AUTOSAVE_KEY);window.__jaiRecoveryTrace.push({event:"snapshot-readback",stage:state.currentStage,storedStage:snapshotAfter?.productionRun?.currentStage,storedCompleted:snapshotAfter?.productionRun?.completed});
    }finally{if(db)db.close();}
    if(state.completed.includes("render")&&jaiRenderedVideoBlob)await writeJaiRecoveryKey("latest-render",{topic:currentTopic,savedAt:Date.now(),filename:$("downloadVideo").download,blob:jaiRenderedVideoBlob});
