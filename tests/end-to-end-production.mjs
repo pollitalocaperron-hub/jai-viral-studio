@@ -383,7 +383,7 @@ try {
   const firstCheckpoint = recoverySnapshot?.productionRun || null;
   assert.ok(firstCheckpoint, "The app must persist the orchestration checkpoint alongside the recoverable project");
   const durableCheckpoint = await page.evaluate(async () => readJaiRecovery("latest-production-run"));
-  assert.deepEqual(firstCheckpoint, durableCheckpoint, "The project snapshot and durable checkpoint must represent the same production run");
+  assert.deepEqual(firstCheckpoint, durableCheckpoint, "The project snapshot and durable checkpoint must represent the same production run. Trace=" + JSON.stringify(await page.evaluate(() => window.__jaiRecoveryTrace || [])));
   assert.deepEqual(firstCheckpoint.completed, ["plan", "director", "visuals"], "Completed app stages must be checkpointed before the simulated inspector blocks the run; narration must not start before visual approval. Snapshot=" + JSON.stringify(firstCheckpoint) + " Durable=" + JSON.stringify(durableCheckpoint));
   assert.equal(firstCheckpoint.status, "failed");
   assert.equal(firstCheckpoint.error.code, "SIMULATED_INSPECTION");
