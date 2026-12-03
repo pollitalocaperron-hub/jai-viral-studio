@@ -401,6 +401,7 @@ try {
   assert.ok(recoverySnapshot?.data?.story?.length > 0, "The initial recovery snapshot must retain the generated storyboard, not only the production state");
   assert.ok(recoverySnapshot?.plan, "The initial recovery snapshot must retain the generated production plan");
   const firstCheckpoint = recoverySnapshot?.productionRun || null;
+  console.error("RECOVERY_CHECKPOINT_TRACE", JSON.stringify({ trace: await page.evaluate(() => window.__jaiRecoveryTrace || []), status: await page.locator("#status").innerText() }));
   assert.ok(firstCheckpoint, "The app must persist the orchestration checkpoint alongside the recoverable project");
   const durableCheckpoint = recoveryPair?.checkpoint;
   assert.deepEqual(firstCheckpoint, durableCheckpoint, "The project snapshot and durable checkpoint must represent the same production run. Trace=" + JSON.stringify(await page.evaluate(() => window.__jaiRecoveryTrace || [])));
