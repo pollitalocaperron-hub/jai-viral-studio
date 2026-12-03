@@ -2094,6 +2094,11 @@ async function getJaiProductionOrchestrator(){
   ],
   loadCheckpoint:async()=>{const [snapshot,durableCheckpoint]=await Promise.all([readJaiRecovery(JAI_AUTOSAVE_KEY),readJaiRecovery("latest-production-run")]);return durableCheckpoint||snapshot?.productionRun||jaiProductionRunState||null;},
   saveCheckpoint:async state=>{
+   /* Serialize checkpoint commits with the debounced autosave. A timer that
+      starts a second IndexedDB writer during a checkpoint can leave the
+      browser waiting on database connections instead of advancing stages. */
+   if(jaiAutosaveTimer){clearTimeout(jaiAutosaveTimer);jaiAutosaveTimer=null;}
+   while(jaiAutosaveBusy)await new Promise(resolve=>setTimeout(resolve,20));
    const freshSnapshot=jaiRecoverySnapshot(state.context?.topic);
    let db=null;
    try{
