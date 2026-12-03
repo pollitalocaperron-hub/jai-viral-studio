@@ -2091,6 +2091,23 @@ async function getJaiProductionOrchestrator(){
       /* Capture the live project at checkpoint commit time, after the stage handler has finished mutating the plan/storyboard. A debounced autosave may not have run yet, and an older stored snapshot must not hide the current project. */
       const liveSnapshot=jaiRecoverySnapshot(state.context?.topic);
       snapshot=liveSnapshot||freshSnapshot||snapshot;
+      /* Bind the recoverable project to the run's explicit topic. A stale or
+         partially populated autosave must not leave a durable run without its
+         project identity/storyboard. Prefer current in-memory project data. */
+      const checkpointTopic=String(state.context?.topic||$("topic").value.trim()||currentTopic||"").trim();
+      const checkpointData=currentPlanData||(Array.isArray(currentScenes)&&currentScenes.length?{story:currentScenes}:null);
+      if(!snapshot&&checkpointTopic&&checkpointData){
+       snapshot={savedAt:Date.now(),topic:checkpointTopic,notes:$("research").value,plan:currentPlan||JSON.stringify(checkpointData),data:checkpointData,retentionMap:currentRetentionMap,shotPlan:currentShotPlan,characterBible:currentCharacterBible,reusableRigs:currentReusableRigs,seriesBible:currentSeriesBible,images:jaiSceneImages.map(item=>item&&item.src?{src:item.src,shot:item.shot,time:item.time,sceneIndex:item.sceneIndex,prompt:item.prompt}:null),audit:visualAuditResults,timeline:timelineState.items.map(item=>({...item})),audio:kokoroAudioBlob,audioDuration:kokoroAudioDuration,audioSampleRate:kokoroSampleRate,audioEdit:{...audioEdit},audioTrackOffset,subtitleTrackOffset,captions:captionCues.map(cue=>({...cue})),productionRun:null};
+      }else if(snapshot&&checkpointTopic&&snapshot.topic!==checkpointTopic&&checkpointData){
+       snapshot={...snapshot,topic:checkpointTopic,notes:$("research").value,plan:currentPlan||JSON.stringify(checkpointData),data:checkpointData};
+      }else if(snapshot&&checkpointTopic&&!snapshot.topic){
+       snapshot={...snapshot,topic:checkpointTopic};
+      }
+      if(snapshot&&checkpointData&&(!snapshot.data?.story?.length)&&Array.isArray(currentScenes)&&currentScenes.length){
+       snapshot={...snapshot,data:{...(snapshot.data||{}),story:currentScenes},plan:currentPlan||snapshot.plan||JSON.stringify(checkpointData)};
+      }
+      window.__jaiRecoveryTrace=window.__jaiRecoveryTrace||[];
+      window.__jaiRecoveryTrace.push({event:"checkpoint-snapshot",stage:state.currentStage,topic:snapshot?.topic||null,hasStory:!!snapshot?.data?.story?.length,runId:state.runId});
       const base=chooseJaiRecoveryCheckpoint(snapshot?.productionRun,durable);
       const checkpoint=chooseJaiRecoveryCheckpoint(state,base);
       jaiProductionRunState=checkpoint||null;
