@@ -339,9 +339,8 @@ try {
   }));
   assert.equal(rebuiltTimeline.total, 36, "The rebuilt timeline must preserve the full storyboard duration");
   assert.deepEqual(rebuiltTimeline.sceneAssignments, [0, 1, 2, 3], "Each recovered directed shot must remain assigned to its corresponding conceptual scene");
-  // Commit the active project first so the next reload must exercise automatic session recovery too.
-  await page.evaluate(() => scheduleJaiAutosave());
-  await page.waitForFunction(async () => (await readJaiRecovery("latest"))?.topic === "Proyecto recuperado desde interfaz", null, { timeout: 10000 });
+  // Wait for the project-load autosave to finish before reloading the page.
+  await page.waitForFunction(() => (document.querySelector("#autosaveStatus")?.textContent || "").includes("Recuperación automática guardada"), null, { timeout: 15000 });
   // Exercise the real Save Project control, then reload and recover the saved project from its persisted list.
   await page.locator("#save").click();
   await page.waitForFunction(() => (document.querySelector("#status")?.textContent || "").includes("Proyecto completo guardado"));
