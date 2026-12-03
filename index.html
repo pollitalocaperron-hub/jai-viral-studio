@@ -2069,7 +2069,11 @@ async function getJaiProductionOrchestrator(){
      request.onsuccess=()=>{
       // Preserve the last complete project snapshot even if a stage temporarily
       // clears in-memory project fields while it runs.
-      const snapshot=request.result||jaiRecoverySnapshot();
+      let snapshot=request.result||jaiRecoverySnapshot();
+      window.__jaiRecoveryTrace.push({event:"snapshot-source",stage:state.currentStage,existing:!!request.result,fallback:!!snapshot,hasPlan:!!currentPlanData,topic:currentTopic||$("topic").value.trim()});
+      if(!snapshot&&currentPlanData){
+       snapshot={savedAt:Date.now(),topic:currentTopic||$("topic").value.trim(),notes:$("research").value,plan:currentPlan,data:currentPlanData,retentionMap:currentRetentionMap,shotPlan:currentShotPlan,characterBible:currentCharacterBible,reusableRigs:currentReusableRigs,seriesBible:currentSeriesBible,images:[],audit:[],timeline:[],audio:null,audioDuration:0,audioSampleRate:24000,audioEdit:{...audioEdit},audioTrackOffset,subtitleTrackOffset,captions:[],productionRun:state};
+      }
       if(snapshot){snapshot.productionRun=state;store.put(snapshot,JAI_AUTOSAVE_KEY);}
      };
      request.onerror=()=>{try{tx.abort();}catch{}};
