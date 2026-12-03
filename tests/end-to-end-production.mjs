@@ -353,21 +353,15 @@ try {
   await page.locator("#runProduction").click();
   await page.locator("#newProject").click();
   assert.match(await page.locator("#status").innerText(), /Espera a que termine la tarea actual/i, "A project reset must be blocked while the orchestrator owns the active production");
-  let recoveryPairHandle;
   try {
-    recoveryPairHandle = await page.waitForFunction(async () => {
+    await page.waitForFunction(async () => {
       const pair = await readJaiRecoveryPair();
       const saved = pair?.snapshot;
       const durable = pair?.checkpoint;
-      const ready = saved?.productionRun?.status === "failed"
+      return saved?.productionRun?.status === "failed"
         && saved?.productionRun?.error?.code === "SIMULATED_INSPECTION"
         && saved?.productionRun?.runId === durable?.runId
         && JSON.stringify(saved.productionRun) === JSON.stringify(durable);
-      if (!ready) return false;
-      return {
-        snapshot: { topic: saved.topic, data: { story: saved.data?.story }, plan: saved.plan, productionRun: saved.productionRun },
-        checkpoint: durable
-      };
     }, null, { timeout: 60000, polling: 250 });
   } catch (error) {
     const diagnostic = await page.evaluate(async () => {
@@ -387,7 +381,14 @@ try {
     await page.screenshot({ path: path.join(root, "artifacts", "jai-orchestrator-timeout.png"), fullPage: true }).catch(() => {});
     throw new Error("Orchestrator did not persist the expected simulated-inspection stop. Browser diagnostics: " + JSON.stringify({ diagnostic, errors: errors.slice(-30) }) + ". Original: " + error.message);
   }
-  const recoveryPair = await recoveryPairHandle.jsonValue();
+  const recoveryPair = await page.evaluate(async () => {
+    const pair = await readJaiRecoveryPair();
+    const saved = pair?.snapshot;
+    return {
+      snapshot: saved ? { topic: saved.topic, data: { story: saved.data?.story }, plan: saved.plan, productionRun: saved.productionRun } : null,
+      checkpoint: pair?.checkpoint || null
+    };
+  });
   const recoverySnapshot = recoveryPair?.snapshot;
   if (!recoverySnapshot?.topic) console.error("RECOVERY_SNAPSHOT_DIAGNOSTIC", JSON.stringify({ recoverySnapshot, recoveryPair, trace: await page.evaluate(() => window.__jaiRecoveryTrace || []), currentTopic: await page.evaluate(() => window.currentTopic || null), topicInput: await page.locator("#topic").inputValue() }));
   assert.ok(recoverySnapshot?.topic, "The first orchestration checkpoint must create a recoverable project snapshot even when the debounced autosave has not run");
