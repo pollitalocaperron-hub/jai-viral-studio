@@ -350,19 +350,22 @@ try {
   fs.writeFileSync(path.join(root,"artifacts","jai-production-export.json"),JSON.stringify({mime:exported.mime,size:exported.size,status:exported.status,ffprobe:probeData},null,2));
   // Exercise the app-integrated orchestrator and durable resume after a simulated QA rejection.
   const providerCallsBeforeOrchestration = { ...counters };
+  const previousProductionRunId = await page.evaluate(async () => (await readJaiRecoveryPair())?.checkpoint?.runId || null);
   await page.locator("#runProduction").click();
   await page.locator("#newProject").click();
   assert.match(await page.locator("#status").innerText(), /Espera a que termine la tarea actual/i, "A project reset must be blocked while the orchestrator owns the active production");
   try {
-    await page.waitForFunction(async () => {
+    await page.waitForFunction(async previousRunId => {
       const pair = await readJaiRecoveryPair();
       const saved = pair?.snapshot;
       const durable = pair?.checkpoint;
-      return saved?.productionRun?.status === "failed"
+      return !!durable?.runId
+        && durable.runId !== previousRunId
+        && saved?.productionRun?.status === "failed"
         && saved?.productionRun?.error?.code === "SIMULATED_INSPECTION"
-        && saved?.productionRun?.runId === durable?.runId
+        && saved?.productionRun?.runId === durable.runId
         && JSON.stringify(saved.productionRun) === JSON.stringify(durable);
-    }, null, { timeout: 60000, polling: 1000 });
+    }, previousProductionRunId, { timeout: 60000, polling: 1000 });
   } catch (error) {
     const diagnostic = await page.evaluate(async () => {
       const saved = await readJaiRecovery("latest");
