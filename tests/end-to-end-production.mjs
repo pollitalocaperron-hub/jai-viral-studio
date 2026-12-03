@@ -369,7 +369,10 @@ try {
         pipeline: document.querySelector("#pipelineOverall")?.textContent || "",
         pipelineStatus: document.querySelector("#pipelineStatus")?.textContent || "",
         run: saved?.productionRun || null,
-        currentTopic: window.currentTopic || null
+        currentTopic: window.currentTopic || null,
+        trace: window.__jaiRecoveryTrace || [],
+        runButtonDisabled: !!document.querySelector("#runProduction")?.disabled,
+        autosaveStatus: document.querySelector("#autosaveStatus")?.textContent || ""
       };
     }).catch(() => ({}));
     fs.mkdirSync(path.join(root, "artifacts"), { recursive: true });
