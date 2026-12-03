@@ -348,6 +348,7 @@ try {
   await page.locator("#topic").waitFor();
   assert.equal(await page.locator("#projects button").filter({ hasText: "Cargar" }).count(), 2,
     "Both saved projects must remain listed after a full page reload");
+  await page.waitForFunction(() => typeof projectRecoveryInProgress !== "undefined" && !projectRecoveryInProgress, null, { timeout: 15000 });
   await page.locator("#projects button").filter({ hasText: "Cargar" }).first().click();
   await page.waitForFunction(() => (document.querySelector("#status")?.textContent || "").includes("Proyecto restaurado con"));
   assert.equal(await page.locator("#topic").inputValue(), uiProject.topic,
