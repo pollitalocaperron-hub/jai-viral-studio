@@ -193,32 +193,33 @@ async function readJaiRecoveryRaw(key){
  try{db=await openJaiRecoveryDB();return await new Promise((resolve,reject)=>{const tx=db.transaction(JAI_AUTOSAVE_STORE,"readonly"),request=tx.objectStore(JAI_AUTOSAVE_STORE).get(key);request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>reject(request.error);tx.onabort=()=>reject(tx.error||new Error("Lectura cancelada"));});}
  finally{if(db)db.close();}
 }
-async function readJaiRecovery(key){
+async function readJaiRecoveryPair(){
  let db=null;
  try{
   db=await openJaiRecoveryDB();
-  if(key!==JAI_AUTOSAVE_KEY)return await new Promise((resolve,reject)=>{const tx=db.transaction(JAI_AUTOSAVE_STORE,"readonly"),request=tx.objectStore(JAI_AUTOSAVE_STORE).get(key);request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>reject(request.error);tx.onabort=()=>reject(tx.error||new Error("Lectura cancelada"));});
   return await new Promise((resolve,reject)=>{
    const tx=db.transaction(JAI_AUTOSAVE_STORE,"readwrite"),store=tx.objectStore(JAI_AUTOSAVE_STORE);
-   let snapshotReady=false,checkpointReady=false,snapshot=null,checkpoint=null,result=null;
+   let snapshot=null,checkpoint=null,snapshotReady=false,checkpointReady=false,pair=null;
    const reconcile=()=>{
     if(!snapshotReady||!checkpointReady)return;
-    if(snapshot){
-     const latest=checkpoint?(snapshot.productionRun?.runId===checkpoint.runId?chooseJaiRecoveryCheckpoint(snapshot.productionRun,checkpoint):checkpoint):(snapshot.productionRun||null);
-     snapshot.productionRun=latest;
-     if(latest)store.put(latest,"latest-production-run");
-     store.put(snapshot,JAI_AUTOSAVE_KEY);
-     result=snapshot;
-    }
+    const latest=checkpoint?(snapshot?.productionRun?.runId===checkpoint.runId?chooseJaiRecoveryCheckpoint(snapshot.productionRun,checkpoint):checkpoint):(snapshot?.productionRun||null);
+    if(snapshot){snapshot.productionRun=latest;if(latest)store.put(latest,"latest-production-run");store.put(snapshot,JAI_AUTOSAVE_KEY);}
+    pair={snapshot,checkpoint:latest};
    };
-   const snapshotRequest=store.get(JAI_AUTOSAVE_KEY),checkpointRequest=store.get("latest-production-run");
-   snapshotRequest.onsuccess=()=>{snapshot=snapshotRequest.result||null;snapshotReady=true;reconcile();};
-   checkpointRequest.onsuccess=()=>{checkpoint=checkpointRequest.result||null;checkpointReady=true;reconcile();};
-   snapshotRequest.onerror=()=>{try{tx.abort();}catch{}};
-   checkpointRequest.onerror=()=>{try{tx.abort();}catch{}};
-   tx.oncomplete=()=>resolve(result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("Lectura cancelada"));
+   const a=store.get(JAI_AUTOSAVE_KEY),b=store.get("latest-production-run");
+   a.onsuccess=()=>{snapshot=a.result||null;snapshotReady=true;reconcile();};
+   b.onsuccess=()=>{checkpoint=b.result||null;checkpointReady=true;reconcile();};
+   a.onerror=()=>{try{tx.abort();}catch{}};
+   b.onerror=()=>{try{tx.abort();}catch{}};
+   tx.oncomplete=()=>resolve(pair);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("Lectura cancelada"));
   });
  }finally{if(db)db.close();}
+}
+async function readJaiRecovery(key){
+ if(key===JAI_AUTOSAVE_KEY){const pair=await readJaiRecoveryPair();return pair?.snapshot||null;}
+ let db=null;
+ try{db=await openJaiRecoveryDB();return await new Promise((resolve,reject)=>{const tx=db.transaction(JAI_AUTOSAVE_STORE,"readonly"),request=tx.objectStore(JAI_AUTOSAVE_STORE).get(key);request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>reject(request.error);tx.onabort=()=>reject(tx.error||new Error("Lectura cancelada"));});}
+ finally{if(db)db.close();}
 }
 async function deleteJaiRecoveryKey(key){
  let db=null;try{db=await openJaiRecoveryDB();await new Promise((resolve,reject)=>{const tx=db.transaction(JAI_AUTOSAVE_STORE,"readwrite");tx.objectStore(JAI_AUTOSAVE_STORE).delete(key);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}finally{if(db)db.close();}
