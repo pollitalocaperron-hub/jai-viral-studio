@@ -362,7 +362,7 @@ try {
         && saved?.productionRun?.error?.code === "SIMULATED_INSPECTION"
         && saved?.productionRun?.runId === durable?.runId
         && JSON.stringify(saved.productionRun) === JSON.stringify(durable);
-    }, null, { timeout: 60000, polling: 250 });
+    }, null, { timeout: 60000, polling: 1000 });
   } catch (error) {
     const diagnostic = await page.evaluate(async () => {
       const saved = await readJaiRecovery("latest");
