@@ -2062,22 +2062,15 @@ async function getJaiProductionOrchestrator(){
      tx.objectStore(JAI_AUTOSAVE_STORE).put(state,"latest-production-run");
      tx.oncomplete=()=>{window.__jaiRecoveryTrace.push({event:"durable-commit",stage:state.currentStage});resolve();};tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("No se pudo guardar el checkpoint de producción."));
     });
-    await new Promise((resolve,reject)=>{
-     const tx=db.transaction(JAI_AUTOSAVE_STORE,"readwrite"),store=tx.objectStore(JAI_AUTOSAVE_STORE);
-     const request=store.get(JAI_AUTOSAVE_KEY);
-     request.onsuccess=()=>{
-      // Preserve the last complete project snapshot even if a stage temporarily
-      // clears in-memory project fields while it runs.
-      let snapshot=request.result||jaiRecoverySnapshot();
-      window.__jaiRecoveryTrace.push({event:"snapshot-source",stage:state.currentStage,existing:!!request.result,fallback:!!snapshot,hasPlan:!!currentPlanData,topic:currentTopic||$("topic").value.trim()});
-      if(!snapshot&&currentPlanData){
-       snapshot={savedAt:Date.now(),topic:currentTopic||$("topic").value.trim(),notes:$("research").value,plan:currentPlan,data:currentPlanData,retentionMap:currentRetentionMap,shotPlan:currentShotPlan,characterBible:currentCharacterBible,reusableRigs:currentReusableRigs,seriesBible:currentSeriesBible,images:[],audit:[],timeline:[],audio:null,audioDuration:0,audioSampleRate:24000,audioEdit:{...audioEdit},audioTrackOffset,subtitleTrackOffset,captions:[],productionRun:state};
-      }
-      if(snapshot){snapshot.productionRun=state;store.put(snapshot,JAI_AUTOSAVE_KEY);}
-     };
-     request.onerror=()=>{try{tx.abort();}catch{}};
-     tx.oncomplete=()=>{window.__jaiRecoveryTrace.push({event:"snapshot-commit",stage:state.currentStage});resolve();};tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("No se pudo guardar la copia de recuperación."));
-    });
+    const snapshot=jaiRecoverySnapshot();
+    if(snapshot){
+     snapshot.productionRun=state;
+     await new Promise((resolve,reject)=>{
+      const tx=db.transaction(JAI_AUTOSAVE_STORE,"readwrite");
+      tx.objectStore(JAI_AUTOSAVE_STORE).put(snapshot,JAI_AUTOSAVE_KEY);
+      tx.oncomplete=()=>{window.__jaiRecoveryTrace.push({event:"snapshot-commit",stage:state.currentStage});resolve();};tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("No se pudo guardar la copia de recuperación."));
+     });
+    }
    }finally{if(db)db.close();}
    if(state.completed.includes("render")&&jaiRenderedVideoBlob)await writeJaiRecoveryKey("latest-render",{topic:currentTopic,savedAt:Date.now(),filename:$("downloadVideo").download,blob:jaiRenderedVideoBlob});
   }
