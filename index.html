@@ -2055,14 +2055,11 @@ async function getJaiProductionOrchestrator(){
     db=await openJaiRecoveryDB();
     await new Promise((resolve,reject)=>{
      const tx=db.transaction(JAI_AUTOSAVE_STORE,"readwrite"),store=tx.objectStore(JAI_AUTOSAVE_STORE);
+     // Capture the current project synchronously and commit both records together;
+     // no follow-up IndexedDB read can race a delayed autosave callback.
      store.put(state,"latest-production-run");
-     const snapshotRequest=store.get(JAI_AUTOSAVE_KEY);
-     snapshotRequest.onsuccess=()=>{
-      let snapshot=snapshotRequest.result;
-      if(!snapshot&&currentPlanData&&currentTopic)snapshot=jaiRecoverySnapshot();
-      if(snapshot){snapshot.productionRun=state;store.put(snapshot,JAI_AUTOSAVE_KEY);}
-     };
-     snapshotRequest.onerror=()=>{try{tx.abort();}catch{}};
+     const snapshot=jaiRecoverySnapshot();
+     if(snapshot){snapshot.productionRun=state;store.put(snapshot,JAI_AUTOSAVE_KEY);}
      tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("No se pudo guardar el checkpoint de producción."));
     });
    }finally{if(db)db.close();}
