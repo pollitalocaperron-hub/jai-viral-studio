@@ -358,10 +358,15 @@ try {
       const pair = await readJaiRecoveryPair();
       const saved = pair?.snapshot;
       const durable = pair?.checkpoint;
-      return saved?.productionRun?.status === "failed"
+      const ready = saved?.productionRun?.status === "failed"
         && saved?.productionRun?.error?.code === "SIMULATED_INSPECTION"
         && saved?.productionRun?.runId === durable?.runId
         && JSON.stringify(saved.productionRun) === JSON.stringify(durable);
+      if (ready) window.__jaiFinalRecoveryPair = {
+        snapshot: { topic: saved.topic, data: { story: saved.data?.story }, plan: saved.plan, productionRun: saved.productionRun },
+        checkpoint: durable
+      };
+      return ready;
     }, null, { timeout: 60000 });
   } catch (error) {
     const diagnostic = await page.evaluate(async () => {
@@ -381,7 +386,7 @@ try {
     await page.screenshot({ path: path.join(root, "artifacts", "jai-orchestrator-timeout.png"), fullPage: true }).catch(() => {});
     throw new Error("Orchestrator did not persist the expected simulated-inspection stop. Browser diagnostics: " + JSON.stringify({ diagnostic, errors: errors.slice(-30) }) + ". Original: " + error.message);
   }
-  const recoveryPair = await page.evaluate(async () => readJaiRecoveryPair());
+  const recoveryPair = await page.evaluate(() => window.__jaiFinalRecoveryPair || null);
   const recoverySnapshot = recoveryPair?.snapshot;
   assert.ok(recoverySnapshot?.topic, "The first orchestration checkpoint must create a recoverable project snapshot even when the debounced autosave has not run");
   assert.ok(recoverySnapshot?.data?.story?.length > 0, "The initial recovery snapshot must retain the generated storyboard, not only the production state");
