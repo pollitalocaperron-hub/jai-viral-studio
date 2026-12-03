@@ -157,7 +157,7 @@ const PRODUCTION_STAGE_ORDER=["plan","director","visuals","inspection","narratio
 function chooseJaiRecoveryCheckpoint(candidate,current){
  if(!candidate)return current||null;
  if(!current)return candidate;
- if(candidate.runId!==current.runId)return candidate;
+ if(candidate.runId!==current.runId){const candidateRunTime=Date.parse(candidate.updatedAt||"")||0,currentRunTime=Date.parse(current.updatedAt||"")||0;return currentRunTime>candidateRunTime?current:candidate;}
  /* Progress is monotonic within a run: a delayed older-stage write must never beat a completed stage just because its clock is newer. */
  const candidateCompleted=Array.isArray(candidate.completed)?candidate.completed.length:0,currentCompleted=Array.isArray(current.completed)?current.completed.length:0;
  if(candidateCompleted!==currentCompleted)return candidateCompleted>currentCompleted?candidate:current;
@@ -2075,20 +2075,28 @@ async function getJaiProductionOrchestrator(){
   ],
   loadCheckpoint:async()=>{const [snapshot,durableCheckpoint]=await Promise.all([readJaiRecovery(JAI_AUTOSAVE_KEY),readJaiRecovery("latest-production-run")]);return durableCheckpoint||snapshot?.productionRun||jaiProductionRunState||null;},
   saveCheckpoint:async state=>{
-   jaiProductionRunState=state;
-   // Preserve the last complete snapshot when a stage temporarily clears its
-   // in-memory project fields, then commit it with the durable checkpoint atomically.
-   const snapshot=jaiRecoverySnapshot()||await readJaiRecovery(JAI_AUTOSAVE_KEY);
-   window.__jaiRecoveryTrace=window.__jaiRecoveryTrace||[];window.__jaiRecoveryTrace.push({event:"save-snapshot-source",stage:state.currentStage,hasSnapshot:!!snapshot,snapshotStage:snapshot?.productionRun?.currentStage,hasPlan:!!currentPlanData,topic:currentTopic});
-   if(snapshot)snapshot.productionRun=state;
+   const freshSnapshot=jaiRecoverySnapshot();
    let db=null;
    try{
     db=await openJaiRecoveryDB();
     await new Promise((resolve,reject)=>{
      const tx=db.transaction(JAI_AUTOSAVE_STORE,"readwrite"),store=tx.objectStore(JAI_AUTOSAVE_STORE);
-     store.put(state,"latest-production-run");
-     if(snapshot)store.put(snapshot,JAI_AUTOSAVE_KEY);
-     tx.oncomplete=()=>{window.__jaiRecoveryTrace.push({event:"save-snapshot-commit",stage:state.currentStage,wroteSnapshot:!!snapshot});resolve();};tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("No se pudo guardar el checkpoint de producción."));
+     const durableRequest=store.get("latest-production-run"),snapshotRequest=store.get(JAI_AUTOSAVE_KEY);
+     let durableReady=false,snapshotReady=false,durable=null,snapshot=null;
+     const reconcile=()=>{
+      if(!durableReady||!snapshotReady)return;
+      snapshot=snapshot||freshSnapshot;
+      const base=chooseJaiRecoveryCheckpoint(snapshot?.productionRun,durable);
+      const checkpoint=chooseJaiRecoveryCheckpoint(state,base);
+      jaiProductionRunState=checkpoint||null;
+      if(checkpoint)store.put(checkpoint,"latest-production-run");
+      if(snapshot&&checkpoint){snapshot.productionRun=checkpoint;store.put(snapshot,JAI_AUTOSAVE_KEY);}
+     };
+     durableRequest.onsuccess=()=>{durable=durableRequest.result||null;durableReady=true;reconcile();};
+     snapshotRequest.onsuccess=()=>{snapshot=snapshotRequest.result||null;snapshotReady=true;reconcile();};
+     durableRequest.onerror=()=>{try{tx.abort();}catch{}};
+     snapshotRequest.onerror=()=>{try{tx.abort();}catch{}};
+     tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("No se pudo guardar el checkpoint de producción."));
     });
    }finally{if(db)db.close();}
    if(state.completed.includes("render")&&jaiRenderedVideoBlob)await writeJaiRecoveryKey("latest-render",{topic:currentTopic,savedAt:Date.now(),filename:$("downloadVideo").download,blob:jaiRenderedVideoBlob});
