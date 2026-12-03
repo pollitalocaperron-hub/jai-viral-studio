@@ -2144,6 +2144,11 @@ async function getJaiProductionOrchestrator(){
        }
       }
      };
+     durableRequest.onsuccess=()=>{durable=durableRequest.result||null;reconcile();};
+     durableRequest.onerror=()=>{try{tx.abort();}catch{}};
+     tx.oncomplete=()=>{if(nextSnapshotSignature!==null)jaiLastCheckpointSnapshotSignature=nextSnapshotSignature;resolve();};
+     tx.onerror=()=>reject(tx.error);
+     tx.onabort=()=>reject(tx.error||new Error("No se pudo guardar el checkpoint de producción."));
     });
    }finally{if(db)db.close();}
    if(state.completed.includes("render")&&jaiRenderedVideoBlob)await writeJaiRecoveryKey("latest-render",{topic:currentTopic,savedAt:Date.now(),filename:$("downloadVideo").download,blob:jaiRenderedVideoBlob});
