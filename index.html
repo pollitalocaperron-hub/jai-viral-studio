@@ -2079,7 +2079,6 @@ async function getJaiProductionOrchestrator(){
      request.onerror=()=>{try{tx.abort();}catch{}};
      tx.oncomplete=()=>{window.__jaiRecoveryTrace.push({event:"snapshot-commit",stage:state.currentStage});resolve();};tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("No se pudo guardar la copia de recuperación."));
     });
-    const snapshotAfter=await readJaiRecovery(JAI_AUTOSAVE_KEY);window.__jaiRecoveryTrace.push({event:"snapshot-readback",stage:state.currentStage,storedStage:snapshotAfter?.productionRun?.currentStage,storedCompleted:snapshotAfter?.productionRun?.completed});
    }finally{if(db)db.close();}
    if(state.completed.includes("render")&&jaiRenderedVideoBlob)await writeJaiRecoveryKey("latest-render",{topic:currentTopic,savedAt:Date.now(),filename:$("downloadVideo").download,blob:jaiRenderedVideoBlob});
   }
