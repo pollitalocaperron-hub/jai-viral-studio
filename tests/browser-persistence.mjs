@@ -339,6 +339,38 @@ try {
   }));
   assert.equal(rebuiltTimeline.total, 36, "The rebuilt timeline must preserve the full storyboard duration");
   assert.deepEqual(rebuiltTimeline.sceneAssignments, [0, 1, 2, 3], "Each recovered directed shot must remain assigned to its corresponding conceptual scene");
+  // Exercise the real Save Project control, then reload and recover the saved project from its persisted list.
+  await page.locator("#save").click();
+  await page.waitForFunction(() => (document.querySelector("#status")?.textContent || "").includes("Proyecto completo guardado"));
+  assert.equal(await page.locator("#projects button").filter({ hasText: "Cargar" }).count(), 2,
+    "Saving from the production UI must add a persistent named project without replacing the existing one");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator("#topic").waitFor();
+  assert.equal(await page.locator("#projects button").filter({ hasText: "Cargar" }).count(), 2,
+    "Both saved projects must remain listed after a full page reload");
+  await page.locator("#projects button").filter({ hasText: "Cargar" }).first().click();
+  await page.waitForFunction(() => (document.querySelector("#status")?.textContent || "").includes("Proyecto restaurado con"));
+  assert.equal(await page.locator("#topic").inputValue(), uiProject.topic,
+    "The newest saved project must restore its original topic after reload");
+  assert.equal(await page.locator("#timelineTracks .scene").count(), 4,
+    "The saved project must restore its complete editable storyboard");
+  assert.equal(await page.locator("#mediaTracks .media-clip.audio").count(), 1,
+    "The saved project's narration must remain available after reload");
+  assert.equal(await page.locator('#captionEditor textarea[aria-label="Texto del subtítulo"]').inputValue(), "Subtítulo restaurado",
+    "The saved project's captions must remain editable after reload");
+  // Change the loaded project, wait for the automatic snapshot to commit, and prove it survives another reload.
+  await page.locator("#subtitleTrackOffset").fill("0.75");
+  await page.locator("#subtitleTrackOffset").dispatchEvent("change");
+  await page.waitForFunction(() => (document.querySelector("#autosaveStatus")?.textContent || "").includes("Recuperación automática guardada"), null, { timeout: 10000 });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator("#topic").waitFor();
+  await page.waitForFunction(() => (document.querySelector("#status")?.textContent || "").includes("J.A.I. recuperó tu último proyecto"), null, { timeout: 15000 });
+  assert.equal(await page.locator("#topic").inputValue(), uiProject.topic,
+    "The active project must be restored automatically after a second reload");
+  assert.equal(await page.locator("#subtitleTrackOffset").inputValue(), "0.75",
+    "Edits made after recovery must be autosaved and restored on the next reload");
+  assert.equal(await page.locator("#projects button").filter({ hasText: "Cargar" }).count(), 2,
+    "Named project records must remain available after automatic session recovery");
   assert.deepEqual(pageErrors, [], "The application must not throw uncaught browser errors during recovery, editing, synchronization, export, or timeline rebuilding");
   console.log("PASS: API-independent Chromium recovery, storyboard/timeline editing, wipe transition, audio/subtitle synchronization, and strict final-export gate for projects without cinematic assets.");
 } finally {
