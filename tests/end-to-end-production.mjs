@@ -350,10 +350,6 @@ try {
   fs.writeFileSync(path.join(root,"artifacts","jai-production-export.json"),JSON.stringify({mime:exported.mime,size:exported.size,status:exported.status,ffprobe:probeData},null,2));
   // Exercise the app-integrated orchestrator and durable resume after a simulated QA rejection.
   const providerCallsBeforeOrchestration = { ...counters };
-  const previousProductionRunId = await page.evaluate(async () => {
-    const pair = await readJaiRecoveryPair();
-    return pair?.checkpoint?.runId || pair?.snapshot?.productionRun?.runId || null;
-  });
   await page.locator("#runProduction").click();
   await page.locator("#newProject").click();
   assert.match(await page.locator("#status").innerText(), /Espera a que termine la tarea actual/i, "A project reset must be blocked while the orchestrator owns the active production");
