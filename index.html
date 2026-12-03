@@ -158,14 +158,15 @@ function chooseJaiRecoveryCheckpoint(candidate,current){
  if(!candidate)return current||null;
  if(!current)return candidate;
  if(candidate.runId!==current.runId)return candidate;
- const candidateTime=Date.parse(candidate.updatedAt||"")||0,currentTime=Date.parse(current.updatedAt||"")||0;
- if(candidateTime!==currentTime)return candidateTime>currentTime?candidate:current;
+ /* Progress is monotonic within a run: a delayed older-stage write must never beat a completed stage just because its clock is newer. */
  const candidateCompleted=Array.isArray(candidate.completed)?candidate.completed.length:0,currentCompleted=Array.isArray(current.completed)?current.completed.length:0;
  if(candidateCompleted!==currentCompleted)return candidateCompleted>currentCompleted?candidate:current;
  const candidateStage=PRODUCTION_STAGE_ORDER.indexOf(candidate.currentStage),currentStage=PRODUCTION_STAGE_ORDER.indexOf(current.currentStage);
  if(candidateStage!==currentStage)return candidateStage>currentStage?candidate:current;
  const terminal=new Set(["failed","waiting_retry","completed"]);
  if(terminal.has(candidate.status)!==terminal.has(current.status))return terminal.has(candidate.status)?candidate:current;
+ const candidateTime=Date.parse(candidate.updatedAt||"")||0,currentTime=Date.parse(current.updatedAt||"")||0;
+ if(candidateTime!==currentTime)return candidateTime>currentTime?candidate:current;
  return candidate;
 }
 async function writeJaiRecovery(){if(projectRecoveryInProgress){jaiAutosavePending=true;return;}if(jaiAutosaveBusy){jaiAutosavePending=true;return;}const snapshot=jaiRecoverySnapshot();if(!snapshot)return;const revision=jaiAutosaveRevision;jaiAutosaveBusy=true;let db=null;try{db=await openJaiRecoveryDB();if(revision!==jaiAutosaveRevision)return;/* Keep project snapshot and durable checkpoint in one transaction; reconcile progress rather than write completion order. */await new Promise((resolve,reject)=>{const tx=db.transaction(JAI_AUTOSAVE_STORE,"readwrite"),store=tx.objectStore(JAI_AUTOSAVE_STORE),checkpoint=store.get("latest-production-run");checkpoint.onsuccess=()=>{const latest=chooseJaiRecoveryCheckpoint(jaiProductionRunState,checkpoint.result||snapshot.productionRun);snapshot.productionRun=latest||null;if(latest)store.put(latest,"latest-production-run");store.put(snapshot,JAI_AUTOSAVE_KEY);};checkpoint.onerror=()=>{try{tx.abort();}catch{};};tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("Guardado cancelado"));});const status=$("autosaveStatus");if(status)status.textContent="Recuperación automática guardada · "+new Date(snapshot.savedAt).toLocaleTimeString("es-MX");}catch(error){const status=$("autosaveStatus");if(status)status.textContent="No se pudo guardar automáticamente: "+(error?.name==="QuotaExceededError"?"almacenamiento del dispositivo lleno":error.message);}finally{if(db)db.close();jaiAutosaveBusy=false;if(jaiAutosavePending){jaiAutosavePending=false;writeJaiRecovery();}}}
