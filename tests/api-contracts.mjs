@@ -119,9 +119,19 @@ try {
       assert.equal(res.headers["Access-Control-Allow-Headers"], "Content-Type");
       assert.equal(res.ended, true);
     }
-    const blocked = mockResponse();
-    await narrateHandler({ method: "OPTIONS", headers: { origin: "https://untrusted.example" }, body: {} }, blocked);
-    assert.equal(blocked.statusCode, 403, "Untrusted origins must not receive cross-origin API access");
+    const previewOrigin = "https://jai-viral-studio-git-jai-build-production-check-744557-jai-cc19.vercel.app";
+    for (const handler of [generateHandler, narrateHandler, inspectVisualHandler, directScenesHandler]) {
+      const preview = mockResponse();
+      await handler({ method: "OPTIONS", headers: { origin: previewOrigin }, body: {} }, preview);
+      assert.equal(preview.statusCode, 204, "The scoped Vercel preview origin must complete CORS preflight");
+      assert.equal(preview.headers["Access-Control-Allow-Origin"], previewOrigin);
+      assert.equal(preview.ended, true);
+    }
+    for (const untrustedOrigin of ["https://untrusted.example", "https://jai-viral-studio-git-other-branch-123-jai-cc19.vercel.app", "https://evil-jai-viral-studio-git-jai-build-production-check-744557-jai-cc19.vercel.app"]) {
+      const blocked = mockResponse();
+      await narrateHandler({ method: "OPTIONS", headers: { origin: untrustedOrigin }, body: {} }, blocked);
+      assert.equal(blocked.statusCode, 403, "Untrusted origins must not receive cross-origin API access: " + untrustedOrigin);
+    }
   }
 
   // The editorial endpoint must reject invalid methods and empty topics safely.
