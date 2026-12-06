@@ -3,7 +3,7 @@ if (!base) throw new Error("JAI_PREVIEW_URL is required");
 const post = async (path, body) => {
   const response = await fetch(base + path, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...(process.env.VERCEL_AUTOMATION_BYPASS_SECRET ? { "x-vercel-protection-bypass": process.env.VERCEL_AUTOMATION_BYPASS_SECRET } : {}) },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(65000)
   });
