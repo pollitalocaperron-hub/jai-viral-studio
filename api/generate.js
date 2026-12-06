@@ -125,9 +125,9 @@ async function generatePlanHandler(req, res) {
             ],
             response_format: { type: "json_object" },
             temperature: 0.55,
-            max_completion_tokens: 6000
+            max_completion_tokens: 7000
           }),
-          signal: AbortSignal.timeout(12000)
+          signal: AbortSignal.timeout(18000)
         });
         const groqBody = await groqResponse.text();
         let groqData;
@@ -136,7 +136,9 @@ async function generatePlanHandler(req, res) {
 
         if (!groqResponse.ok) {
           const detail = groqData?.error?.message || "Sin detalle del proveedor";
-          throw new Error(`Groq HTTP ${groqResponse.status}: ${detail.slice(0, 350)}`);
+          const error = new Error(`Groq HTTP ${groqResponse.status}: ${detail.slice(0, 350)}`);
+          error.status = groqResponse.status;
+          throw error;
         }
 
         output = groqData.choices?.[0]?.message?.content?.trim() || "";
@@ -145,7 +147,15 @@ async function generatePlanHandler(req, res) {
         providerUsed = "Groq GPT-OSS 120B";
       } catch (error) {
         groqFailure = error?.message || "Fallo desconocido de Groq";
-        console.warn("[JAI][Groq] Falló el proveedor principal; se intentará Gemini:", groqFailure.slice(0, 500));
+        const groqStatus = Number(error?.status || 0);
+        console.warn("[JAI][Groq] Falló el proveedor principal:", groqFailure.slice(0, 500));
+        if (groqStatus === 429) {
+          return res.status(429).json({
+            error: "Groq alcanzó su cuota gratuita temporal. No se llamará a otro proveedor para evitar consumir una segunda cuota; conserva el proyecto y reintenta cuando se renueve.",
+            diagnosticCode: "FREE_QUOTA_WAIT",
+            providerStatus: 429
+          });
+        }
       }
     } else {
       groqFailure = "GROQ_API_KEY no está configurada.";
@@ -179,10 +189,10 @@ async function generatePlanHandler(req, res) {
               generationConfig: {
                 responseMimeType: "application/json",
                 temperature: 0.55,
-                maxOutputTokens: 5500
+                maxOutputTokens: 6500
               }
             }),
-            signal: AbortSignal.timeout(12000)
+            signal: AbortSignal.timeout(18000)
           }
         );
         geminiResponse = await geminiRequest();
@@ -213,6 +223,13 @@ async function generatePlanHandler(req, res) {
         const detail = String(geminiData?.error?.message || "Sin detalle").replace(/[\r\n\t]+/g, " ").slice(0, 240);
         const groqDetail = String(groqFailure || "Groq no disponible").replace(/[\r\n\t]+/g, " ").slice(0, 180);
         console.error("[JAI][Gemini] HTTP", geminiResponse.status, detail.slice(0, 500), "| Groq:", groqDetail);
+        if (geminiResponse.status === 429) {
+          return res.status(429).json({
+            error: "Gemini alcanzó su cuota gratuita temporal. No se harán más llamadas a proveedores; conserva el proyecto y reintenta cuando se renueve.",
+            diagnosticCode: "FREE_QUOTA_WAIT",
+            providerStatus: 429
+          });
+        }
         return res.status(502).json({
           error: "Fallaron los dos motores. Groq: " + groqDetail + " | Gemini HTTP " + geminiResponse.status + ": " + detail,
           diagnosticCode: "ALL_AI_PROVIDERS_FAILED",
