@@ -121,7 +121,8 @@ try {
     }
     const previewOrigins = [
       "https://jai-viral-studio-git-jai-build-production-check-744557-jai-cc19.vercel.app",
-      "https://jai-viral-studio-hqcuqg14l-jai-cc19.vercel.app"
+      "https://jai-viral-studio-hqcuqg14l-jai-cc19.vercel.app",
+      "https://jai-viral-studio-newdeploy123-jai-cc19.vercel.app"
     ];
     for (const previewOrigin of previewOrigins) {
       for (const handler of [generateHandler, narrateHandler, inspectVisualHandler, directScenesHandler]) {
