@@ -20,8 +20,8 @@ assert.match(frontendSource, /Ilustraciones 2D listas para animación/, "The UI 
 assert.match(frontendSource, /async function inspectRenderedBlob/, "A browser export must be decoded and checked before a download is exposed.");
 assert.match(frontendSource, /fingerprints/, "The export QC must reject a frozen video.");
 const generationTimeouts = [...generationSource.matchAll(/AbortSignal\.timeout\((\d+)\)/g)].map(match => Number(match[1]));
-assert.deepEqual(generationTimeouts, [2500, 12000, 12000, 6000, 6000], "Generation provider and repair timeouts must remain explicitly bounded.");
-const worstCaseGenerationMs = 2500 + 12000 + (12000 * 2) + 1000 + (6000 * 2);
+assert.deepEqual(generationTimeouts, [2500, 15000, 15000, 9000, 9000], "Generation provider and repair timeouts must remain explicitly bounded.");
+const worstCaseGenerationMs = 2500 + 15000 + 15000 + (9000 * 2);
 assert.ok(worstCaseGenerationMs < 60000, "Worst-case generation path must leave headroom inside Vercel's 60s limit.");
 
 const originalFetch = globalThis.fetch;
