@@ -1,0 +1,32 @@
+name: Real Gemini media validation (Preview only)
+
+on:
+  push:
+    branches: [jai/build-production-checkpoint-recovery]
+
+permissions:
+  contents: read
+
+jobs:
+  gemini-media-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      JAI_PREVIEW_URL: https://jai-viral-studio-git-jai-build-production-check-744557-jai-cc19.vercel.app
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Wait for Preview
+        run: |
+          for attempt in $(seq 1 30); do
+            status="$(curl -L -sS -o /dev/null -w '%{http_code}' "$JAI_PREVIEW_URL" || true)"
+            if [ "$status" = "200" ]; then echo "Preview ready."; exit 0; fi
+            echo "Preview HTTP $status; waiting 20 seconds."
+            sleep 20
+          done
+          echo "Preview unavailable."; exit 1
+      - name: Exercise Gemini TTS and Gemini Vision (no Groq calls)
+        run: node tests/real-gemini-media-preview.mjs
