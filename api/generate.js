@@ -127,7 +127,7 @@ async function generatePlanHandler(req, res) {
             temperature: 0.55,
             max_completion_tokens: 7000
           }),
-          signal: AbortSignal.timeout(18000)
+          signal: AbortSignal.timeout(15000)
         });
         const groqBody = await groqResponse.text();
         let groqData;
@@ -192,17 +192,11 @@ async function generatePlanHandler(req, res) {
                 maxOutputTokens: 6500
               }
             }),
-            signal: AbortSignal.timeout(18000)
+            signal: AbortSignal.timeout(15000)
           }
         );
         geminiResponse = await geminiRequest();
-        // HTTP 503 is usually temporary overload. Retry once, without creating
-        // an unbounded retry loop or exceeding the function's 60-second budget.
-        if (geminiResponse.status === 503) {
-          console.warn("[JAI][Gemini] HTTP 503 por alta demanda; se reintentará una vez.");
-          await new Promise(resolve => setTimeout(resolve, 1000));
-          geminiResponse = await geminiRequest();
-        }
+        // Do not retry HTTP 503: keep the complete provider + repair path within Vercel's 60s function budget.
       } catch (error) {
         console.error("[JAI][Gemini] Falló también el respaldo:", error?.name || "Error", error?.message || "");
         return res.status(502).json({
@@ -441,7 +435,7 @@ Return no other keys and no markdown.`;
                 temperature: 0.25,
                 max_completion_tokens: 5200
               }),
-              signal: AbortSignal.timeout(18000)
+              signal: AbortSignal.timeout(9000)
             });
             const repairRaw = await repairResponse.text();
             let repairBody = {};
@@ -453,7 +447,7 @@ Return no other keys and no markdown.`;
               method: "POST",
               headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
               body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: repairPrompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.25, maxOutputTokens: 5200 } }),
-              signal: AbortSignal.timeout(18000)
+              signal: AbortSignal.timeout(9000)
             });
             const repairRaw = await repairResponse.text();
             let repairBody = {};
