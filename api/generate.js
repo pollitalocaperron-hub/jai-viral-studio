@@ -416,6 +416,7 @@ SCRIPT: ${spokenForRepair}
 EXISTING STORYBOARD (may be malformed; do not copy placeholders): ${JSON.stringify(plan.story || []).slice(0,5000)}
 EXISTING MAP (may be malformed): ${JSON.stringify(plan.retention_map || []).slice(0,3500)}
 TOPIC: ${String(topic).slice(0,500)}
+VALIDATION FAILURE THAT MUST BE FIXED: ${storyboardCheck.reason}. Correct the exact failed scene or retention block; do not repeat the same invalid structure. Preserve all valid scenes and map blocks.
 NOTES: ${safeNotes.slice(0,3500)}
 Return no other keys and no markdown.`;
       let repairedText = "";
@@ -433,9 +434,9 @@ Return no other keys and no markdown.`;
                 messages: [{ role: "system", content: "Return only complete valid JSON. Follow the requested schema exactly." }, { role: "user", content: repairPrompt }],
                 response_format: { type: "json_object" },
                 temperature: 0.25,
-                max_completion_tokens: 5200
+                max_completion_tokens: 7000
               }),
-              signal: AbortSignal.timeout(9000)
+              signal: AbortSignal.timeout(12000)
             });
             const repairRaw = await repairResponse.text();
             let repairBody = {};
@@ -446,8 +447,8 @@ Return no other keys and no markdown.`;
             const repairResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent", {
               method: "POST",
               headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
-              body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: repairPrompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.25, maxOutputTokens: 5200 } }),
-              signal: AbortSignal.timeout(9000)
+              body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: repairPrompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.25, maxOutputTokens: 7000 } }),
+              signal: AbortSignal.timeout(12000)
             });
             const repairRaw = await repairResponse.text();
             let repairBody = {};
