@@ -1,5 +1,7 @@
 const ALLOWED_ORIGINS = new Set([
-  "https://pollitalocaperron-hub.github.io"
+  "https://pollitalocaperron-hub.github.io",
+  // Exact immutable deployment URL shown by Vercel for this preview.
+  "https://jai-viral-studio-hqcuqg14l-jai-cc19.vercel.app"
 ]);
 
 // Permit only this repository's named Vercel preview deployment for the
