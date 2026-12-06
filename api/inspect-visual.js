@@ -53,7 +53,7 @@ Aprueba solo si la imagen comunica correctamente la escena. Si falta evidencia o
         contents: [{ role: "user", parts }],
         generationConfig: { responseMimeType: "application/json", temperature: 0.1, maxOutputTokens: 1800 }
       }),
-      signal: AbortSignal.timeout(35000)
+      signal: AbortSignal.timeout(42000)
     });
     const raw = await response.text();
     let data;
