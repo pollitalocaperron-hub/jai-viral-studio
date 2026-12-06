@@ -253,8 +253,8 @@ export default async function handler(req, res) {
       const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
         headers: { Authorization: "Bearer " + process.env.GROQ_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "openai/gpt-oss-120b", messages: [{ role: "system", content: "Devuelve exclusivamente JSON válido." }, { role: "user", content: prompt }], response_format: { type: "json_object" }, temperature: 0.35, max_completion_tokens: 5000 }),
-        signal: AbortSignal.timeout(18000)
+        body: JSON.stringify({ model: "openai/gpt-oss-120b", messages: [{ role: "system", content: "Devuelve exclusivamente JSON válido." }, { role: "user", content: prompt }], response_format: { type: "json_object" }, temperature: 0.35, max_completion_tokens: 9000 }),
+        signal: AbortSignal.timeout(45000)
       });
       const raw = await response.text();
       let data;
@@ -277,8 +277,8 @@ export default async function handler(req, res) {
       const requestGemini = () => fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent", {
         method: "POST",
         headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.35, maxOutputTokens: 5000 } }),
-        signal: AbortSignal.timeout(18000)
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.35, maxOutputTokens: 10000 } }),
+        signal: AbortSignal.timeout(45000)
       });
       let response = await requestGemini();
       // Un 503 suele ser saturación temporal; se permite un único reintento.
@@ -328,8 +328,8 @@ export default async function handler(req, res) {
       const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent", {
         method: "POST",
         headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.25, maxOutputTokens: 7000 } }),
-        signal: AbortSignal.timeout(18000)
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt + "\\n\\nREPARACIÓN OBLIGATORIA: el plan anterior incumplió esta validación: " + validationError + ". Repara el JSON anterior, no empieces de cero. Debes entregar exactamente 2 tomas completas para CADA escena conceptual (total: " + (story.length * 2) + " tomas), con scene_index correcto, cobertura temporal continua y todos los campos/capas/acciones requeridos. Conserva las partes válidas del plan y corrige las faltantes. JSON anterior a reparar: " + String(output).slice(0, 18000) }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 12000 } }),
+        signal: AbortSignal.timeout(45000)
       });
       const raw = await response.text();
       let data;
