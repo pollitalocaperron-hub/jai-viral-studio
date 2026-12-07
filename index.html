@@ -589,6 +589,35 @@ async function generateAIVisuals(internal=false){
   updateRenderGate();
  }
 }
+function runLocalVisualPreflight(auditUnits){
+ const signatures=new Map(),results=[];
+ for(const [index,unit] of auditUnits.entries()){
+  const shot=unit.shot,sceneIndex=unit.sceneIndex,source=shot?vectorShotCanvas(shot,.5):jaiSceneImages[sceneIndex]?.image;
+  const issues=[];
+  if(!source||!Number.isFinite(source.width)||!Number.isFinite(source.height)||source.width<160||source.height<280){
+   issues.push("No se pudo generar una imagen local legible con dimensiones verticales suficientes.");
+  }else{
+   try{
+    const canvas=document.createElement("canvas");canvas.width=32;canvas.height=56;
+    const ctx=canvas.getContext("2d",{willReadFrequently:true});
+    if(!ctx)throw new Error("Canvas 2D no disponible.");
+    ctx.drawImage(source,0,0,32,56);
+    const pixels=ctx.getImageData(0,0,32,56).data,colors=new Set();let visible=0,signature="";
+    for(let i=0;i<pixels.length;i+=4){
+     const r=pixels[i],g=pixels[i+1],b=pixels[i+2],a=pixels[i+3];
+     colors.add((r>>4)+":"+(g>>4)+":"+(b>>4)+":"+(a>>6));
+     if(a>16&&(r+g+b>36))visible++;
+     signature+=(r>>5).toString(16)+(g>>5).toString(16)+(b>>5).toString(16);
+    }
+    if(colors.size<8||visible<18)issues.push("La imagen tiene muy poca variación visual o contenido visible; comprueba si está vacía o incompleta.");
+    if(signatures.has(signature))issues.push("La imagen parece duplicada respecto de otra toma; confirma que ambas aporten información distinta.");
+    else signatures.set(signature,index);
+   }catch(error){issues.push("No se pudo analizar localmente la estructura de píxeles: "+String(error?.message||error).slice(0,140));}
+  }
+  results.push({scene_index:index,status:"revise",score:null,reason:"Revisión estructural local completada. No se utilizó IA y no se evaluó si el contenido coincide semánticamente con la enseñanza. Requiere inspección humana.",issues:issues.length?issues:["Dimensiones y datos de imagen legibles; la calidad, pertinencia y exactitud del contenido deben confirmarse visualmente."],local_preflight:true,conceptual_scene_index:sceneIndex});
+ }
+ return results;
+}
 async function inspectVisuals(internal=false){
  if((jaiProductionRunning&&!internal)||projectRecoveryInProgress||planningInProgress||shotPlanningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){$("visualAuditStatus").textContent="Espera a que termine la tarea actual o la recuperación del proyecto.";return;}
  if(!currentScenes.length||jaiSceneImages.length!==currentScenes.length||!currentScenes.every((scene,index)=>jaiSceneImages[index]?.image)){$("visualAuditStatus").textContent="Primero genera todas las ilustraciones vectoriales.";return;}
@@ -635,9 +664,12 @@ async function inspectVisuals(internal=false){
   const simulated=visualAuditResults.some(item=>item?.simulated);$("visualAuditStatus").textContent=(simulated?"PRUEBA SIMULADA · no acredita calidad artística real. ":"")+(failed===0?"Inspección completada: todas las escenas superaron la revisión visual de sus "+total+" tomas.": "Inspección completada: "+failed+" de "+total+" tomas necesitan revisión. Consulta cada escena y sus observaciones.");
  }catch(error){
   jaiLastStageError={status:error?.status||error?.statusCode||null,retryAfterSeconds:error?.retryAfterSeconds||null,code:error?.code||null};
-  setPipelineStage("audit",0,"Inspección incompleta; requiere revisión manual","error");
-  $("visualAuditStatus").textContent="No se pudo completar la inspección: "+error.message+". Las tomas ya revisadas se conservaron; puedes aprobar manualmente las escenas tras revisarlas.";
-  setTaskProgress("visualAuditStatus",0,"Inspección incompleta; recursos conservados");
+  const localResults=runLocalVisualPreflight(auditUnits);
+  localResults.forEach((item,index)=>{if(!visualAuditResults[index]||visualAuditResults[index].status!=="pass")visualAuditResults[index]=item;});
+  const quota=error?.status===429||error?.statusCode===429;
+  setPipelineStage("audit",0,"Preflight local listo; aprobación humana pendiente","error");
+  $("visualAuditStatus").textContent=(quota?"Gemini alcanzó su límite gratuito. ":"No se pudo completar la inspección IA. ")+"Se ejecutó una revisión estructural local de "+localResults.length+" tomas, sin consumir otro proveedor. Esta revisión no confirma que las imágenes representen correctamente el tema: revisa cada toma y apruébala manualmente solo si su contenido es correcto.";
+  setTaskProgress("visualAuditStatus",0,"Revisión local · aprobación humana pendiente");
   renderVisualScenes();updateRenderGate();
  }finally{
   $("makeVisuals").disabled=false;
