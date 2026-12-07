@@ -1,0 +1,112 @@
+/**
+ * J.A.I. production orchestration core.
+ * Provider calls are made only by injected stage handlers; this module never
+ * selects or retries a provider automatically.
+ */
+let productionRunSequence = 0;
+
+export const PRODUCTION_STAGES = Object.freeze([
+  "plan", "director", "visuals", "inspection", "narration", "timeline", "render"
+]);
+
+export function createProductionOrchestrator({ stages, loadCheckpoint, saveCheckpoint, now = () => new Date().toISOString(), nowMs = () => Date.now() }) {
+  if (!Array.isArray(stages) || !stages.length) throw new TypeError("Se requiere una lista de etapas.");
+  if (typeof loadCheckpoint !== "function" || typeof saveCheckpoint !== "function") {
+    throw new TypeError("Se requieren funciones de lectura y guardado de checkpoints.");
+  }
+  const names = stages.map(stage => stage.name);
+  if (new Set(names).size !== names.length || stages.some(stage => !stage.name || typeof stage.run !== "function")) {
+    throw new TypeError("Cada etapa debe tener un nombre único y una función run.");
+  }
+
+  let running = false;
+
+  async function persist(state) {
+    state.updatedAt = now();
+    if (typeof window !== "undefined") {
+      window.__jaiRecoveryTrace = window.__jaiRecoveryTrace || [];
+      window.__jaiRecoveryTrace.push({ event: "orchestrator-persist-start", stage: state.currentStage, status: state.status, completed: [...state.completed] });
+    }
+    await saveCheckpoint(structuredClone(state));
+    if (typeof window !== "undefined") window.__jaiRecoveryTrace.push({ event: "orchestrator-persist-done", stage: state.currentStage, status: state.status, completed: [...state.completed] });
+  }
+
+  async function run({ context = {}, resume = true } = {}) {
+    if (running) throw new Error("Ya existe una producción en ejecución.");
+    running = true;
+    try {
+      let state = resume ? await loadCheckpoint() : null;
+      const topicChanged = state?.context?.topic && context?.topic && state.context.topic !== context.topic;
+      const wasWaitingRetry = state?.status === "waiting_retry";
+      const previousError = state?.error;
+      if (!state || state.version !== 1 || !Array.isArray(state.completed) || topicChanged) {
+        state = { version: 1, runId: "jai-" + Date.now() + "-" + (++productionRunSequence), status: "running", currentStage: null, completed: [], outputs: {}, attempts: {}, error: null, context: { ...context }, updatedAt: now() };
+      } else {
+        state.context = { ...(state.context || {}), ...context };
+      }
+      // A checkpoint is resumable only while every completed stage still has its output.
+      // Trim the first inconsistent stage and every downstream stage to avoid skipping lost data.
+      const validCompleted = [];
+      for (const name of stages.map(stage => stage.name)) {
+        const completedIndex = state.completed.indexOf(name);
+        if (completedIndex === -1) break;
+        if (completedIndex !== validCompleted.length || !Object.prototype.hasOwnProperty.call(state.outputs || {}, name)) break;
+        validCompleted.push(name);
+      }
+      if (validCompleted.length !== state.completed.length) {
+        const retained = new Set(validCompleted);
+        state.completed = validCompleted;
+        for (const name of Object.keys(state.outputs || {})) if (!retained.has(name)) delete state.outputs[name];
+        state.currentStage = null;
+        state.status = "running";
+        state.error = null;
+      }
+      if (!topicChanged && wasWaitingRetry && Number(previousError?.retryAtMs) > nowMs()) {
+        const remaining = Math.ceil((Number(previousError.retryAtMs) - nowMs()) / 1000);
+        const error = Object.assign(new Error("El proveedor pidió esperar "+remaining+" segundos antes de reintentar. No se realizó ninguna llamada."), { status: 429, retryAfterSeconds: remaining });
+        return { ok: false, state: structuredClone(state), error };
+      }
+      state.status = "running";
+      state.error = null;
+      await persist(state);
+
+      for (const stage of stages) {
+        if (state.completed.includes(stage.name)) continue;
+        state.currentStage = stage.name;
+        state.attempts[stage.name] = (state.attempts[stage.name] || 0) + 1;
+        await persist(state);
+        try {
+          const result = await stage.run({ context: structuredClone(state.context), outputs: structuredClone(state.outputs), checkpoint: structuredClone(state) });
+          if (!result || result.ok !== true) throw new Error(result?.error || "La etapa no confirmó un resultado válido.");
+          if (stage.name === "inspection" && result.inspection_mode === "simulated") {
+            throw Object.assign(new Error("La inspección simulada no acredita calidad visual real."), { code: "SIMULATED_INSPECTION" });
+          }
+          state.outputs[stage.name] = result.output ?? result;
+          state.completed.push(stage.name);
+          state.error = null;
+          await persist(state);
+        } catch (error) {
+          const rateLimited = error?.status === 429 || error?.statusCode === 429 || error?.code === 429;
+          state.status = rateLimited ? "waiting_retry" : "failed";
+          const requestedRetryAfter = Number(error?.retryAfterSeconds);
+          const retryAfterSeconds = rateLimited
+            ? (Number.isFinite(requestedRetryAfter) && requestedRetryAfter > 0 ? Math.ceil(requestedRetryAfter) : 30)
+            : null;
+          state.error = { stage: stage.name, code: error?.code || (rateLimited ? "HTTP_429" : "STAGE_FAILED"), message: String(error?.message || error), retryAfterSeconds, retryAtMs: rateLimited ? nowMs() + retryAfterSeconds * 1000 : null };
+          await persist(state);
+          return { ok: false, state: structuredClone(state), error };
+        }
+      }
+
+      state.currentStage = null;
+      state.status = "completed";
+      state.error = null;
+      await persist(state);
+      return { ok: true, state: structuredClone(state) };
+    } finally {
+      running = false;
+    }
+  }
+
+  return Object.freeze({ run });
+}

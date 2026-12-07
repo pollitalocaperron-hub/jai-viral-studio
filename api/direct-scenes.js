@@ -1,6 +1,7 @@
 import { applyApiCors } from "../cors.js";
 import { resolveVisualStyleProfile } from "./visual-style-profiles.js";
 import { normalizeLegacyShot, getSceneReadiness } from "./jai-scene-contract.js";
+import { validateCharacterRigContinuity, validateMotionStepContinuity } from "../jai-2d-motion-engine.js";
 
 function parseRange(value) {
   const match = String(value || "").replace(/[–—]/g, "-").match(/^(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})$/);
@@ -11,6 +12,85 @@ function parseRange(value) {
 }
 function clean(value, max = 500) {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
+}
+function getRetryAfterSeconds(response, message = "") {
+  const headers = response?.headers;
+  const parseDuration = value => {
+    const match = String(value || "").trim().match(/^(\d+(?:\.\d+)?)\s*(ms|milliseconds?|s|sec(?:onds?)?|m|min(?:utes?)?|h|hours?)?$/i);
+    if (!match) return null;
+    const amount = Number(match[1]), unit = String(match[2] || "s").toLowerCase();
+    const seconds = /^ms|millisecond/.test(unit) ? amount / 1000 : /^m|min/.test(unit) ? amount * 60 : /^h|hour/.test(unit) ? amount * 3600 : amount;
+    return Number.isFinite(seconds) && seconds > 0 ? Math.max(1, Math.ceil(seconds)) : null;
+  };
+  const retryAfter = headers?.get("retry-after");
+  if (retryAfter) {
+    const seconds = parseDuration(retryAfter);
+    if (seconds) return seconds;
+    const dateSeconds = Math.ceil((Date.parse(retryAfter) - Date.now()) / 1000);
+    if (Number.isFinite(dateSeconds) && dateSeconds > 0) return dateSeconds;
+  }
+  const retryAfterMs = Number(headers?.get("retry-after-ms"));
+  if (Number.isFinite(retryAfterMs) && retryAfterMs > 0) return Math.max(1, Math.ceil(retryAfterMs / 1000));
+  const resets = ["x-ratelimit-reset-requests", "x-ratelimit-reset-tokens", "x-ratelimit-reset"].map(name => parseDuration(headers?.get(name))).filter(Boolean);
+  if (resets.length) return Math.max(...resets);
+  const messageMatch = String(message).match(/(?:retry|try again|in)\s*(?:after|in)?\s*(\d+(?:\.\d+)?)\s*(ms|milliseconds?|s|sec(?:onds?)?|m|min(?:utes?)?)?/i);
+  if (messageMatch) return parseDuration(messageMatch[1] + (messageMatch[2] || "s"));
+  return null;
+}
+function getVectorPathBounds(path) {
+  const source = String(path || "").trim();
+  const tokens = source.match(/[a-zA-Z]|[-+]?(?:\d*\.)?\d+(?:e[-+]?\d+)?/gi) || [];
+  if (!tokens.length || tokens.join("").length === 0) return null;
+  // Reject unparsed characters instead of silently measuring a partial path.
+  if (source.replace(/[\s,]/g, "").toLowerCase() !== tokens.join("").toLowerCase()) return null;
+  const arity = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, T: 2, A: 7 };
+  const points = [];
+  let i = 0, command = "", x = 0, y = 0, startX = 0, startY = 0, firstMove = false;
+  const add = (px, py) => {
+    if (!Number.isFinite(px) || !Number.isFinite(py)) throw new Error("invalid path coordinate");
+    points.push([px, py]);
+  };
+  try {
+    while (i < tokens.length) {
+      if (/^[a-z]$/i.test(tokens[i])) {
+        command = tokens[i++];
+        if (command.toUpperCase() === "Z") {
+          x = startX; y = startY; add(x, y); command = "";
+          continue;
+        }
+      } else if (!command) return null;
+      const upper = command.toUpperCase(), relative = command !== upper, count = arity[upper];
+      if (!count) return null;
+      if (i + count > tokens.length || tokens.slice(i, i + count).some(token => /^[a-z]$/i.test(token))) return null;
+      const v = tokens.slice(i, i + count).map(Number);
+      if (v.some(value => !Number.isFinite(value))) return null;
+      i += count;
+      const ax = value => relative ? x + value : value;
+      const ay = value => relative ? y + value : value;
+      if (upper === "M" || upper === "L" || upper === "T") {
+        x = ax(v[0]); y = ay(v[1]); add(x, y);
+        if (upper === "M") { startX = x; startY = y; command = relative ? "l" : "L"; }
+      } else if (upper === "H") { x = ax(v[0]); add(x, y); }
+      else if (upper === "V") { y = ay(v[0]); add(x, y); }
+      else if (upper === "C") {
+        add(ax(v[0]), ay(v[1])); add(ax(v[2]), ay(v[3]));
+        x = ax(v[4]); y = ay(v[5]); add(x, y);
+      } else if (upper === "S" || upper === "Q") {
+        add(ax(v[0]), ay(v[1])); x = ax(v[2]); y = ay(v[3]); add(x, y);
+      } else if (upper === "A") {
+        if (v[0] < 0 || v[1] < 0 || ![0,1].includes(v[3]) || ![0,1].includes(v[4])) return null;
+        // Arc extrema are conservatively enclosed by the endpoint plus its radii.
+        add(x - v[0], y - v[1]); add(x + v[0], y + v[1]);
+        x = ax(v[5]); y = ay(v[6]); add(x - v[0], y - v[1]); add(x + v[0], y + v[1]); add(x, y);
+      }
+      firstMove = true;
+    }
+  } catch { return null; }
+  if (!firstMove || points.length < 3) return null;
+  const xs = points.map(point => point[0]), ys = points.map(point => point[1]);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+  return { minX, maxX, minY, maxY, width: maxX - minX, height: maxY - minY,
+    areaRatio: Math.max(0, maxX - minX) * Math.max(0, maxY - minY) / (720 * 1280) };
 }
 const RIG_PARENT = {
   head: "torso", hair: "head", eyes: "head", mouth: "head", face: "head",
@@ -30,12 +110,13 @@ function buildReusableRigs(shots) {
     const key = String(layer.character_id);
     if (!characters.has(key)) characters.set(key, new Map());
     const parts = characters.get(key), part = String(layer.part_id).slice(0, 80);
-    if (!parts.has(part)) parts.set(part, { bone_id: part, part_id: part, description: layer.description, pivot_x: layer.pivot_x, pivot_y: layer.pivot_y, source_layer_id: layer.id, source_shot_id: shot.shot_id });
+    if (!parts.has(part)) parts.set(part, { bone_id: part, part_id: part, parent_bone_id: clean(layer.parent_part_id, 80), description: layer.description, pivot_x: layer.pivot_x, pivot_y: layer.pivot_y, source_layer_id: layer.id, source_shot_id: shot.shot_id });
+    else if (!parts.get(part).parent_bone_id && clean(layer.parent_part_id, 80)) parts.get(part).parent_bone_id = clean(layer.parent_part_id, 80);
   }
   return [...characters.entries()].map(([character_id, parts]) => {
     const ids = new Set([...parts.keys()].map(part => character_id + ":" + part.toLowerCase().replace(/[ -]/g, "_")));
     return { rig_id: "rig-" + character_id, character_id, coordinate_space: "720x1280", reusable: true,
-      bones: [...parts.values()].map(bone => ({ ...bone, parent_bone_id: inferBoneParent(bone.part_id, character_id, ids) })) };
+      bones: [...parts.values()].map(bone => ({ ...bone, parent_bone_id: bone.parent_bone_id && ids.has(character_id + ":" + bone.parent_bone_id.toLowerCase().replace(/[ -]/g, "_")) && bone.parent_bone_id.toLowerCase().replace(/[ -]/g, "_") !== bone.part_id.toLowerCase().replace(/[ -]/g, "_") ? bone.parent_bone_id : inferBoneParent(bone.part_id, character_id, ids) })) };
   });
 }
 function buildCharacterBible(shots) {
@@ -93,8 +174,8 @@ function validateShots(shots, story) {
     for (const key of required) if (!clean(shot[key], key === "visual_prompt_en" ? 1800 : 700)) return "La toma " + (index + 1) + " no incluye " + key + ".";
     if (clean(shot.visual_prompt_en, 1800).split(/\s+/).length < 25) return "El prompt de la toma " + (index + 1) + " necesita describir un fotograma concreto con mayor precisión.";
     if (!/^#[0-9a-fA-F]{6}$/.test(clean(shot.background_color, 16))) return "La toma " + (index + 1) + " necesita un color de fondo hexadecimal válido.";
-    if (!Array.isArray(shot.layers) || shot.layers.length < 3 || shot.layers.length > 10) return "La toma " + (index + 1) + " necesita entre 3 y 6 capas vectoriales independientes.";
-    const layerIds = new Set();
+    if (!Array.isArray(shot.layers) || shot.layers.length < 3 || shot.layers.length > 6) return "La toma " + (index + 1) + " necesita entre 3 y 6 capas vectoriales independientes.";
+    const layerIds = new Set(), layerPaths = new Set(), layerDescriptions = new Set(), subjectBounds = [];
     for (const [layerIndex, layer] of shot.layers.entries()) {
       const id = clean(layer?.id, 60), path = typeof layer?.path_d === "string" ? layer.path_d.trim() : "";
       const fill = clean(layer?.fill, 16), stroke = clean(layer?.stroke, 16);
@@ -106,9 +187,22 @@ function validateShots(shots, story) {
       if (!/^#[0-9a-fA-F]{6}$/.test(fill) && fill !== "none") return "La capa " + id + " tiene un relleno no válido.";
       if (!/^#[0-9a-fA-F]{6}$/.test(stroke) && stroke !== "none") return "La capa " + id + " tiene un contorno no válido.";
       if (!Number.isFinite(strokeWidth) || strokeWidth < 0 || strokeWidth > 24 || !Number.isFinite(pivotX) || pivotX < 0 || pivotX > 720 || !Number.isFinite(pivotY) || pivotY < 0 || pivotY > 1280) return "La capa " + id + " tiene grosor o punto de pivote fuera del lienzo.";
+      const normalizedPath = path.replace(/\s+/g, " ").trim();
+      const bounds = getVectorPathBounds(path);
+      if (!bounds || bounds.width < 12 || bounds.height < 12 || bounds.areaRatio < 0.001) return "La capa " + id + " no contiene geometría vectorial visible suficiente.";
+      if (bounds.minX < -72 || bounds.maxX > 792 || bounds.minY < -128 || bounds.maxY > 1408) return "La capa " + id + " de la toma " + (index + 1) + " queda fuera del lienzo vertical 720x1280 y podría no aparecer en el render.";
+      if (layerPaths.has(normalizedPath)) return "La toma " + (index + 1) + " repite una ruta vectorial: sus capas no son ilustraciones independientes.";
+      const descriptionKey = clean(layer.description, 260).toLowerCase();
+      if (layerDescriptions.has(descriptionKey)) return "La toma " + (index + 1) + " repite descripciones de capas y no demuestra componentes visuales distintos.";
+      const normalizedRole = String(layer.role).trim().toLowerCase().replace(/[\s-]+/g, "_");
+      if (["subject", "main_subject", "primary_subject"].includes(normalizedRole)) subjectBounds.push(bounds);
+      layerPaths.add(normalizedPath); layerDescriptions.add(descriptionKey);
       layerIds.add(id);
     }
-    if (!Array.isArray(shot.animation_steps) || shot.animation_steps.length < 2 || shot.animation_steps.length > 4) return "La toma " + (index + 1) + " necesita entre 2 y 4 acciones de animación.";
+    if (!subjectBounds.length || !subjectBounds.some(bounds => bounds.areaRatio >= 0.06 && bounds.areaRatio <= 0.78)) {
+      return "La toma " + (index + 1) + " no tiene un sujeto principal con tamaño legible: la silueta debe ocupar entre 6% y 78% del lienzo.";
+    }
+    if (!Array.isArray(shot.animation_steps) || shot.animation_steps.length < 2 || shot.animation_steps.length > 3) return "La toma " + (index + 1) + " necesita entre 2 y 3 acciones de animación.";
     const validTransform = value => value && ["x", "y", "rotation", "scale", "opacity"].every(key => Number.isFinite(Number(value[key]))) &&
       Number(value.x) >= -300 && Number(value.x) <= 300 && Number(value.y) >= -300 && Number(value.y) <= 300 &&
       Number(value.rotation) >= -360 && Number(value.rotation) <= 360 && Number(value.scale) >= 0.2 && Number(value.scale) <= 3 &&
@@ -121,6 +215,8 @@ function validateShots(shots, story) {
         return "La acción " + (stepIndex + 1) + " de la toma " + (index + 1) + " no apunta a una capa válida o tiene una transformación/progresión incorrecta.";
       }
     }
+    const motionContinuityError = validateMotionStepContinuity([shot]);
+    if (motionContinuityError) return motionContinuityError;
     const list = byScene.get(sceneIndex) || [];
     list.push({ start, end }); byScene.set(sceneIndex, list);
   }
@@ -137,50 +233,109 @@ function validateShots(shots, story) {
   return null;
 }
 
+
+function buildLocalFallbackShots(topic, script, story) {
+  const archetypes = [
+    { test: /persona|humano|cliente|usuario|cuerpo|cerebro|salud|equipo|comunidad/i, path: "M 360 330 C 280 330 250 390 250 460 C 250 530 290 570 330 590 L 260 650 C 220 690 205 760 205 850 L 205 900 L 515 900 L 515 850 C 515 760 500 690 460 650 L 390 590 C 430 570 470 530 470 460 C 470 390 440 330 360 330 Z" },
+    { test: /planta|arbol|árbol|hoja|cultivo|flor|bosque|naturaleza|semilla/i, path: "M 345 900 C 350 760 340 650 360 500 C 300 550 230 520 220 440 C 310 410 350 455 365 500 C 370 370 450 300 535 320 C 535 420 470 485 370 520 C 390 650 390 770 400 900 Z" },
+    { test: /agua|lluvia|oceano|océano|mar|rio|río|gota|hidrat|liquido|líquido/i, path: "M 360 300 C 320 390 220 510 220 650 C 220 810 275 910 360 910 C 445 910 500 810 500 650 C 500 510 400 390 360 300 Z" },
+    { test: /libro|lectura|estudio|aprendizaje|educacion|educación|historia|documento|pagina|página/i, path: "M 150 420 C 240 370 310 390 360 445 C 410 390 480 370 570 420 L 570 850 C 480 800 410 825 360 880 C 310 825 240 800 150 850 Z M 360 445 L 360 880" },
+    { test: /telefono|teléfono|movil|móvil|celular|aplicacion|aplicación|digital|tecnologia|tecnología|pantalla|internet/i, path: "M 265 300 C 265 270 290 245 320 245 L 400 245 C 430 245 455 270 455 300 L 455 930 C 455 960 430 985 400 985 L 320 985 C 290 985 265 960 265 930 Z M 300 340 L 420 340 L 420 850 L 300 850 Z" },
+    { test: /grafica|gráfica|datos|estadistica|estadística|ventas|crecimiento|porcentaje|dinero|economia|economía|finanzas|mercado/i, path: "M 190 850 L 190 650 L 270 650 L 270 850 Z M 320 850 L 320 500 L 400 500 L 400 850 Z M 450 850 L 450 350 L 530 350 L 530 850 Z M 160 900 L 560 900 L 560 940 L 160 940 Z" }
+  ];
+  const generic = "M 285 330 L 435 330 L 435 445 C 435 490 500 565 500 690 L 500 835 C 500 895 455 935 395 935 L 325 935 C 265 935 220 895 220 835 L 220 690 C 220 565 285 490 285 445 Z";
+  const sentences = String(script || "").match(/[^.!?]+[.!?]?/g) || [String(script || "")];
+  const palette = ["#E7A65A", "#6E9B87", "#8FA9C4", "#D77B62"];
+  const shots = [];
+  story.forEach((scene, sceneIndex) => {
+    const range = parseRange(scene.time);
+    const source = [topic, scene.objective, scene.teaching_point, scene.visual_proof, scene.visual_subject, scene.visual_action].filter(Boolean).join(" ");
+    const shape = archetypes.find(item => item.test.test(source))?.path || generic;
+    const midpoint = (range.start + range.end) / 2;
+    for (let part = 0; part < 2; part++) {
+      const start = part === 0 ? range.start : midpoint;
+      const end = part === 0 ? midpoint : range.end;
+      const subject = clean(scene.visual_subject || scene.visual || scene.objective || topic, 160) || "Elemento principal del proceso";
+      const action = clean(scene.visual_action || scene.teaching_point || scene.objective, 180) || "El elemento cambia de un estado inicial a un resultado observable";
+      const narration = clean(sentences[(sceneIndex * 2 + part) % sentences.length], 260) || clean(scene.teaching_point || scene.objective, 260);
+      const prompt = "A simplified readable 2D educational vector illustration of " + subject + ", showing " + action + ". Use a large central subject, three separated functional visual layers, clear portrait composition, high contrast palette, consistent geometry and a visible teaching progression. No text, logos or decorative clutter. " + (part ? "Emphasize the resulting state." : "Establish the initial state.");
+      const neutral = { x: 0, y: 0, rotation: 0, scale: 1, opacity: 1 };
+      shots.push({
+        scene_index: sceneIndex, start_seconds: Number(start.toFixed(3)), end_seconds: Number(end.toFixed(3)),
+        narration_segment: narration, subtitle: clean(scene.on_screen_text || scene.teaching_point || subject, 160),
+        subject, visual_state: clean(scene.visual_state || scene.objective, 180),
+        visual_action: action + (part ? "; destaca el resultado" : "; presenta el estado inicial"),
+        visual_prompt_en: prompt,
+        continuity_anchor: "Mantener el mismo sujeto, proporciones, paleta y orientación: " + subject,
+        background_color: "#F2EEE4",
+        layers: [
+          { id: "subject", description: subject + " · símbolo vectorial principal", role: "subject", path_d: shape, fill: palette[(sceneIndex + part) % palette.length], stroke: "#243447", stroke_width: 10, pivot_x: 360, pivot_y: 640 },
+          { id: "context", description: "Base contextual de " + subject, role: "environment", path_d: part ? "M 135 955 L 585 955 L 555 1035 L 165 1035 Z" : "M 125 930 C 230 885 490 885 595 930 L 565 1015 L 155 1015 Z", fill: "#D8E1E8", stroke: "#243447", stroke_width: 8, pivot_x: 360, pivot_y: 990 },
+          { id: "evidence", description: "Indicador del cambio de " + subject, role: "detail", path_d: part ? "M 500 250 L 625 375 L 500 500 L 375 375 Z" : "M 505 260 C 560 260 600 300 600 355 C 600 410 560 450 505 450 C 450 450 410 410 410 355 C 410 300 450 260 505 260 Z", fill: "#F3C969", stroke: "#243447", stroke_width: 8, pivot_x: 500, pivot_y: 375 }
+        ],
+        animation_steps: [
+          { target_id: "subject", action: part ? "Acercar el sujeto para enfatizar el resultado" : "Presentar el sujeto con entrada suave", from_state: "Composición inicial", to_state: "Sujeto destacado", start_progress: 0, end_progress: 0.48, from_transform: neutral, to_transform: { x: part ? 8 : 0, y: part ? -22 : -10, rotation: part ? 2 : 0, scale: part ? 1.08 : 1.04, opacity: 1 } },
+          { target_id: "evidence", action: "Revelar el indicador visual del cambio", from_state: "Evidencia discreta", to_state: "Evidencia visible", start_progress: 0.52, end_progress: 1, from_transform: { x: 0, y: 12, rotation: -4, scale: 0.85, opacity: 0.65 }, to_transform: neutral }
+        ]
+      });
+    }
+  });
+  return shots;
+}
+
 export default async function handler(req, res) {
   if (!applyApiCors(req, res)) return res.status(403).json({ error: "Origen no autorizado." });
   if (req.method === "OPTIONS") return res.status(204).end();
   if (req.method !== "POST") { res.setHeader("Allow", "POST"); return res.status(405).json({ error: "Método no permitido." }); }
-  const { topic, script, story, retention_map = [], style_profile_id = "" } = req.body || {};
+  const { topic, script, story, retention_map = [], style_profile_id = "", shot_plan = null } = req.body || {};
+  // Isolated Gemini validation is available only on a Vercel Preview deployment
+  // reached through Vercel's deployment-protection bypass. Normal requests keep
+  // Groq-first behavior and the existing hard stop on Groq HTTP 429.
+  const protectedPreviewProviderTest = process.env.VERCEL_ENV === "preview" &&
+    Boolean(req.headers?.["x-vercel-protection-bypass"]);
+  const isolatedGeminiPreviewTest = protectedPreviewProviderTest && req.body?.preview_provider_test === "gemini";
+  const isolatedGroqPreviewTest = protectedPreviewProviderTest && req.body?.preview_provider_test === "groq";
   if (typeof topic !== "string" || !topic.trim() || topic.length > 500 || typeof script !== "string" || !script.trim() || script.length > 8000) {
     return res.status(400).json({ error: "Se requiere un tema y una narración válidos." });
   }
   if (!Array.isArray(story) || story.length < 4 || story.length > 5 || story.some(scene => !parseRange(scene?.time))) {
     return res.status(400).json({ error: "Se requiere un storyboard válido de 4 o 5 escenas conceptuales." });
   }
-  if (!process.env.GROQ_API_KEY && !process.env.GEMINI_API_KEY) return res.status(503).json({ error: "No hay un proveedor editorial configurado." });
+  // The local vector director is available when no external provider is configured.
 
   const styleProfile = resolveVisualStyleProfile(style_profile_id, topic, script);
+  const reusableShotPlan = Array.isArray(shot_plan) ? shot_plan : null;
+  const savedPlanValidationError = reusableShotPlan ? validateShots(reusableShotPlan, story) : null;
+  if (savedPlanValidationError) return res.status(400).json({ error: "El plan de tomas guardado no supera la validación: " + savedPlanValidationError + " No se volverá a generar automáticamente.", diagnosticCode: "SAVED_SHOT_PLAN_INVALID" });
+  const directorStoryboard = story.map((scene, index) => ({ scene_index: index, time: scene.time, objective: clean(scene.objective, 180), teaching_point: clean(scene.teaching_point, 220), visual_proof: clean(scene.visual_proof, 180), visual_subject: clean(scene.visual_subject || scene.visual, 140), visual_state: clean(scene.visual_state, 140), visual_action: clean(scene.visual_action || scene.animation, 160), visual_composition: clean(scene.visual_composition, 120), continuity_anchor: clean(scene.continuity_anchor, 140) }));
 
   const prompt = [
-    "Eres el DIRECTOR DE ESCENAS Y SUPERVISOR DE ANIMACIÓN de J.A.I. Convierte el storyboard conceptual en un plan de tomas ejecutable. Devuelve SOLO JSON válido con la propiedad shots.",
-    "No generes una imagen final ni describas movimientos de cámara como sustituto de acciones. Cada toma debe mostrar un nuevo estado o acción didáctica.",
-    "Divide cada una de las 4 o 5 escenas conceptuales en 2 a 5 tomas, según la complejidad real. El total permitido es de 8 a 25 tomas (máximo 5 por escena). No uses una cantidad fija por vídeo.",
-    "Las tomas de cada escena deben cubrir exactamente su intervalo, en orden, sin huecos ni solapamientos. Usa start_seconds y end_seconds numéricos absolutos dentro del vídeo.",
-    "Cada toma debe incluir: scene_index (índice base cero), start_seconds, end_seconds, narration_segment (fragmento literal de la narración), subtitle, subject, visual_state, visual_action, visual_prompt_en, continuity_anchor, background_color (#RRGGBB), layers (4–10 objetos independientes con id, description, role, path_d, fill, stroke, stroke_width, pivot_x, pivot_y, character_id y part_id cuando aplique) y animation_steps (2–4 acciones con target_id, action, from_state, to_state, start_progress, end_progress, from_transform y to_transform).",
-    "Los elementos deben ser concretos y separables. Mantén la misma identidad, geometría, paleta y orientación de objetos repetidos entre tomas. Si hay personajes, separa cabeza, torso, brazos, antebrazos, manos, piernas, ojos, boca, cabello y accesorios según la acción. Asigna pivotes en articulaciones y IDs estables; las piezas móviles deben ser siluetas independientes con transparencia real al exportar PNG.",
-    "La ilustración vectorial es la escena de producción: cada objeto debe tener su propio path_d independiente, no agrupes objetos móviles en una sola ruta. Usa coordenadas de un lienzo vertical 720x1280; path_d debe contener SOLO comandos de ruta SVG (M,L,H,V,C,S,Q,T,A,Z) y números, nunca etiquetas XML/SVG ni texto. Ordena las capas de atrás hacia delante. Cada forma debe ser una silueta cerrada y reconocible, con relleno y contorno.",
-    "Cada animation_step debe incluir from_transform y to_transform con x, y (desplazamiento en píxeles), rotation (grados), scale (multiplicador) y opacity (0–1). Anima el objeto real descrito por target_id; usa movimientos pequeños y físicamente correctos, no movimiento de cámara ni partículas decorativas. Las capas que no se mueven usan la misma transformación inicial y final.",
-    "PERFIL AUDIOVISUAL DE REFERENCIA: " + styleProfile.label + ". " + styleProfile.prompt + " Paleta: " + styleProfile.palette + " Gramática de movimiento y montaje: " + styleProfile.motion,
-    "MOTOR DE PERSONAJES: define un character_bible con character_id estable, nombre, silueta, proporciones, rasgos faciales, peinado, vestuario, accesorios, paleta hexadecimal, personalidad, voz y gestos distintivos. Reutiliza los mismos rasgos en cada toma y episodio; no rediseñes personajes recurrentes. Devuelve character_bible como array en la respuesta. La continuidad debe conservar character_id, part_id, paleta, pivotes y anclas visuales; cada acción debe corresponder a narration_segment y mostrar una causa, reacción o cambio de estado.",
-    "No reproduz la interfaz de Instagram/TikTok que aparece alrededor de los clips de referencia: barras de estado, botones de me gusta, comentarios, perfiles, navegación ni marcas de agua. Son elementos de captura, no parte del diseño del vídeo.",
-    "No pongas texto dentro de las imágenes. Los subtítulos y etiquetas se añadirán en edición.",
-    "Storyboard: " + JSON.stringify(story),
-    "Narración: " + script,
-    "Mapa de ritmo: " + JSON.stringify(retention_map).slice(0, 10000),
+    "Eres el director visual 2D de J.A.I. Convierte el storyboard existente en tomas vectoriales listas para animación. Devuelve SOLO JSON con la propiedad shots.",
+    "No reescribas el guion, no crees escenas conceptuales, no generes personajes por defecto ni repitas la investigación. Ejecuta visualmente cada escena entregada.",
+    "Crea 2 tomas por escena y usa una tercera solo cuando exista un cambio didáctico real que no quepa en dos. Cada escena debe quedar cubierta exactamente, sin huecos ni solapamientos.",
+    "Cada toma: scene_index, start_seconds, end_seconds, narration_segment (extracto literal breve del guion, nunca una paráfrasis), subtitle, subject, visual_state, visual_action, visual_prompt_en (25–55 palabras concretas), continuity_anchor, background_color hexadecimal, layers (3–6 siluetas vectoriales independientes) y animation_steps (2–3 acciones sobre capas reales).",
+    "Cada layer necesita id, description, role, path_d SVG cerrado, fill, stroke, stroke_width, pivot_x y pivot_y; character_id/part_id solo si realmente es una parte de personaje. Si una parte pertenece a otra, incluye parent_part_id con el part_id exacto del padre; no inventes padres ni character_bible.",
+    "CALIDAD DE ILUSTRACIÓN OBLIGATORIA: dibuja el sujeto específico del tema con siluetas reconocibles y anatomía/estructura coherente; descompón objetos en componentes funcionales reales (por ejemplo recipiente, contenido, herramienta, fuente de calor y detalles pertinentes), no en formas geométricas decorativas.",
+    "No uses un rectángulo, círculo, cápsula o polígono genérico como sustituto del objeto principal. No permitas que una capa de entorno cubra al sujeto. Cada capa debe aportar una pieza visual distinta y legible; usa curvas y contornos detallados, escala protagonista y composición vertical equilibrada.",
+    "Cada toma debe ser visualmente distinta según el avance narrativo: cambia estado, acción, encuadre o evidencia del proceso; conserva la identidad del objeto entre tomas. Evita fondos vacíos, sujetos diminutos, composiciones repetidas y texto dentro del dibujo.",
+    "Cada animation_step requiere target_id existente, action, from_state, to_state, start_progress, end_progress y from_transform/to_transform con x,y,rotation,scale,opacity. Movimiento pequeño, físicamente coherente y ligado a la explicación.",
+    "Mantén identidad, geometría, escala, orientación y paleta entre tomas. Lienzo 720x1280. Sin texto incrustado, interfaz social, marcas de agua ni elementos ajenos.",
+    "ESTILO FIJO J.A.I.: " + styleProfile.label + ". " + styleProfile.prompt + " Paleta: " + styleProfile.palette + ". Movimiento: " + styleProfile.motion,
+    "Escenas editoriales ya aprobadas (no modificar): " + JSON.stringify(directorStoryboard),
+    "Guion fuente para extraer literalmente fragmentos de narración: " + script.slice(0, 2600),
     "Tema: " + topic.trim()
   ].join("\n\n");
 
-  let output = "", provider = "", groqFailure = null, geminiFailure = null;
-  // Cascada de proveedores: si Groq agota su cuota gratuita o no responde,
-  // se intenta Gemini. No se habilitan planes, compras ni proveedores de pago.
-  if (process.env.GROQ_API_KEY) {
+  let output = reusableShotPlan ? JSON.stringify({ shots: reusableShotPlan }) : "", provider = reusableShotPlan ? "Plan recuperado (sin IA)" : "", groqFailure = null, geminiFailure = null, fallbackMode = false, fallbackReason = null;
+  // Groq es el motor primario; Gemini es respaldo solo ante fallos que no sean de cuota.
+  // Ante HTTP 429 se pausa para no gastar una segunda cuota gratuita.
+  if (!output && process.env.GROQ_API_KEY && !isolatedGeminiPreviewTest) {
     try {
       const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
         headers: { Authorization: "Bearer " + process.env.GROQ_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "openai/gpt-oss-120b", messages: [{ role: "system", content: "Devuelve exclusivamente JSON válido." }, { role: "user", content: prompt }], response_format: { type: "json_object" }, temperature: 0.35, max_completion_tokens: 7000 }),
-        signal: AbortSignal.timeout(18000)
+        body: JSON.stringify({ model: "openai/gpt-oss-120b", messages: [{ role: "system", content: "Devuelve exclusivamente JSON válido." }, { role: "user", content: prompt }], response_format: { type: "json_object" }, temperature: 0.35, max_completion_tokens: 9000 }),
+        signal: AbortSignal.timeout(45000)
       });
       const raw = await response.text();
       let data;
@@ -188,23 +343,24 @@ export default async function handler(req, res) {
       if (!response.ok) {
         const error = new Error(data?.error?.message || "Groq HTTP " + response.status);
         error.status = response.status;
+        error.retryAfterSeconds = getRetryAfterSeconds(response, error.message);
         throw error;
       }
       output = data.choices?.[0]?.message?.content || "";
       if (!output) throw new Error("Groq respondió sin contenido.");
       provider = "Groq GPT-OSS 120B";
     } catch (error) {
-      groqFailure = { status: Number(error?.status || 0), message: String(error?.message || "Error de Groq").slice(0, 260) };
-      console.warn("[JAI][Scene Director] Groq no disponible; se activa el respaldo gratuito configurado:", groqFailure.message);
+      groqFailure = { status: Number(error?.status || 0), message: String(error?.message || "Error de Groq").slice(0, 260), retryAfterSeconds: Number(error?.retryAfterSeconds) || null };
+      console.warn(groqFailure.status === 429 ? "[JAI][Scene Director] Cuota de Groq limitada; se pausa sin activar otro proveedor:" : "[JAI][Scene Director] Groq no disponible; se evalúa el respaldo gratuito:", groqFailure.message);
     }
   }
-  if (!output && process.env.GEMINI_API_KEY) {
+  if (!output && groqFailure?.status !== 429 && process.env.GEMINI_API_KEY && !isolatedGroqPreviewTest) {
     try {
       const requestGemini = () => fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent", {
         method: "POST",
         headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.35, maxOutputTokens: 7000 } }),
-        signal: AbortSignal.timeout(18000)
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.35, maxOutputTokens: 10000 } }),
+        signal: AbortSignal.timeout(45000)
       });
       let response = await requestGemini();
       // Un 503 suele ser saturación temporal; se permite un único reintento.
@@ -218,38 +374,50 @@ export default async function handler(req, res) {
       if (!response.ok) {
         const error = new Error(data?.error?.message || "Gemini HTTP " + response.status);
         error.status = response.status;
+        error.retryAfterSeconds = getRetryAfterSeconds(response, error.message);
         throw error;
       }
       output = data.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "";
       if (!output) throw new Error("Gemini respondió sin contenido.");
       provider = "Gemini 3.8 Flash";
     } catch (error) {
-      geminiFailure = { status: Number(error?.status || 0), message: String(error?.message || "Error de Gemini").slice(0, 260) };
+      geminiFailure = { status: Number(error?.status || 0), message: String(error?.message || "Error de Gemini").slice(0, 260), retryAfterSeconds: Number(error?.retryAfterSeconds) || null };
       console.error("[JAI][Scene Director] El respaldo gratuito tampoco está disponible:", geminiFailure.message);
     }
   }
   if (!output) {
-    const quotaLimited = [groqFailure, geminiFailure].some(item => item?.status === 429);
-    return res.status(quotaLimited ? 429 : 502).json({
-      error: quotaLimited
-        ? "Se agotó temporalmente la cuota gratuita de los motores editoriales disponibles. No se realizará ningún cobro; conserva tu proyecto y vuelve a intentarlo cuando se renueven las cuotas."
-        : "Los motores editoriales gratuitos configurados no pudieron completar el plan. No se activó ningún servicio de pago.",
-      diagnosticCode: quotaLimited ? "FREE_QUOTA_EXHAUSTED" : "SCENE_DIRECTOR_FAILED",
-      providerFailures: [groqFailure, geminiFailure].filter(Boolean)
-    });
+    fallbackReason = [groqFailure, geminiFailure].some(item => item?.status === 429)
+      ? "free_provider_quota"
+      : (!process.env.GROQ_API_KEY && !process.env.GEMINI_API_KEY ? "no_ai_provider_configured" : "free_provider_unavailable");
+    const localShots = buildLocalFallbackShots(topic, script, story);
+    const localValidationError = validateShots(localShots, story);
+    if (!localValidationError) {
+      output = JSON.stringify({ shots: localShots });
+      provider = "Director vectorial local (sin IA)";
+      fallbackMode = true;
+      console.warn("[JAI][Scene Director] Se activa el modo local gratuito:", fallbackReason);
+    } else {
+      console.error("[JAI][Scene Director] El plan local no superó la validación:", localValidationError);
+      return res.status(502).json({
+        error: "Los proveedores gratuitos no están disponibles y el plan local no superó la validación: " + localValidationError,
+        diagnosticCode: "LOCAL_SCENE_DIRECTOR_INVALID",
+        checkpointPreserved: true,
+        providerFailures: [groqFailure, geminiFailure].filter(Boolean)
+      });
+    }
   }
   const parseDirectorOutput = value => {
     try { return JSON.parse(String(value || "").replace(/^\s*```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "").trim()); }
     catch { return null; }
   };
   let parsed = parseDirectorOutput(output), validationError = parsed ? validateShots(parsed?.shots, story) : "El director no devolvió JSON válido.";
-  if ((!parsed || validationError) && provider.startsWith("Groq") && process.env.GEMINI_API_KEY) {
+  if ((!parsed || validationError) && provider.startsWith("Groq") && process.env.GEMINI_API_KEY && !isolatedGroqPreviewTest) {
     try {
       const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent", {
         method: "POST",
         headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.25, maxOutputTokens: 7000 } }),
-        signal: AbortSignal.timeout(18000)
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt + "\\n\\nREPARACIÓN OBLIGATORIA: el plan anterior incumplió esta validación: " + validationError + ". Repara el JSON anterior, no empieces de cero. Debes entregar exactamente 2 tomas completas para CADA escena conceptual (total: " + (story.length * 2) + " tomas), con scene_index correcto, cobertura temporal continua y todos los campos/capas/acciones requeridos. Conserva las partes válidas del plan y corrige las faltantes. JSON anterior a reparar: " + String(output).slice(0, 18000) }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 12000 } }),
+        signal: AbortSignal.timeout(45000)
       });
       const raw = await response.text();
       let data;
@@ -257,6 +425,7 @@ export default async function handler(req, res) {
       if (!response.ok) {
         const error = new Error(data?.error?.message || "Gemini HTTP " + response.status);
         error.status = response.status;
+        error.retryAfterSeconds = getRetryAfterSeconds(response, error.message);
         throw error;
       }
       output = data.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "";
@@ -271,14 +440,28 @@ export default async function handler(req, res) {
         return res.status(429).json({
           error: "El plan de Groq necesitaba reparación y el motor gratuito Gemini alcanzó su cuota temporal. No se realizará ningún cobro; conserva tu proyecto y vuelve a intentarlo cuando se renueve la cuota.",
           diagnosticCode: "FREE_QUOTA_EXHAUSTED",
+          retryAfterSeconds: Number(error?.retryAfterSeconds) || null,
+          checkpointPreserved: true,
+          providerFailures: [groqFailure, { status: fallbackStatus, message: fallbackMessage, retryAfterSeconds: Number(error?.retryAfterSeconds) || null }].filter(Boolean)
+        });
+      }
+      const localShots = buildLocalFallbackShots(topic, script, story);
+      const localValidationError = validateShots(localShots, story);
+      if (localValidationError) {
+        return res.status(502).json({
+          error: "El plan vectorial no superó la validación y el respaldo local tampoco: " + localValidationError + ". No se exportará una animación incompleta.",
+          diagnosticCode: "SCENE_DIRECTOR_FALLBACK_FAILED",
           providerFailures: [groqFailure, { status: fallbackStatus, message: fallbackMessage }].filter(Boolean)
         });
       }
-      return res.status(502).json({
-        error: "El plan vectorial no superó la validación: " + validationError + ". El respaldo gratuito no pudo repararlo; no se exportará una animación incompleta.",
-        diagnosticCode: "SCENE_DIRECTOR_FALLBACK_FAILED",
-        providerFailures: [groqFailure, { status: fallbackStatus, message: fallbackMessage }].filter(Boolean)
-      });
+      output = JSON.stringify({ shots: localShots });
+      parsed = parseDirectorOutput(output);
+      validationError = validateShots(parsed?.shots, story);
+      provider = "Director vectorial local (sin IA)";
+      fallbackMode = true;
+      fallbackReason = "provider_repair_unavailable";
+      geminiFailure = { status: fallbackStatus, message: fallbackMessage };
+      console.warn("[JAI][Scene Director] Se activa el plan local validado tras fallar la reparación IA:", fallbackMessage);
     }
   }
   if (!parsed) return res.status(502).json({ error: "El director de escenas no devolvió JSON válido.", diagnosticCode: "SCENE_DIRECTOR_INVALID_JSON" });
@@ -289,7 +472,7 @@ export default async function handler(req, res) {
     scene_index: Number(shot.scene_index), start_seconds: Number(shot.start_seconds), end_seconds: Number(shot.end_seconds),
     background_color: clean(shot.background_color, 16),
     layers: shot.layers.map((layer, layerIndex) => ({
-      id: clean(layer?.id, 60) || "layer-" + (layerIndex + 1), description: clean(layer?.description, 260), role: clean(layer?.role, 120), character_id: clean(layer?.character_id, 80), part_id: clean(layer?.part_id, 80),
+      id: clean(layer?.id, 60) || "layer-" + (layerIndex + 1), description: clean(layer?.description, 260), role: clean(layer?.role, 120), character_id: clean(layer?.character_id, 80), part_id: clean(layer?.part_id, 80), parent_part_id: clean(layer?.parent_part_id, 80),
       path_d: layer.path_d.trim(), fill: clean(layer.fill, 16), stroke: clean(layer.stroke, 16), stroke_width: Number(layer.stroke_width),
       pivot_x: Number(layer.pivot_x), pivot_y: Number(layer.pivot_y)
     })),
@@ -300,6 +483,14 @@ export default async function handler(req, res) {
       to_transform: Object.fromEntries(["x", "y", "rotation", "scale", "opacity"].map(key => [key, Number(step.to_transform[key])]))
     }))
   }));
+  const rigValidationError = validateCharacterRigContinuity(normalized);
+  if (rigValidationError) {
+    const savedPlan = Array.isArray(shot_plan);
+    return res.status(savedPlan ? 400 : 502).json({
+      error: rigValidationError,
+      diagnosticCode: savedPlan ? "SAVED_SHOT_PLAN_INVALID" : "SCENE_DIRECTOR_INVALID_RIG"
+    });
+  }
   normalized.forEach(shot => { shot.narration_sync = buildNarrationSync(shot); });
   const characterBible = buildCharacterBible(normalized);
   const reusableRigs = buildReusableRigs(normalized);
@@ -307,5 +498,8 @@ export default async function handler(req, res) {
   const sceneReadiness = sceneContracts.map(getSceneReadiness);
   return res.status(200).json({ shots: normalized, scene_contracts: sceneContracts, visual_engine_status: "vector_preview_only", cinematic_ready: sceneReadiness.every(item => item.cinematic_ready), scene_readiness: sceneReadiness, character_bible: characterBible, reusable_rigs: reusableRigs,
     narration_sync_validated: normalized.every(shot => shot.narration_sync.every(event => event.start_seconds >= shot.start_seconds - 0.01 && event.end_seconds <= shot.end_seconds + 0.01)),
-    shot_count: normalized.length, conceptual_scene_count: story.length, provider, style_profile_id: styleProfile.id, style_profile_label: styleProfile.label, animation_plan_validated: true, vector_preview_ready: true, animation_ready: false });
+    shot_count: normalized.length, conceptual_scene_count: story.length, provider, fallback_mode: fallbackMode, fallback_reason: fallbackReason,
+    fallback_notice: fallbackMode ? "Modo de continuidad local gratuito: plan vectorial simbólico y simplificado; no equivale a una dirección generada por IA." : null,
+    style_profile_id: styleProfile.id, style_profile_label: styleProfile.label, animation_plan_validated: true, vector_preview_ready: true, animation_ready: false,
+    provider_failures: [groqFailure, geminiFailure].filter(Boolean) });
 }

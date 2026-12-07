@@ -6,27 +6,56 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const html = fs.readFileSync(path.join(root, "index.html"));
+const contentTypes = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png"
+};
 const server = http.createServer((req, res) => {
-  if (req.url === "/" || req.url === "/index.html") {
-    res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-    res.end(html);
-    return;
+  let pathname;
+  try { pathname = decodeURIComponent(new URL(req.url, "http://127.0.0.1").pathname); }
+  catch { res.writeHead(400); res.end("Bad request"); return; }
+  const relativePath = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
+  const filePath = path.resolve(root, relativePath);
+  if (filePath !== root && !filePath.startsWith(root + path.sep)) {
+    res.writeHead(403); res.end("Forbidden"); return;
   }
-  res.writeHead(404);
-  res.end("Not found");
+  let stat;
+  try { stat = fs.statSync(filePath); }
+  catch { res.writeHead(404); res.end("Not found"); return; }
+  if (!stat.isFile()) { res.writeHead(404); res.end("Not found"); return; }
+  res.writeHead(200, { "content-type": contentTypes[path.extname(filePath)] || "application/octet-stream" });
+  fs.createReadStream(filePath).pipe(res);
 });
 
 await new Promise((resolve) => server.listen(4173, "127.0.0.1", resolve));
 let browser;
 try {
-  browser = await chromium.launch({ headless: true });
+  browser = await chromium.launch({ headless: true, args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
   const page = await browser.newPage();
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
   await page.goto("http://127.0.0.1:4173/", { waitUntil: "domcontentloaded" });
   await page.locator("#topic").waitFor();
   await page.waitForFunction(() => typeof writeJaiRecoveryKey === "function" && typeof readJaiRecovery === "function" && typeof deleteJaiRecoveryKey === "function", null, { timeout: 10000 });
+  await page.context().grantPermissions(["microphone"], { origin: "http://127.0.0.1:4173" });
+  await page.locator("#script").evaluate(element => { element.textContent = "Esta es una prueba de narración local. El micrófono debe grabar y validar el audio sin llamar a ningún proveedor externo."; });
+  // The production workspace is revealed after editorial generation; expose that existing panel for this isolated mic test.
+  await page.evaluate(() => { document.querySelector("#output").style.display = "block"; document.querySelector("#kokoroStudio").style.display = "block"; document.querySelector("#kokoroStudio").removeAttribute("aria-hidden"); });
+  await page.locator("#recordLocalNarration").waitFor({ state: "visible" });
+  await page.locator("#recordLocalNarration").click();
+  await page.waitForFunction(() => document.querySelector("#stopLocalNarration")?.disabled === false, null, { timeout: 5000 });
+  await page.waitForTimeout(1400);
+  await page.locator("#stopLocalNarration").click({ force: true });
+  await page.waitForFunction(() => document.querySelector("#kokoroStatus")?.textContent.includes("Respaldo local listo:"), null, { timeout: 12000 });
+  assert.equal(await page.locator("#downloadNarration").getAttribute("hidden"), null, "A validated local recording must be downloadable.");
+  assert.match(await page.locator("#downloadNarration").getAttribute("href"), /^blob:/, "The download must point to the locally recorded blob.");
+  assert.match(await page.locator("#downloadNarration").getAttribute("download"), /jai-narracion\.(webm|m4a)/, "Local recording must expose its native audio format.");
+  assert.equal((await page.locator("#kokoroAudio").getAttribute("src"))?.startsWith("blob:"), true, "The local recording must be playable in the narration editor.");
   assert.equal(await page.locator("#topic").inputValue(), "", "New sessions must start with an empty topic");
   assert.match(await page.locator("#projects").innerText(), /Todavía no hay proyectos guardados/);
 
@@ -169,17 +198,73 @@ try {
       images: project.data.story.map((scene, sceneIndex) => ({ src: makeFrame(sceneIndex), sceneIndex, shot: sceneIndex, time: scene.time })),
       audit: project.data.story.map((scene, scene_index) => ({ scene_index, status: "pass", score: 92, explanation: "La imagen corresponde a la escena y explica el concepto.", issues: [] })),
       timeline: project.data.story.map((scene, index) => ({ id: "scene-" + (index + 1), sceneIndex: index, scene_index: index, visualIndex: index, time: scene.time, on_screen_text: scene.on_screen_text, seconds: 3, transition: "fade" })),
-      audio: makeWav(12, 24000),
-      audioDuration: 12,
+      audio: makeWav(36, 24000),
+      audioDuration: 36,
       audioSampleRate: 24000,
-      audioEdit: { trimStart: 0, trimEnd: 12, gain: 1 },
-      captions: [{ start: 0, end: 1, text: "Subtítulo restaurado" }]
+      audioEdit: { trimStart: 0, trimEnd: 36, gain: 1 },
+      captions: [{ start: 0, end: 1, text: "Subtítulo restaurado" }],
+      shotPlan: Array.from({ length: 4 }, (_, sceneIndex) => ({
+        shot_id: "browser-test-shot-" + sceneIndex,
+        scene_index: sceneIndex,
+        start_seconds: sceneIndex * 9,
+        end_seconds: (sceneIndex + 1) * 9,
+        layers: [],
+        animation_steps: [],
+        ...(sceneIndex === 0 ? { procedural_layer_asset_ids: ["browser-layer-environment", "browser-layer-subject", "browser-layer-title"] } : {})
+      }))
     });
+    const mediaDb = await new Promise((resolve, reject) => {
+      const request = indexedDB.open("jai-visual-assets-v2", 1);
+      request.onupgradeneeded = () => request.result.createObjectStore("media", { keyPath: "asset_id" });
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const layerRecords = await Promise.all(["#18324a", "#16a6b5", "#f2b66d"].map(async (color, index) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 96; canvas.height = 96;
+      const context = canvas.getContext("2d");
+      context.fillStyle = color; context.fillRect(0, 0, 96, 96);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+      return {
+        asset_id: ["browser-layer-environment", "browser-layer-subject", "browser-layer-title"][index],
+        blob, mime_type: "image/png", width: 96, height: 96,
+        sha256: "fixture-layer-sha256-" + index,
+        title: "Browser fixture layer " + index
+      };
+    }));
+    await new Promise((resolve, reject) => {
+      const tx = mediaDb.transaction("media", "readwrite");
+      for (const record of layerRecords) tx.objectStore("media").put(record);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error || new Error("No se pudieron guardar las capas fixture."));
+    });
+    mediaDb.close();
     localStorage.setItem("jaiProjects", JSON.stringify([project]));
   }, uiProject);
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "Cargar" }).click();
-  await page.waitForFunction(() => document.querySelector("#status")?.textContent.includes("Proyecto restaurado con"), null, { timeout: 10000 });
+  await page.waitForFunction(() => {
+    const status = document.querySelector("#status")?.textContent || "";
+    return status.includes("Proyecto restaurado con") || status.includes("No se pudo recuperar el proyecto completo") || status.includes("La sesión cambió") || status.includes("Espera a que termine");
+  }, null, { timeout: 15000 });
+  const recoveryStatus = await page.locator("#status").innerText();
+  assert.match(recoveryStatus, /Proyecto restaurado con/, "Project restore failed: " + recoveryStatus);
+  const restoredLayerState = await page.evaluate(() => {
+    const assignment = window.jaiVisualAssignments?.["browser-test-shot-0"];
+    return {
+      count: assignment?.preparedLayers?.length || 0,
+      roles: assignment?.preparedLayers?.map(layer => layer.role) || [],
+      decoded: assignment?.preparedLayers?.every(layer => layer.prepared?.image?.width === 96 && layer.prepared?.image?.height === 96) || false,
+      assetId: assignment?.asset?.asset_id || null
+    };
+  });
+  assert.deepEqual(restoredLayerState, {
+    count: 3,
+    roles: ["environment", "subject", "title"],
+    decoded: true,
+    assetId: "procedural-browser-test-shot-0"
+  }, "All three IndexedDB-backed procedural layers must be restored and decoded after a full page reload");
   assert.equal(await page.locator("#topic").inputValue(), uiProject.topic);
   assert.equal(await page.locator("#script").innerText(), "Guion persistido");
   assert.equal(await page.locator("#kokoroAudio").isVisible(), true);
@@ -192,7 +277,7 @@ try {
   await transitionControl.selectOption("wipe");
   assert.equal(await transitionControl.inputValue(), "wipe", "A recovered scene transition must remain editable");
   await page.getByRole("button", { name: "Mover bloque 1 después" }).click();
-  assert.equal(await page.locator("#timelineTracks .scene p").first().innerText(), "Paso 2", "Reordering must move the complete scene block, not just its label");
+  assert.match(await page.locator("#timelineTracks .scene p").first().innerText(), /Paso 2/, "Reordering must move the complete scene block, including its descriptive content");
   const durationControl = page.locator('#timelineTracks select[aria-label="Duración del bloque 1"]');
   await durationControl.selectOption("1");
   assert.equal(await durationControl.inputValue(), "1", "Timeline duration must remain editable after recovery");
@@ -261,13 +346,52 @@ try {
   assert.equal(await page.locator("#downloadVideo").isVisible(), false, "No final video download may be exposed before the render has completed its technical quality checks");
   assert.match(await page.locator("#renderStatus").innerText(), /Exportación bloqueada:.*(revisión visual|animación 2D)/i, "The UI must explain that vector previews are not final cinematic assets");
   await page.evaluate(() => buildTimeline());
-  assert.equal(await page.locator("#timelineTracks .scene").count(), 12, "A 36-second storyboard with twelve three-second beats must build twelve timeline blocks, not a truncated three-second clip");
+  assert.equal(await page.locator("#timelineTracks .scene").count(), 4, "A recovered four-shot directed plan must rebuild four timeline blocks, preserving the full 36-second storyboard");
   const rebuiltTimeline = await page.evaluate(() => ({
     total: timelineState.items.reduce((sum, item) => sum + Number(item.seconds || 0), 0),
     sceneAssignments: timelineState.items.map(item => item.visualIndex)
   }));
   assert.equal(rebuiltTimeline.total, 36, "The rebuilt timeline must preserve the full storyboard duration");
-  assert.deepEqual(rebuiltTimeline.sceneAssignments, [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3], "Every conceptual scene must contribute all of its corresponding rhythm beats");
+  assert.deepEqual(rebuiltTimeline.sceneAssignments, [0, 1, 2, 3], "Each recovered directed shot must remain assigned to its corresponding conceptual scene");
+  // Wait for the project-load autosave to finish before reloading the page.
+  await page.waitForFunction(() => (document.querySelector("#autosaveStatus")?.textContent || "").includes("Recuperación automática guardada"), null, { timeout: 15000 });
+  // Exercise the real Save Project control, then reload and recover the saved project from its persisted list.
+  await page.locator("#save").click();
+  await page.waitForFunction(() => (document.querySelector("#status")?.textContent || "").includes("Proyecto completo guardado"));
+  assert.equal(await page.locator("#projects button").filter({ hasText: "Cargar" }).count(), 2,
+    "Saving from the production UI must add a persistent named project without replacing the existing one");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator("#topic").waitFor();
+  assert.equal(await page.locator("#projects button").filter({ hasText: "Cargar" }).count(), 2,
+    "Both saved projects must remain listed after a full page reload");
+  await page.waitForFunction(() => (document.querySelector("#status")?.textContent || "").includes("J.A.I. recuperó tu último proyecto"), null, { timeout: 30000 });
+  await page.locator("#projects button").filter({ hasText: "Cargar" }).first().click();
+  await page.waitForFunction(() => (document.querySelector("#status")?.textContent || "").includes("Proyecto restaurado con"));
+  assert.equal(await page.locator("#topic").inputValue(), uiProject.topic,
+    "The newest saved project must restore its original topic after reload");
+  assert.equal(await page.locator("#timelineTracks .scene").count(), 4,
+    "The saved project must restore its complete editable storyboard");
+  assert.equal(await page.locator("#mediaTracks .media-clip.audio").count(), 1,
+    "The saved project's narration must remain available after reload");
+  assert.equal(await page.locator('#captionEditor textarea[aria-label="Texto del subtítulo"]').inputValue(), "Subtítulo restaurado",
+    "The saved project's captions must remain editable after reload");
+  // Change the loaded project, wait for the automatic snapshot to commit, and prove it survives another reload.
+  await page.locator("#subtitleTrackOffset").fill("0.7");
+  await page.locator("#subtitleTrackOffset").dispatchEvent("change");
+  await page.waitForFunction(async () => Number((await readJaiRecovery("latest"))?.subtitleTrackOffset) === 0.7, null, { timeout: 10000 });
+  await page.waitForTimeout(1200);
+  assert.equal(await page.evaluate(async () => Number((await readJaiRecovery("latest"))?.subtitleTrackOffset)), 0.7,
+    "A later queued autosave must not roll back the newest project edit");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator("#topic").waitFor();
+  await page.waitForFunction(() => (document.querySelector("#status")?.textContent || "").includes("J.A.I. recuperó tu último proyecto"), null, { timeout: 15000 });
+  assert.equal(await page.locator("#topic").inputValue(), uiProject.topic,
+    "The active project must be restored automatically after a second reload");
+  const restoredOffsetState = await page.evaluate(async () => ({ field: document.querySelector("#subtitleTrackOffset")?.value, state: subtitleTrackOffset, stored: (await readJaiRecovery("latest"))?.subtitleTrackOffset, autosave: document.querySelector("#autosaveStatus")?.textContent || "" }));
+  assert.equal(restoredOffsetState.field, "0.7",
+    "Edits made after recovery must be autosaved and restored on the next reload: " + JSON.stringify(restoredOffsetState));
+  assert.equal(await page.locator("#projects button").filter({ hasText: "Cargar" }).count(), 2,
+    "Named project records must remain available after automatic session recovery");
   assert.deepEqual(pageErrors, [], "The application must not throw uncaught browser errors during recovery, editing, synchronization, export, or timeline rebuilding");
   console.log("PASS: API-independent Chromium recovery, storyboard/timeline editing, wipe transition, audio/subtitle synchronization, and strict final-export gate for projects without cinematic assets.");
 } finally {

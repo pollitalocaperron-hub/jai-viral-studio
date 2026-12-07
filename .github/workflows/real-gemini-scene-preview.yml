@@ -1,0 +1,36 @@
+name: Independent Gemini scene direction validation (Preview only)
+
+on:
+  push:
+    branches: [jai/build-production-checkpoint-recovery]
+    paths:
+      - 'tests/triggers/real-gemini-scene-preview'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gemini-scene-preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      JAI_PREVIEW_URL: https://jai-viral-studio-git-jai-build-production-check-744557-jai-cc19.vercel.app
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Wait for branch Preview deployment
+        run: |
+          for attempt in $(seq 1 30); do
+            status="$(curl -L -sS -o /dev/null -w '%{http_code}' -H "x-vercel-protection-bypass: $VERCEL_AUTOMATION_BYPASS_SECRET" "$JAI_PREVIEW_URL" || true)"
+            if [ "$status" = "200" ]; then echo "Preview is responding."; exit 0; fi
+            echo "Preview HTTP $status; waiting 20 seconds."
+            sleep 20
+          done
+          echo "Preview did not become ready in 10 minutes."
+          exit 1
+      - name: Exercise Gemini scene director independently (no Groq request)
+        run: node tests/real-gemini-scene-preview.mjs

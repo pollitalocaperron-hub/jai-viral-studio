@@ -1,0 +1,98 @@
+name: Autonomous real scene-provider recovery (Preview only)
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: jai-real-scene-provider-recovery
+  cancel-in-progress: false
+
+jobs:
+  inspect-provider-state:
+    runs-on: ubuntu-24.04
+    outputs:
+      branch_sha: ${{ steps.state.outputs.branch_sha }}
+      groq_done: ${{ steps.state.outputs.groq_done }}
+      gemini_done: ${{ steps.state.outputs.gemini_done }}
+    steps:
+      - name: Check whether each provider already passed on the current branch revision
+        id: state
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const branch = 'jai/build-production-checkpoint-recovery';
+            const { data: ref } = await github.rest.repos.getBranch({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              branch
+            });
+            const sha = ref.commit.sha;
+            core.setOutput('branch_sha', sha);
+            async function passed(workflow_id) {
+              const { data } = await github.rest.actions.listWorkflowRuns({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                workflow_id,
+                branch,
+                status: 'success',
+                per_page: 100
+              });
+              return data.workflow_runs.some(run =>
+                run.head_sha === sha && run.conclusion === 'success'
+              );
+            }
+            core.setOutput('groq_done', String(await passed('real-ai-preview.yml')));
+            core.setOutput('gemini_done', String(await passed('real-gemini-scene-preview.yml')));
+            core.info(`Current branch revision: ${sha}`);
+
+  groq-scene-direction:
+    needs: inspect-provider-state
+    if: needs.inspect-provider-state.outputs.groq_done != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      JAI_PREVIEW_URL: https://jai-viral-studio-git-jai-build-production-check-744557-jai-cc19.vercel.app
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: jai/build-production-checkpoint-recovery
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Confirm protected Preview is reachable
+        run: |
+          test -n "$VERCEL_AUTOMATION_BYPASS_SECRET"
+          status="$(curl -sS -o /dev/null -w '%{http_code}' -H "x-vercel-protection-bypass: $VERCEL_AUTOMATION_BYPASS_SECRET" "$JAI_PREVIEW_URL" || true)"
+          if [ "$status" != "200" ]; then echo "Preview unavailable (HTTP $status); provider test not attempted."; exit 1; fi
+      - name: Test Groq scene direction independently
+        run: node tests/real-ai-preview.mjs
+
+  gemini-scene-direction:
+    needs: inspect-provider-state
+    if: needs.inspect-provider-state.outputs.gemini_done != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      JAI_PREVIEW_URL: https://jai-viral-studio-git-jai-build-production-check-744557-jai-cc19.vercel.app
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: jai/build-production-checkpoint-recovery
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Confirm protected Preview is reachable
+        run: |
+          test -n "$VERCEL_AUTOMATION_BYPASS_SECRET"
+          status="$(curl -sS -o /dev/null -w '%{http_code}' -H "x-vercel-protection-bypass: $VERCEL_AUTOMATION_BYPASS_SECRET" "$JAI_PREVIEW_URL" || true)"
+          if [ "$status" != "200" ]; then echo "Preview unavailable (HTTP $status); provider test not attempted."; exit 1; fi
+      - name: Test Gemini scene direction independently
+        run: node tests/real-gemini-scene-preview.mjs

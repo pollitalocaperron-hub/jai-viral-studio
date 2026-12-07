@@ -18,10 +18,7 @@ button{border:0;border-radius:12px;padding:13px 16px;font:700 14px system-ui;cur
 .visual-card{overflow:hidden;background:#0b1424;border:1px solid #263754;border-radius:14px}
 .visual-card svg,.visual-card canvas{display:block;width:100%;height:auto;aspect-ratio:9/16}
 .visual-meta{padding:11px}.visual-meta b{font-size:12px;color:var(--green)}.visual-meta p{font-size:12px;color:var(--muted);line-height:1.4;margin:6px 0 0}
-.visual-art .float{animation:visualFloat 5s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
-.visual-art .pulse{animation:visualPulse 3s ease-in-out infinite}
-.visual-art .drift{animation:visualDrift 8s ease-in-out infinite}
-@keyframes visualFloat{50%{transform:translateY(-9px)}}@keyframes visualPulse{50%{opacity:.45}}@keyframes visualDrift{50%{transform:translateX(12px)}}
+
 @media(max-width:560px){.visual-grid{grid-template-columns:1fr}}
 \n@media(max-width:560px){.grid{grid-template-columns:1fr}.steps{grid-template-columns:1fr 1fr}.hero{padding:18px}h2{font-size:22px}}
 </style>
@@ -54,16 +51,17 @@ button{border:0;border-radius:12px;padding:13px 16px;font:700 14px system-ui;cur
 <label for="research">Tu investigación o indicaciones (opcional)</label><textarea id="research" placeholder="Pega aquí tus notas, fuentes, datos que quieras incluir o el enfoque que imaginas..."></textarea><div class="hint">Tus notas se enviarán al motor editorial de J.A.I. para preparar el plan. No incluyas información sensible.</div><div style="height:16px"></div>
 <div class="grid"><div><label for="duration">Duración objetivo</label><select id="duration"><option>30–45 segundos</option><option>45–60 segundos</option><option>60–90 segundos</option></select></div><div><label for="platform">Destino principal</label><select id="platform"><option>Reels</option><option>YouTube Shorts</option><option>TikTok</option><option>Multiplataforma</option></select></div></div>
 <div class="grid" style="margin-top:12px"><div><label for="contentMode">Estilo de producción</label><select id="contentMode"><option value="serie-viral" selected>Serie viral · historia y retención</option><option value="educativo">Educativo · explicación clara</option></select><div class="hint">Gancho inmediato, progresión y un nuevo avance de interés cada 3 segundos.</div></div><div><label for="ctaGoal">Interacción que buscamos</label><select id="ctaGoal"><option value="follow">Síguenos para la siguiente parte</option><option value="share">Comparte este video</option><option value="comment">Comenta tu opinión</option><option value="save">Guarda este video</option><option value="custom">Llamada personalizada</option></select><input id="ctaCustom" maxlength="120" placeholder="Escribe tu llamada a la acción" style="margin-top:8px;display:none"></div></div>
-<div class="grid" id="seriesControls" style="margin-top:12px"><div><label for="seriesLength">Duración de la temporada</label><select id="seriesLength"><option value="10" selected>10 episodios</option><option value="20">20 episodios</option></select></div><div><label>Continuidad automática</label><div class="hint" id="seriesProgress">Temporada nueva · episodio 1</div></div></div><div class="row" style="gap:8px;flex-wrap:wrap"><button class="primary" id="create">Crear plan de producción con IA</button><button class="secondary" id="newProject" type="button">Nuevo proyecto</button></div><div class="hint status" id="status">Sesión nueva · Tus proyectos solo se guardan cuando pulsas «Guardar proyecto».</div><div class="hint" id="memoryStatus">Memoria editorial: preparando historial de aprendizaje…</div></section>
+<div class="grid" id="seriesControls" style="margin-top:12px"><div><label for="seriesLength">Duración de la temporada</label><select id="seriesLength"><option value="10" selected>10 episodios</option><option value="20">20 episodios</option></select></div><div><label>Continuidad automática</label><div class="hint" id="seriesProgress">Temporada nueva · episodio 1</div></div></div><div class="row" style="gap:8px;flex-wrap:wrap"><button class="secondary" id="create">Preparar solo el plan</button><button class="primary" id="runProduction" type="button">Crear vídeo automáticamente / Reanudar</button><button class="secondary" id="newProject" type="button">Nuevo proyecto</button></div><div class="hint status" id="status">Sesión nueva · Tus proyectos solo se guardan cuando pulsas «Guardar proyecto».</div><div class="hint" id="memoryStatus">Memoria editorial: preparando historial de aprendizaje…</div></section>
 <section class="card output" id="output"><div class="row" style="justify-content:space-between"><h3 class="section-title">Plan de producción</h3><span class="tag">9:16 · 720 × 1280</span></div><div id="category" style="margin-bottom:10px"></div>
 <div class="jai-pipeline" id="pipelineProgress" aria-live="polite">
- <div class="row" style="justify-content:space-between"><b>Progreso de producción</b><span class="tag" id="pipelineOverall">0 de 6 etapas</span></div>
+ <div class="row" style="justify-content:space-between"><b>Progreso de producción</b><span class="tag" id="pipelineOverall">0 de 7 etapas</span></div>
  <div class="jai-pipeline-row" data-pipeline="plan"><div><div class="jai-pipeline-name">01 · Investigación</div><div class="jai-pipeline-detail">Esperando tema</div></div><div class="jai-pipeline-track"><div class="jai-pipeline-fill"></div></div></div>
- <div class="jai-pipeline-row" data-pipeline="visual"><div><div class="jai-pipeline-name">02 · Fotogramas</div><div class="jai-pipeline-detail">Esperando storyboard</div></div><div class="jai-pipeline-track"><div class="jai-pipeline-fill"></div></div></div>
- <div class="jai-pipeline-row" data-pipeline="audit"><div><div class="jai-pipeline-name">03 · Revisión visual</div><div class="jai-pipeline-detail">Pendiente de imágenes</div></div><div class="jai-pipeline-track"><div class="jai-pipeline-fill"></div></div></div>
- <div class="jai-pipeline-row" data-pipeline="voice"><div><div class="jai-pipeline-name">04 · Narración</div><div class="jai-pipeline-detail">Pendiente de guion</div></div><div class="jai-pipeline-track"><div class="jai-pipeline-fill"></div></div></div>
- <div class="jai-pipeline-row" data-pipeline="timeline"><div><div class="jai-pipeline-name">05 · Estructura de montaje</div><div class="jai-pipeline-detail">Pendiente de escenas</div></div><div class="jai-pipeline-track"><div class="jai-pipeline-fill"></div></div></div>
- <div class="jai-pipeline-row" data-pipeline="render"><div><div class="jai-pipeline-name">06 · Exportación</div><div class="jai-pipeline-detail">Pendiente de aprobación</div></div><div class="jai-pipeline-track"><div class="jai-pipeline-fill"></div></div></div>
+ <div class="jai-pipeline-row" data-pipeline="director"><div><div class="jai-pipeline-name">02 · Dirección de tomas</div><div class="jai-pipeline-detail">Pendiente de storyboard</div></div><div class="jai-pipeline-track"><div class="jai-pipeline-fill"></div></div></div>
+ <div class="jai-pipeline-row" data-pipeline="visual"><div><div class="jai-pipeline-name">03 · Fotogramas</div><div class="jai-pipeline-detail">Esperando storyboard</div></div><div class="jai-pipeline-track"><div class="jai-pipeline-fill"></div></div></div>
+ <div class="jai-pipeline-row" data-pipeline="audit"><div><div class="jai-pipeline-name">04 · Revisión visual</div><div class="jai-pipeline-detail">Pendiente de imágenes</div></div><div class="jai-pipeline-track"><div class="jai-pipeline-fill"></div></div></div>
+ <div class="jai-pipeline-row" data-pipeline="voice"><div><div class="jai-pipeline-name">05 · Narración</div><div class="jai-pipeline-detail">Pendiente de guion</div></div><div class="jai-pipeline-track"><div class="jai-pipeline-fill"></div></div></div>
+ <div class="jai-pipeline-row" data-pipeline="timeline"><div><div class="jai-pipeline-name">06 · Estructura de montaje</div><div class="jai-pipeline-detail">Pendiente de escenas</div></div><div class="jai-pipeline-track"><div class="jai-pipeline-fill"></div></div></div>
+ <div class="jai-pipeline-row" data-pipeline="render"><div><div class="jai-pipeline-name">07 · Exportación</div><div class="jai-pipeline-detail">Pendiente de aprobación</div></div><div class="jai-pipeline-track"><div class="jai-pipeline-fill"></div></div></div>
  <div class="jai-pipeline-detail" id="pipelineHint">Cada barra refleja el avance real; las tareas externas muestran actividad mientras responden.</div>
 </div>
 <section id="clarificationPanel" class="clarification-panel" hidden aria-live="polite"><h3>J.A.I. necesita una aclaración</h3><p id="clarificationQuestion"></p><div id="clarificationOptions" class="clarification-options"></div><div id="clarificationOtherWrap" hidden><label for="clarificationOther">Cuéntanos qué quieres decir</label><textarea id="clarificationOther" rows="2" placeholder="Escribe tu aclaración…"></textarea><button id="clarificationSubmit" class="primary" type="button">Continuar con esta aclaración</button></div><p class="hint">Al elegir una respuesta, J.A.I. conserva tu tema y continúa la producción con el enfoque indicado.</p></section>
@@ -85,7 +83,9 @@ button{border:0;border-radius:12px;padding:13px 16px;font:700 14px system-ui;cur
   <option value="Charon">Charon · Masculina grave</option>
  </select>
  <div class="row" style="margin-top:12px">
-  <button class="primary" id="generateNarration" type="button">Generar narración</button>
+  <button class="primary" id="generateNarration" type="button">Generar narración con Gemini</button>
+  <button class="secondary" id="recordLocalNarration" type="button">Grabar mi voz (respaldo gratuito)</button>
+  <button class="secondary" id="stopLocalNarration" type="button" disabled>Detener grabación</button>
   <button class="secondary" id="stopKokoro" type="button">Detener audio</button>
  </div>
  <div class="hint" id="kokoroStatus" aria-live="polite">Primero genera el guion y después crea la narración neuronal.</div>
@@ -99,9 +99,9 @@ button{border:0;border-radius:12px;padding:13px 16px;font:700 14px system-ui;cur
    <label>Desfase de audio (s)<input id="audioTrackOffset" type="number" min="0" max="10" step="0.1" value="0"></label>
    <button class="secondary" id="resetAudioEdit" type="button">Restablecer audio</button>
   </div>
-  <div class="hint" id="audioEditStatus">Ajusta el fragmento y el volumen que se integrarán al vídeo. El WAV original permanece intacto.</div>
+  <div class="hint" id="audioEditStatus">Ajusta el fragmento y el volumen que se integrarán al vídeo. El archivo original de narración permanece intacto.</div>
  </div>
- <a id="downloadNarration" class="secondary" hidden download="jai-narracion.wav">Descargar narración WAV</a>
+ <a id="downloadNarration" class="secondary" hidden download="jai-narracion.wav">Descargar narración de audio</a>
  <div class="row" style="margin-top:10px">
   <button class="secondary" id="generateCaptions" type="button" disabled>Generar subtítulos desde la narración</button>
   <button class="secondary" id="addCaptionCue" type="button">Añadir subtítulo</button>
@@ -111,11 +111,11 @@ button{border:0;border-radius:12px;padding:13px 16px;font:700 14px system-ui;cur
  <div class="scene" style="margin-top:10px"><label>Desfase de subtítulos (s)<input id="subtitleTrackOffset" type="number" min="-5" max="5" step="0.1" value="0"></label><div class="hint">Negativo adelanta los subtítulos; positivo los retrasa. El ajuste también se aplica a la pista y al archivo SRT.</div></div>
  <div id="captionEditor" style="display:grid;gap:9px;margin-top:10px"></div>
 </section>
-<div style="height:13px"></div><label>Storyboard cinematográfico</label><div id="story"></div><div style="height:13px"></div><label>Mapa de ritmo · microavance cada 3 segundos, sin cortes obligatorios</label><div class="result" id="retentionMap">El mapa de retención aparecerá aquí.</div><div style="height:18px"></div><section class="card" id="visualStudio"><div class="row" style="justify-content:space-between"><h3 class="section-title">Director visual cinematográfico</h3><span class="tag">Perfil audiovisual de referencia</span></div><p class="hint">El director divide cada escena conceptual en 2–5 tomas sincronizadas con la narración. Todas las tomas mantienen un único estilo visual fijo J.A.I. Reference Motion: motion graphics 2D, fondos azul marino, acentos cian, luz cálida y capas ilustradas con animación intencional. J.A.I. traduce cada perfil a capas vectoriales SVG independientes y acciones de transformación en formato vertical 9:16, sin generar imágenes externas ni consumir créditos de imagen. La calidad visual final se valida toma por toma antes de habilitar la exportación.</p><button class="primary" id="makeVisuals" type="button">Generar ilustraciones vectoriales</button><div class="row"><button class="secondary" id="inspectVisuals" type="button" disabled>Auditar tomas con IA</button></div><div class="hint" id="visualAuditStatus">La inspección compara cada imagen con su enseñanza. Si el servicio no responde, puedes revisar las imágenes y aprobarlas manualmente en conjunto.</div><div class="hint" id="visualStatus">Primero genera un plan editorial para habilitar las escenas.</div><div class="row" style="margin-top:10px"><button class="secondary" id="directScenes" type="button" disabled>Diseñar tomas y acciones animables</button></div><div class="hint" id="directScenesStatus">El director descompondrá cada escena conceptual en varias tomas sincronizadas con la narración, identificará capas y describirá acciones concretas antes del render.</div><div id="directScenesOutput" class="visual-grid" style="margin-top:10px"></div><div class="scene" style="margin-top:12px"><b>Banco de personajes y piezas PNG</b><p class="hint">Separa las capas vectoriales en PNG transparentes para reutilizarlas y animarlas.</p><button class="secondary" id="exportCharacterLayers" type="button" disabled>Preparar capas PNG transparentes</button><div id="characterLayerExports" class="hint" style="display:grid;gap:7px;margin-top:10px"></div></div><div id="visualScenes" class="visual-grid" style="margin-top:12px"></div></section><div style="height:18px"></div><section class="card" id="timelineEditor"><div class="row" style="justify-content:space-between"><h3 class="section-title">Secuencia de montaje · Vista previa</h3><span class="tag">Montaje 9:16</span></div><p class="hint">Organiza las tomas del storyboard: cambia su duración, reordénalas, elimina las que no necesites, elige transiciones y ajusta qué tramo de las transformaciones vectoriales se reproduce. También puedes desplazar por separado la narración y los subtítulos para corregir la sincronía. El editor controla la animación 2D por capas; todavía no es un editor de metraje de vídeo externo. Los tiempos se recalculan automáticamente. La exportación usa MP4 si tu navegador lo admite o WebM como respaldo.</p><div id="timelineSummary" class="hint">Genera el plan y las escenas visuales para preparar la línea de tiempo.</div><div id="mediaTracks" style="display:grid;gap:10px;margin:12px 0"></div><div id="timelineTracks" style="display:grid;gap:9px;margin-top:12px"></div><div class="row" style="margin-top:14px"><button class="secondary" id="buildTimeline" type="button">Preparar línea de tiempo</button><button class="secondary" id="previewTimeline" type="button" disabled>Reproducir secuencia</button><button class="secondary" id="pausePreview" type="button" disabled>Pausar</button><button class="secondary" id="stopPreview" type="button" disabled>Detener</button></div><div id="timelineStatus" class="hint" aria-live="polite">Esperando las escenas visuales.</div><div class="row" style="margin-top:12px"><button class="primary" id="renderVideo" type="button" disabled>Renderizar y exportar video</button><button class="secondary" id="cancelRender" type="button" hidden>Cancelar render</button><a id="downloadVideo" class="secondary" hidden download="jai-viral-studio-prueba.webm">Descargar video</a></div><div class="hint" id="renderStatus" aria-live="polite">Prepara la línea de tiempo para habilitar el renderizado. La narración generada se integrará al vídeo. El formato MP4 se usará si tu navegador lo admite; de lo contrario se descargará WebM.</div><canvas id="renderCanvas" width="720" height="1280" style="display:none;width:100%;max-width:260px;border-radius:12px;margin-top:10px;background:#071326"></canvas></section><div style="height:13px"></div><label>Alertas editoriales</label><div class="result" id="editorialWarnings">No hay alertas adicionales.</div><div style="height:13px"></div><label>Verificaciones</label><div class="result" id="verification"></div><div style="height:13px"></div><label>Control de calidad</label><div class="result" id="quality"></div><div style="height:13px"></div>
+<div style="height:13px"></div><label>Storyboard cinematográfico</label><div id="story"></div><div style="height:13px"></div><label>Mapa de ritmo · microavance cada 3 segundos, sin cortes obligatorios</label><div class="result" id="retentionMap">El mapa de retención aparecerá aquí.</div><div style="height:18px"></div><section class="card" id="visualStudio"><div class="row" style="justify-content:space-between"><h3 class="section-title">Director visual cinematográfico</h3><span class="tag">Perfil audiovisual de referencia</span></div><p class="hint">El director divide cada escena conceptual en 2–5 tomas sincronizadas con la narración. Todas las tomas mantienen un único estilo visual fijo J.A.I. Reference Motion: motion graphics 2D, fondos azul marino, acentos cian, luz cálida y capas ilustradas con animación intencional. J.A.I. traduce cada perfil a capas vectoriales SVG independientes y acciones de transformación en formato vertical 9:16, sin generar imágenes externas ni consumir créditos de imagen. La calidad visual final se valida toma por toma antes de habilitar la exportación.</p><button class="primary" id="makeVisuals" type="button">Generar ilustraciones vectoriales</button><div class="row"><button class="secondary" id="inspectVisuals" type="button" disabled>Auditar tomas con IA</button></div><div class="hint" id="visualAuditStatus">La inspección compara cada imagen con su enseñanza. Si el servicio no responde, puedes revisar las imágenes y aprobarlas manualmente en conjunto.</div><div class="hint" id="visualStatus">Primero genera un plan editorial para habilitar las escenas.</div><div class="row" style="margin-top:10px"><button class="secondary" id="directScenes" type="button" disabled>Diseñar tomas y acciones animables</button></div><div class="hint" id="directScenesStatus">El director descompondrá cada escena conceptual en varias tomas sincronizadas con la narración, identificará capas y describirá acciones concretas antes del render.</div><div id="directScenesOutput" class="visual-grid" style="margin-top:10px"></div><div class="scene" style="margin-top:12px"><b>Banco de personajes y piezas PNG</b><p class="hint">Separa las capas vectoriales en PNG transparentes para reutilizarlas y animarlas.</p><button class="secondary" id="exportCharacterLayers" type="button" disabled>Preparar capas PNG transparentes</button><div id="characterLayerExports" class="hint" style="display:grid;gap:7px;margin-top:10px"></div></div><div id="visualScenes" class="visual-grid" style="margin-top:12px"></div></section><div style="height:18px"></div><section class="card" id="timelineEditor"><div class="row" style="justify-content:space-between"><h3 class="section-title">Secuencia de montaje · Vista previa</h3><span class="tag">Montaje 9:16</span></div><p class="hint">Organiza las tomas del storyboard: cambia su duración, reordénalas, elimina las que no necesites, elige transiciones y ajusta qué tramo de las transformaciones vectoriales se reproduce. También puedes desplazar por separado la narración y los subtítulos para corregir la sincronía. El editor controla la animación 2D por capas; todavía no es un editor de metraje de vídeo externo. Los tiempos se recalculan automáticamente. La exportación final exige MP4 (H.264/AAC). Si el navegador no puede producirlo, J.A.I. bloqueará la descarga.</p><div id="timelineSummary" class="hint">Genera el plan y las escenas visuales para preparar la línea de tiempo.</div><div id="mediaTracks" style="display:grid;gap:10px;margin:12px 0"></div><div id="timelineTracks" style="display:grid;gap:9px;margin-top:12px"></div><div class="row" style="margin-top:14px"><button class="secondary" id="buildTimeline" type="button">Preparar línea de tiempo</button><button class="secondary" id="previewTimeline" type="button" disabled>Reproducir secuencia</button><button class="secondary" id="pausePreview" type="button" disabled>Pausar</button><button class="secondary" id="stopPreview" type="button" disabled>Detener</button></div><div id="timelineStatus" class="hint" aria-live="polite">Esperando las escenas visuales.</div><div class="row" style="margin-top:12px"><button class="primary" id="renderVideo" type="button" disabled>Renderizar y exportar video</button><button class="secondary" id="cancelRender" type="button" hidden>Cancelar render</button><a id="downloadVideo" class="secondary" hidden download="jai-viral-studio-prueba.webm">Descargar video</a></div><div class="hint" id="renderStatus" aria-live="polite">Prepara la línea de tiempo para habilitar el renderizado. La narración generada se integrará al vídeo. La descarga solo se habilita si el archivo final es MP4 real; WebM está prohibido.</div><canvas id="renderCanvas" width="720" height="1280" style="display:none;width:100%;max-width:260px;border-radius:12px;margin-top:10px;background:#071326"></canvas></section><div style="height:13px"></div><label>Alertas editoriales</label><div class="result" id="editorialWarnings">No hay alertas adicionales.</div><div style="height:13px"></div><label>Verificaciones</label><div class="result" id="verification"></div><div style="height:13px"></div><label>Control de calidad</label><div class="result" id="quality"></div><div style="height:13px"></div>
 <div class="steps"><div class="step"><b>01 · Investigación</b><span>Verificar afirmaciones y fuentes.</span></div><div class="step"><b>02 · Dirección visual</b><span>Objetos, diagramas y movimiento.</span></div><div class="step"><b>03 · Voz</b><span>Narración y sincronización.</span></div><div class="step"><b>04 · Montaje</b><span>Ritmo, subtítulos y sonido.</span></div><div class="step"><b>05 · Revisión</b><span>Exactitud y originalidad.</span></div><div class="step"><b>06 · Exportación</b><span>MP4/WebM vertical 9:16.</span></div></div>
 <div class="row" style="margin-top:14px"><button class="secondary" id="copy">Copiar plan</button><button class="secondary" id="save">Guardar plan</button></div><p class="hint" id="autosaveStatus" role="status">La recuperación automática se activa al generar un plan.</p></section>
 <section class="card"><h3 class="section-title">Proyectos guardados</h3><div id="projects" class="hint">Todavía no hay proyectos guardados en este dispositivo.</div></section>
-<footer>J.A.I. Viral Studio · Memoria editorial acumulativa · Exportación MP4 nativa cuando el navegador la admite; WebM de respaldo.</footer></div>
+<footer>J.A.I. Viral Studio · Memoria editorial acumulativa · Exportación MP4 verificado; sin respaldo WebM.</footer></div>
 
 <script>
 const JAI_API_BASE=location.hostname==="pollitalocaperron-hub.github.io"?"https://jai-viral-studio.vercel.app":"";function jaiApiUrl(path){return JAI_API_BASE+path;}const $=id=>document.getElementById(id);let currentPlan="",currentPlanData=null,currentRetentionMap=[],currentTopic="";
@@ -128,14 +128,14 @@ function setTaskProgress(statusId,percent,label,mode="determinate"){
  wrap.querySelector(".jai-progress-label").textContent=label||"";
  wrap.querySelector(".jai-progress-fill").style.width=value+"%";
 }
-const pipelineState={plan:{percent:0,label:"Esperando tema",status:"idle"},visual:{percent:0,label:"Esperando storyboard",status:"idle"},audit:{percent:0,label:"Pendiente de imágenes",status:"idle"},voice:{percent:0,label:"Pendiente de guion",status:"idle"},timeline:{percent:0,label:"Pendiente de escenas",status:"idle"},render:{percent:0,label:"Pendiente de aprobación",status:"idle"}};
+const pipelineState={plan:{percent:0,label:"Esperando tema",status:"idle"},director:{percent:0,label:"Pendiente de storyboard",status:"idle"},visual:{percent:0,label:"Esperando storyboard",status:"idle"},audit:{percent:0,label:"Pendiente de imágenes",status:"idle"},voice:{percent:0,label:"Pendiente de guion",status:"idle"},timeline:{percent:0,label:"Pendiente de escenas",status:"idle"},render:{percent:0,label:"Pendiente de aprobación",status:"idle"}};
 function setPipelineStage(key,percent,label,status){
  const item=pipelineState[key];if(!item)return;
  item.percent=Math.max(0,Math.min(100,Number(percent)||0));item.label=label||item.label;item.status=status||(item.percent>=100?"done":"running");
  const row=document.querySelector('[data-pipeline="'+key+'"]');
  if(row){row.classList.remove("running","done","error");if(item.status==="running")row.classList.add("running");if(item.status==="done")row.classList.add("done");if(item.status==="error")row.classList.add("error");row.querySelector(".jai-pipeline-fill").style.width=item.percent+"%";row.querySelector(".jai-pipeline-detail").textContent=item.label;}
  const done=Object.values(pipelineState).filter(x=>x.status==="done").length;
- $("pipelineOverall").textContent=done+" de 6 etapas"+(Object.values(pipelineState).some(x=>x.status==="running")?" · en proceso":"");
+ $("pipelineOverall").textContent=done+" de "+Object.keys(pipelineState).length+" etapas"+(Object.values(pipelineState).some(x=>x.status==="running")?" · en proceso":"");
 }
 function updateRenderGate(){
  const voiceReady=!!(kokoroAudioBlob&&kokoroAudioDuration>0);
@@ -152,17 +152,48 @@ function updateRenderGate(){
  }else if(ready)$("renderStatus").textContent="Control de calidad aprobado. El vídeo puede exportarse.";
 }
 const JAI_AUTOSAVE_DB="jai-viral-studio-recovery",JAI_AUTOSAVE_STORE="sessions",JAI_AUTOSAVE_KEY="latest";
-let jaiAutosaveTimer=null,jaiAutosaveBusy=false,jaiAutosavePending=false,projectRecoveryInProgress=false,jaiAutosaveRevision=0;
+let jaiAutosaveTimer=null,jaiAutosaveBusy=false,jaiAutosavePending=false,projectRecoveryInProgress=false,jaiAutosaveRevision=0,jaiProductionOrchestrator=null,jaiProductionRunState=null,jaiProductionRunning=false,jaiProductionInternalAction=false;
 function openJaiRecoveryDB(){return new Promise((resolve,reject)=>{if(!("indexedDB" in window)){reject(new Error("IndexedDB no disponible"));return;}const request=indexedDB.open(JAI_AUTOSAVE_DB,1);request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains(JAI_AUTOSAVE_STORE))db.createObjectStore(JAI_AUTOSAVE_STORE);};request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error||new Error("No se pudo abrir el almacenamiento local"));});}
-function jaiRecoverySnapshot(){if(!currentPlanData||!currentTopic)return null;return {savedAt:Date.now(),topic:currentTopic,notes:$("research").value,plan:currentPlan,data:currentPlanData,retentionMap:currentRetentionMap,shotPlan:currentShotPlan,characterBible:currentCharacterBible,reusableRigs:currentReusableRigs,seriesBible:currentSeriesBible,images:jaiSceneImages.map(item=>item&&item.src?{src:item.src,shot:item.shot,time:item.time,sceneIndex:item.sceneIndex,prompt:item.prompt}:null),audit:visualAuditResults,timeline:timelineState.items.map(item=>({...item})),audio:kokoroAudioBlob,audioDuration:kokoroAudioDuration,audioSampleRate:kokoroSampleRate,audioEdit:{...audioEdit},audioTrackOffset,subtitleTrackOffset,captions:captionCues.map(cue=>({...cue}))};}
-async function writeJaiRecovery(){if(jaiAutosaveBusy){jaiAutosavePending=true;return;}const snapshot=jaiRecoverySnapshot();if(!snapshot)return;const revision=jaiAutosaveRevision;jaiAutosaveBusy=true;let db=null;try{db=await openJaiRecoveryDB();if(revision!==jaiAutosaveRevision)return;await new Promise((resolve,reject)=>{const tx=db.transaction(JAI_AUTOSAVE_STORE,"readwrite");tx.objectStore(JAI_AUTOSAVE_STORE).put(snapshot,JAI_AUTOSAVE_KEY);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("Guardado cancelado"));});const status=$("autosaveStatus");if(status)status.textContent="Recuperación automática guardada · "+new Date(snapshot.savedAt).toLocaleTimeString("es-MX");}catch(error){const status=$("autosaveStatus");if(status)status.textContent="No se pudo guardar automáticamente: "+(error?.name==="QuotaExceededError"?"almacenamiento del dispositivo lleno":error.message);}finally{if(db)db.close();jaiAutosaveBusy=false;if(jaiAutosavePending){jaiAutosavePending=false;writeJaiRecovery();}}}
-function scheduleJaiAutosave(){if(!currentPlanData||!currentTopic)return;if(jaiAutosaveTimer)clearTimeout(jaiAutosaveTimer);const status=$("autosaveStatus");if(status)status.textContent="Guardando cambios de recuperación…";jaiAutosaveTimer=setTimeout(writeJaiRecovery,900);}
+function jaiRecoverySnapshot(fallbackTopic=""){const recoveryTopic=currentTopic||$("topic").value.trim()||String(fallbackTopic||"").trim();const recoveryData=currentPlanData||(Array.isArray(currentScenes)&&currentScenes.length?{story:currentScenes}:null);if(!recoveryTopic||!recoveryData)return null;return {savedAt:Date.now(),topic:recoveryTopic,notes:$("research").value,plan:currentPlan||JSON.stringify(recoveryData),data:recoveryData,retentionMap:currentRetentionMap,shotPlan:currentShotPlan,characterBible:currentCharacterBible,reusableRigs:currentReusableRigs,seriesBible:currentSeriesBible,images:jaiSceneImages.map(item=>item&&item.src?{src:item.src,shot:item.shot,time:item.time,sceneIndex:item.sceneIndex,prompt:item.prompt}:null),audit:visualAuditResults,timeline:timelineState.items.map(item=>({...item})),audio:kokoroAudioBlob,audioDuration:kokoroAudioDuration,audioSampleRate:kokoroSampleRate,audioEdit:{...audioEdit},audioTrackOffset,subtitleTrackOffset,captions:captionCues.map(cue=>({...cue})),productionRun:jaiProductionRunState};}
+let jaiLastCheckpointSnapshotSignature=null;
+function jaiRecoverySnapshotSignature(snapshot){
+ if(!snapshot)return null;
+ return JSON.stringify({
+  topic:snapshot.topic,plan:snapshot.plan,data:snapshot.data,retentionMap:snapshot.retentionMap,
+  shotPlan:snapshot.shotPlan,characterBible:snapshot.characterBible,reusableRigs:snapshot.reusableRigs,
+  seriesBible:snapshot.seriesBible,
+  images:(snapshot.images||[]).map(item=>item?{length:item.src?.length||0,head:item.src?.slice(0,48)||"",tail:item.src?.slice(-48)||"",shot:item.shot,time:item.time,sceneIndex:item.sceneIndex,prompt:item.prompt}:null),
+  audit:snapshot.audit,timeline:snapshot.timeline,audioSize:snapshot.audio?.size||0,audioType:snapshot.audio?.type||"",
+  audioDuration:snapshot.audioDuration,audioSampleRate:snapshot.audioSampleRate,audioEdit:snapshot.audioEdit,
+  audioTrackOffset:snapshot.audioTrackOffset,subtitleTrackOffset:snapshot.subtitleTrackOffset,captions:snapshot.captions
+ });
+}
+const PRODUCTION_STAGE_ORDER=["plan","director","visuals","inspection","narration","timeline","render"];
+function chooseJaiRecoveryCheckpoint(candidate,current){
+ if(!candidate)return current||null;
+ if(!current)return candidate;
+ if(candidate.runId!==current.runId){const candidateRunTime=Date.parse(candidate.updatedAt||"")||0,currentRunTime=Date.parse(current.updatedAt||"")||0;return currentRunTime>candidateRunTime?current:candidate;}
+ /* Progress is monotonic within a run: a delayed older-stage write must never beat a completed stage just because its clock is newer. */
+ const candidateCompleted=Array.isArray(candidate.completed)?candidate.completed.length:0,currentCompleted=Array.isArray(current.completed)?current.completed.length:0;
+ if(candidateCompleted!==currentCompleted)return candidateCompleted>currentCompleted?candidate:current;
+ const candidateStage=PRODUCTION_STAGE_ORDER.indexOf(candidate.currentStage),currentStage=PRODUCTION_STAGE_ORDER.indexOf(current.currentStage);
+ if(candidateStage!==currentStage)return candidateStage>currentStage?candidate:current;
+ const terminal=new Set(["failed","waiting_retry","completed"]);
+ if(terminal.has(candidate.status)!==terminal.has(current.status))return terminal.has(candidate.status)?candidate:current;
+ const candidateTime=Date.parse(candidate.updatedAt||"")||0,currentTime=Date.parse(current.updatedAt||"")||0;
+ if(candidateTime!==currentTime)return candidateTime>currentTime?candidate:current;
+ return candidate;
+}
+async function writeJaiRecovery(){if(projectRecoveryInProgress){jaiAutosavePending=true;return;}if(jaiAutosaveBusy){jaiAutosavePending=true;return;}const snapshot=jaiRecoverySnapshot();if(!snapshot)return;window.__jaiRecoveryTrace=window.__jaiRecoveryTrace||[];window.__jaiRecoveryTrace.push({event:"autosave-start",snapshotStage:snapshot.productionRun?.currentStage,memoryStage:jaiProductionRunState?.currentStage});const revision=jaiAutosaveRevision;jaiAutosaveBusy=true;let db=null;try{db=await openJaiRecoveryDB();if(revision!==jaiAutosaveRevision)return;/* Keep project snapshot and durable checkpoint in one transaction; reconcile progress rather than write completion order. */await new Promise((resolve,reject)=>{const tx=db.transaction(JAI_AUTOSAVE_STORE,"readwrite"),store=tx.objectStore(JAI_AUTOSAVE_STORE),checkpoint=store.get("latest-production-run");checkpoint.onsuccess=()=>{const snapshotCheckpoint=snapshot.productionRun||null;const durableCheckpoint=checkpoint.result||null;const reconciled=chooseJaiRecoveryCheckpoint(snapshotCheckpoint,durableCheckpoint);const latest=chooseJaiRecoveryCheckpoint(jaiProductionRunState,reconciled);window.__jaiRecoveryTrace.push({event:"autosave-choose",durableStage:durableCheckpoint?.currentStage,snapshotStage:snapshotCheckpoint?.currentStage,memoryStage:jaiProductionRunState?.currentStage,latestStage:latest?.currentStage});snapshot.productionRun=latest;if(latest){jaiProductionRunState=latest;store.put(latest,"latest-production-run");}store.put(snapshot,JAI_AUTOSAVE_KEY);};checkpoint.onerror=()=>{try{tx.abort();}catch{};};tx.oncomplete=()=>{window.__jaiRecoveryTrace.push({event:"autosave-commit",stage:snapshot.productionRun?.currentStage});resolve();};tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("Guardado cancelado"));});const status=$("autosaveStatus");if(status)status.textContent="Recuperación automática guardada · "+new Date(snapshot.savedAt).toLocaleTimeString("es-MX");}catch(error){const status=$("autosaveStatus");if(status)status.textContent="No se pudo guardar automáticamente: "+(error?.name==="QuotaExceededError"?"almacenamiento del dispositivo lleno":error.message);}finally{if(db)db.close();jaiAutosaveBusy=false;if(jaiAutosavePending){jaiAutosavePending=false;writeJaiRecovery();}}}
+function scheduleJaiAutosave(){if(projectRecoveryInProgress||!currentPlanData||!currentTopic)return;if(jaiAutosaveTimer)clearTimeout(jaiAutosaveTimer);const status=$("autosaveStatus");if(status)status.textContent="Guardando cambios de recuperación…";jaiAutosaveTimer=setTimeout(writeJaiRecovery,900);}
 function syncRecoveredPipeline(){
  const hasPlan=!!(currentPlanData&&currentScenes.length);
  const imagesReady=hasPlan&&jaiSceneImages.length===currentScenes.length&&currentScenes.every((scene,i)=>jaiSceneImages[i]?.image);
  const hasVoice=!!(kokoroAudioBlob&&kokoroAudioDuration>0);
  const auditReady=visualAuditPassed();
  setPipelineStage("plan",hasPlan?100:0,hasPlan?"Investigación y storyboard recuperados":"Esperando tema",hasPlan?"done":"idle");
+ const directorReady=hasPlan&&currentShotPlan.length>0;
+ setPipelineStage("director",directorReady?100:hasPlan?35:0,directorReady?"Dirección recuperada · "+currentShotPlan.length+" tomas":hasPlan?"Pendiente de dirección de tomas":"Esperando storyboard",directorReady?"done":"idle");
  setPipelineStage("visual",imagesReady?100:hasPlan?Math.round(jaiSceneImages.filter(x=>x?.image).length/Math.max(1,currentScenes.length)*100):0,imagesReady?"Fotogramas recuperados · "+jaiSceneImages.length+" escenas":hasPlan?"Fotogramas incompletos":"Esperando storyboard",imagesReady?"done":"idle");
  setPipelineStage("audit",auditReady?100:imagesReady?75:0,auditReady?"Revisión visual aprobada":imagesReady?"Fotogramas listos · falta aprobar la revisión":"Pendiente de imágenes",auditReady?"done":"idle");
  setPipelineStage("voice",hasVoice?100:currentPlanData?.script?55:0,hasVoice?"Narración recuperada · "+kokoroAudioDuration.toFixed(1)+" s":currentPlanData?.script?"Guion listo · falta generar narración":"Pendiente de guion",hasVoice?"done":"idle");
@@ -172,7 +203,38 @@ function syncRecoveredPipeline(){
  $("pipelineHint").textContent="Estado reconstruido a partir de los recursos recuperados en este dispositivo.";
  updateRenderGate();
 }
+async function readJaiRecoveryRaw(key){
+ let db=null;
+ try{db=await openJaiRecoveryDB();return await new Promise((resolve,reject)=>{const tx=db.transaction(JAI_AUTOSAVE_STORE,"readonly"),request=tx.objectStore(JAI_AUTOSAVE_STORE).get(key);request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>reject(request.error);tx.onabort=()=>reject(tx.error||new Error("Lectura cancelada"));});}
+ finally{if(db)db.close();}
+}
+async function readJaiRecoveryPair(){
+ let db=null;
+ try{
+  db=await openJaiRecoveryDB();
+  return await new Promise((resolve,reject)=>{
+   /* A recovery read must never open a readwrite transaction. The browser's
+      polling/recovery readers can otherwise contend with checkpoint commits
+      and prevent the next production stage from being durably saved. */
+   const tx=db.transaction(JAI_AUTOSAVE_STORE,"readonly"),store=tx.objectStore(JAI_AUTOSAVE_STORE);
+   let snapshot=null,checkpoint=null,snapshotReady=false,checkpointReady=false,pair=null;
+   const reconcile=()=>{
+    if(!snapshotReady||!checkpointReady)return;
+    const latest=checkpoint?(snapshot?.productionRun?.runId===checkpoint.runId?chooseJaiRecoveryCheckpoint(snapshot.productionRun,checkpoint):checkpoint):(snapshot?.productionRun||null);
+    if(snapshot&&latest)snapshot={...snapshot,productionRun:latest};
+    pair={snapshot,checkpoint:latest};
+   };
+   const a=store.get(JAI_AUTOSAVE_KEY),b=store.get("latest-production-run");
+   a.onsuccess=()=>{snapshot=a.result||null;snapshotReady=true;reconcile();};
+   b.onsuccess=()=>{checkpoint=b.result||null;checkpointReady=true;reconcile();};
+   a.onerror=()=>{try{tx.abort();}catch{}};
+   b.onerror=()=>{try{tx.abort();}catch{}};
+   tx.oncomplete=()=>resolve(pair);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("Lectura cancelada"));
+  });
+ }finally{if(db)db.close();}
+}
 async function readJaiRecovery(key){
+ if(key===JAI_AUTOSAVE_KEY){const pair=await readJaiRecoveryPair();return pair?.snapshot||null;}
  let db=null;
  try{db=await openJaiRecoveryDB();return await new Promise((resolve,reject)=>{const tx=db.transaction(JAI_AUTOSAVE_STORE,"readonly"),request=tx.objectStore(JAI_AUTOSAVE_STORE).get(key);request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>reject(request.error);tx.onabort=()=>reject(tx.error||new Error("Lectura cancelada"));});}
  finally{if(db)db.close();}
@@ -192,11 +254,25 @@ async function prepareJaiRecoveryMedia(snapshot,scenes){
  const shotPlan=Array.isArray(snapshot.shotPlan)?snapshot.shotPlan:[];if(shotPlan.some(v=>!Number.isInteger(Number(v.scene_index))||Number(v.scene_index)<0||Number(v.scene_index)>=scenes.length))throw Error("El plan de tomas contiene escenas inexistentes.");
  if(snapshot.timeline!==undefined&&!Array.isArray(snapshot.timeline))throw Error("La línea de tiempo guardada no es válida.");if(snapshot.captions!==undefined&&!Array.isArray(snapshot.captions))throw Error("Los subtítulos guardados no son válidos.");if(snapshot.audio!=null&&!(snapshot.audio instanceof Blob))throw Error("El audio guardado no es válido.");return {images,shotPlan};
 }
+async function waitForJaiVisualAssetBridge(timeoutMs=8000){
+ if(window.JAIAutoVisualAssets?.restoreProceduralLayerAssignments)return true;
+ await new Promise((resolve,reject)=>{
+  let settled=false;
+  const finish=error=>{if(settled)return;settled=true;clearTimeout(timer);document.removeEventListener("jai:visual-asset-store-ready",onReady);error?reject(error):resolve();};
+  const onReady=()=>window.JAIAutoVisualAssets?.restoreProceduralLayerAssignments&&finish();
+  const timer=setTimeout(()=>finish(new Error("El módulo de recuperación de recursos visuales no estuvo disponible en "+(timeoutMs/1000)+" segundos.")),timeoutMs);
+  document.addEventListener("jai:visual-asset-store-ready",onReady);
+  if(window.JAIAutoVisualAssets?.restoreProceduralLayerAssignments)finish();
+ });
+ return true;
+}
 async function restoreJaiProjectRecord(project){
- if(projectRecoveryInProgress||planningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){$("status").textContent="Espera a que termine la tarea actual antes de cambiar de proyecto.";return;}
+ let recoveryReadyToAutosave=false;
+ if(projectRecoveryInProgress||jaiProductionRunning||planningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){$("status").textContent="Espera a que termine la tarea actual antes de cambiar de proyecto.";return;}
  if(!project?.data){$("status").textContent="Este registro no contiene un plan completo.";return;}
- if(!project.snapshotKey){projectRecoveryInProgress=true;try{loadSavedProject(project,{recovery:true});$("status").textContent="Proyecto antiguo restaurado: solo contiene el plan editorial. Los medios deben generarse de nuevo.";}finally{projectRecoveryInProgress=false;}return;}
+ if(!project.snapshotKey){projectRecoveryInProgress=true;try{loadSavedProject(project,{recovery:true});$("status").textContent="Proyecto antiguo restaurado: solo contiene el plan editorial. Los medios deben generarse de nuevo.";recoveryReadyToAutosave=true;}finally{projectRecoveryInProgress=false;if(recoveryReadyToAutosave)scheduleJaiAutosave();}return;}
  projectRecoveryInProgress=true;
+ jaiAutosaveRevision++;if(jaiAutosaveTimer){clearTimeout(jaiAutosaveTimer);jaiAutosaveTimer=null;}
  try{
   $("status").textContent="Recuperando proyecto completo y sus medios…";
   const stateAtRequest=currentPlanData;
@@ -205,11 +281,25 @@ async function restoreJaiProjectRecord(project){
   if(currentPlanData!==stateAtRequest||planningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){$("status").textContent="La sesión cambió mientras se recuperaba el proyecto; no se reemplazó el trabajo actual.";return;}
   const prepared=await prepareJaiRecoveryMedia(snapshot,Array.isArray(snapshot.data.story)?snapshot.data.story:[]);
   if(currentPlanData!==stateAtRequest||planningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){$("status").textContent="La sesión cambió durante la validación; no se reemplazó el trabajo actual.";return;}
-  loadSavedProject(project,{recovery:true});currentRetentionMap=Array.isArray(snapshot.retentionMap)?snapshot.retentionMap:currentRetentionMap;currentShotPlan=prepared.shotPlan;currentCharacterBible=Array.isArray(snapshot.characterBible)?snapshot.characterBible:[];currentReusableRigs=Array.isArray(snapshot.reusableRigs)?snapshot.reusableRigs:[];currentSeriesBible=snapshot.seriesBible&&typeof snapshot.seriesBible==="object"?snapshot.seriesBible:null;updateSeriesProgress();jaiSceneImages=prepared.images;
+  loadSavedProject(project,{recovery:true});currentRetentionMap=Array.isArray(snapshot.retentionMap)?snapshot.retentionMap:currentRetentionMap;currentShotPlan=prepared.shotPlan;
+  if(currentShotPlan.some(shot=>Array.isArray(shot.procedural_layer_asset_ids)&&shot.procedural_layer_asset_ids.length===3)){
+   await waitForJaiVisualAssetBridge();
+   const layerRecovery=await window.JAIAutoVisualAssets.restoreProceduralLayerAssignments(currentShotPlan);
+   if(layerRecovery?.missing?.length)console.warn("[JAI] Capas procedurales no recuperadas:",layerRecovery.missing);
+  }currentCharacterBible=Array.isArray(snapshot.characterBible)?snapshot.characterBible:[];currentReusableRigs=Array.isArray(snapshot.reusableRigs)?snapshot.reusableRigs:[];currentSeriesBible=snapshot.seriesBible&&typeof snapshot.seriesBible==="object"?snapshot.seriesBible:null;updateSeriesProgress();jaiSceneImages=prepared.images;
+  jaiProductionRunState=snapshot.productionRun&&snapshot.productionRun.version===1?snapshot.productionRun:null;
+  if(jaiProductionRunState)await writeJaiRecoveryKey("latest-production-run",jaiProductionRunState);else await deleteJaiRecoveryKey("latest-production-run");
   visualAuditResults=Array.isArray(snapshot.audit)?snapshot.audit.map((item,index)=>item&&item.scene_index===index&&["pass","revise"].includes(item.status)?item:null):[];
   const expectedAuditCount=visualAuditUnitCount();if(visualAuditResults.length!==expectedAuditCount)visualAuditResults=Array.from({length:expectedAuditCount},(_,index)=>visualAuditResults[index]||null);
   jaiSceneImages.forEach((item,sceneIndex)=>{if(!item?.image){if(currentShotPlan.length)currentShotPlan.forEach((shot,shotIndex)=>{if(Number(shot.scene_index)===sceneIndex)visualAuditResults[shotIndex]=null;});else visualAuditResults[sceneIndex]=null;}});
   if(snapshot.audio instanceof Blob){kokoroAudioBlob=snapshot.audio;kokoroAudioDuration=Number(snapshot.audioDuration)||0;kokoroSampleRate=Number(snapshot.audioSampleRate)||24000;kokoroAudioUrl=URL.createObjectURL(kokoroAudioBlob);$("kokoroAudio").src=kokoroAudioUrl;$("kokoroAudio").style.display="block";$("downloadNarration").href=kokoroAudioUrl;$("downloadNarration").hidden=false;}
+  const savedRender=await readJaiRecovery("latest-render");
+  if(savedRender?.topic===snapshot.topic&&savedRender.blob instanceof Blob&&savedRender.blob.type.startsWith("video/mp4")){
+   jaiRenderedVideoBlob=savedRender.blob;
+   const oldUrl=$("downloadVideo").dataset.objectUrl;if(oldUrl)URL.revokeObjectURL(oldUrl);
+   const videoUrl=URL.createObjectURL(savedRender.blob);$("downloadVideo").dataset.objectUrl=videoUrl;$("downloadVideo").href=videoUrl;$("downloadVideo").download=savedRender.filename||"jai-viral-studio.mp4";$("downloadVideo").textContent="Descargar video MP4";$("downloadVideo").hidden=false;
+   $("renderStatus").textContent="MP4 recuperado desde el almacenamiento local · "+(savedRender.blob.size/1048576).toFixed(1)+" MB.";
+  }
   audioEdit=snapshot.audioEdit||{trimStart:0,trimEnd:kokoroAudioDuration,gain:1};audioTrackOffset=Number(snapshot.audioTrackOffset)||0;subtitleTrackOffset=Number(snapshot.subtitleTrackOffset)||0;
   captionCues=Array.isArray(snapshot.captions)?snapshot.captions.map(cue=>({...cue})):[];
   if(Array.isArray(snapshot.timeline)&&snapshot.timeline.length&&(!currentShotPlan.length||snapshot.timeline.every(item=>item.directedShot)))timelineState.items=snapshot.timeline.map(item=>({...item}));
@@ -222,13 +312,15 @@ async function restoreJaiProjectRecord(project){
   const missingImages=currentScenes.filter((scene,index)=>!jaiSceneImages[index]?.image).length;
   $("autosaveStatus").textContent="Proyecto completo recuperado · "+new Date(snapshot.savedAt||project.savedAt||Date.now()).toLocaleString("es-MX");
   $("status").textContent="Proyecto restaurado con "+(currentScenes.length-missingImages)+"/"+currentScenes.length+" ilustraciones, "+(kokoroAudioBlob?"narración y ":"")+"línea de tiempo y subtítulos. "+(missingImages?"Faltan "+missingImages+" ilustraciones vectoriales por recuperar; vuelve a generarlos.":"Revisa la secuencia antes de exportar.");
-   scheduleJaiAutosave();
+  recoveryReadyToAutosave=true;
  }catch(error){$("status").textContent="No se pudo recuperar el proyecto completo: "+(error?.message||"error de almacenamiento");}
- finally{projectRecoveryInProgress=false;}
+ finally{projectRecoveryInProgress=false;if(recoveryReadyToAutosave)scheduleJaiAutosave();}
 }
 async function restoreJaiRecovery(){
+ let recoveryReadyToAutosave=false;
  if(projectRecoveryInProgress)return;
  projectRecoveryInProgress=true;
+ jaiAutosaveRevision++;if(jaiAutosaveTimer){clearTimeout(jaiAutosaveTimer);jaiAutosaveTimer=null;}
  let db=null;
  try{
   db=await openJaiRecoveryDB();
@@ -243,7 +335,13 @@ async function restoreJaiRecovery(){
   if(currentPlanData||planningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){const status=$("autosaveStatus");if(status)status.textContent="Hay un proyecto activo; se conservó sin reemplazarlo por la sesión anterior.";return;}
   const prepared=await prepareJaiRecoveryMedia(snapshot,Array.isArray(snapshot.data.story)?snapshot.data.story:[]);
   if(currentPlanData||planningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){const status=$("autosaveStatus");if(status)status.textContent="El proyecto cambió durante la validación; se conservó sin reemplazarlo.";return;}
-  loadSavedProject({topic:snapshot.topic,notes:snapshot.notes,plan:snapshot.plan,data:snapshot.data},{recovery:true});currentRetentionMap=Array.isArray(snapshot.retentionMap)?snapshot.retentionMap:currentRetentionMap;currentShotPlan=prepared.shotPlan;jaiSceneImages=prepared.images;
+  loadSavedProject({topic:snapshot.topic,notes:snapshot.notes,plan:snapshot.plan,data:snapshot.data},{recovery:true});jaiProductionRunState=snapshot.productionRun&&snapshot.productionRun.version===1?snapshot.productionRun:null;currentRetentionMap=Array.isArray(snapshot.retentionMap)?snapshot.retentionMap:currentRetentionMap;currentShotPlan=prepared.shotPlan;
+  if(currentShotPlan.some(shot=>Array.isArray(shot.procedural_layer_asset_ids)&&shot.procedural_layer_asset_ids.length===3)){
+   await waitForJaiVisualAssetBridge();
+   const layerRecovery=await window.JAIAutoVisualAssets.restoreProceduralLayerAssignments(currentShotPlan);
+   if(layerRecovery?.missing?.length)console.warn("[JAI] Capas procedurales no recuperadas:",layerRecovery.missing);
+  }
+  jaiSceneImages=prepared.images;
   if(jaiSceneImages.length!==currentScenes.length)jaiSceneImages=Array.from({length:currentScenes.length},(_,index)=>jaiSceneImages[index]||null);
   visualAuditResults=Array.isArray(snapshot.audit)?snapshot.audit.map((item,index)=>item&&item.scene_index===index&&["pass","revise"].includes(item.status)?item:null):[];
   const expectedAuditCount=visualAuditUnitCount();if(visualAuditResults.length!==expectedAuditCount)visualAuditResults=Array.from({length:expectedAuditCount},(_,index)=>visualAuditResults[index]||null);
@@ -257,6 +355,13 @@ async function restoreJaiRecovery(){
    $("kokoroAudio").style.display="block";
    $("downloadNarration").href=kokoroAudioUrl;
    $("downloadNarration").hidden=false;
+  }
+  const savedRender=await readJaiRecovery("latest-render");
+  if(savedRender?.topic===snapshot.topic&&savedRender.blob instanceof Blob&&savedRender.blob.type.startsWith("video/mp4")){
+   jaiRenderedVideoBlob=savedRender.blob;
+   const oldUrl=$("downloadVideo").dataset.objectUrl;if(oldUrl)URL.revokeObjectURL(oldUrl);
+   const videoUrl=URL.createObjectURL(savedRender.blob);$("downloadVideo").dataset.objectUrl=videoUrl;$("downloadVideo").href=videoUrl;$("downloadVideo").download=savedRender.filename||"jai-viral-studio.mp4";$("downloadVideo").textContent="Descargar video MP4";$("downloadVideo").hidden=false;
+   $("renderStatus").textContent="MP4 recuperado desde el almacenamiento local · "+(savedRender.blob.size/1048576).toFixed(1)+" MB.";
   }
   audioEdit=snapshot.audioEdit||{trimStart:0,trimEnd:kokoroAudioDuration,gain:1};
   audioTrackOffset=Number(snapshot.audioTrackOffset)||0;
@@ -279,7 +384,7 @@ async function restoreJaiRecovery(){
   const status=$("autosaveStatus");
   if(status)status.textContent="Sesión recuperada automáticamente · "+new Date(snapshot.savedAt).toLocaleString("es-MX");
   $("status").textContent="J.A.I. recuperó tu último proyecto y los recursos guardados en este dispositivo. "+(missingImages?"Faltan "+missingImages+" ilustraciones vectoriales; vuelve a generarlos antes de exportar.":"Revisa el montaje antes de exportar.");
-   scheduleJaiAutosave();
+  recoveryReadyToAutosave=true;
  }catch(error){
   const status=$("autosaveStatus");
   if(status)status.textContent="La recuperación automática no está disponible en este navegador.";
@@ -287,6 +392,8 @@ async function restoreJaiRecovery(){
  }finally{
   if(db)db.close();
   projectRecoveryInProgress=false;
+  jaiAutosavePending=false;
+  if(recoveryReadyToAutosave)scheduleJaiAutosave();
  }
 }
 
@@ -347,7 +454,7 @@ function renderStory(value){
 }
 
 let currentScenes=[],jaiSceneImages=[],visualAuditResults=[],currentDurationValidation=null,currentShotPlan=[],currentSceneContracts=[],currentCinematicReady=false,currentCharacterBible=[],currentReusableRigs=[],currentVisualStyleProfileId="",currentSeriesBible=null;
-let planningInProgress=false,shotPlanningInProgress=false,visualGenerationRunning=false,narrationGenerating=false;
+let planningInProgress=false,shotPlanningInProgress=false,visualGenerationRunning=false,narrationGenerating=false,jaiRenderedVideoBlob=null,jaiLastStageError=null;
 function visualStyleProfileLabel(id){
  return ({
   "cinematic-cartoon-story":"Narrativa animada cinematográfica",
@@ -357,7 +464,7 @@ function visualStyleProfileLabel(id){
  })[id]||"Selección automática";
 }
 function visualAuditUnitCount(){return currentShotPlan.length||currentScenes.length;}
-function visualAuditPassed(){const count=visualAuditUnitCount();return count>0&&visualAuditResults.length===count&&visualAuditResults.every((item,index)=>item&&item.scene_index===index&&item.status==="pass");}
+function visualAuditPassed(){const count=visualAuditUnitCount();return count>0&&visualAuditResults.length===count&&visualAuditResults.every((item,index)=>item&&item.scene_index===index&&item.status==="pass"&&!item.simulated);}
 function visualText(value,fallback="Pendiente de definir"){
  if(value===null||value===undefined||value==="")return fallback;
  if(typeof value==="string"||typeof value==="number"||typeof value==="boolean")return String(value);
@@ -377,21 +484,21 @@ function renderVisualScenes(){
  const shots=entries.filter(e=>Number(e.shot.scene_index)===index);const passed=shots.filter(e=>visualAuditResults[e.shotIndex]?.status==="pass").length;const summary=document.createElement("p");summary.className="hint";summary.textContent="Revisión individual: "+passed+"/"+shots.length+" tomas aprobadas.";meta.appendChild(summary);
  shots.forEach(({shot,shotIndex},n)=>{const panel=document.createElement("section");panel.style.cssText="display:grid;gap:8px;padding:12px;margin-top:12px;border:1px solid #33445f;border-radius:12px";const label=document.createElement("b");label.textContent="TOMA "+(n+1)+" · "+visualText(shot.time||shot.duration||scene.time,"Tiempo por definir");panel.appendChild(label);const preview=vectorShotPreview(shot,.48);if(preview){const img=document.createElement("img");img.src=preview;img.alt="Vista previa de toma "+(n+1);img.style.cssText="width:100%;max-height:360px;object-fit:contain;aspect-ratio:9/16;background:#07101e";panel.appendChild(img);}else{const p=document.createElement("p");p.className="hint";p.textContent="Vista previa pendiente.";panel.appendChild(p);}
  const direction=document.createElement("p");direction.className="hint";direction.textContent=visualText(shot.visual_prompt_en||shot.visual_description||shot.action,"Dirección visual pendiente.");panel.appendChild(direction);const audit=visualAuditResults[shotIndex];const state=document.createElement("p");state.className="hint";state.textContent=audit?.status==="pass"?(audit.manual?"Aprobada manualmente":"Inspección IA aprobada"):audit?.status==="revise"?"Requiere corrección: "+visualText(audit.reason,"revisa observaciones"):"Pendiente de revisión";panel.appendChild(state);if(audit?.issues?.length){const issues=document.createElement("p");issues.className="hint";issues.textContent="Observaciones: "+audit.issues.map(v=>visualText(v,"")).join(" · ");panel.appendChild(issues);}
- const approve=document.createElement("button");approve.type="button";approve.className="secondary";approve.textContent=audit?.status==="pass"?"Toma aprobada":"Aprobar esta toma manualmente";approve.disabled=audit?.status==="pass"||!jaiSceneImages[index]?.image;approve.addEventListener("click",()=>approveVisualShot(shotIndex));panel.appendChild(approve);meta.appendChild(panel);});card.appendChild(meta);root.appendChild(card);});
+ const approve=document.createElement("button");approve.type="button";approve.className="secondary";approve.textContent=audit?.status==="pass"?"Toma aprobada":"Aprobar esta toma manualmente";approve.disabled=(audit?.status==="pass"&&!audit?.simulated)||!jaiSceneImages[index]?.image;approve.addEventListener("click",()=>approveVisualShot(shotIndex));panel.appendChild(approve);meta.appendChild(panel);});card.appendChild(meta);root.appendChild(card);});
  const ready=jaiSceneImages.filter(item=>item?.image).length;$("visualStatus").textContent=ready+" de "+currentScenes.length+" escenas visuales listas. Cada toma se revisa por separado.";
 }
 
 $("exportCharacterLayers").addEventListener("click",exportCharacterLayerPNGs);
-async function designAnimationShots(){
+async function designAnimationShots(internal=false){
  if(!currentPlanData||!currentScenes.length){$("directScenesStatus").textContent="Primero genera un plan editorial completo.";return false;}
- if(shotPlanningInProgress||projectRecoveryInProgress||planningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){$("directScenesStatus").textContent="Espera a que termine la tarea actual.";return false;}
- const button=$("directScenes");currentCinematicReady=false;currentSceneContracts=[];shotPlanningInProgress=true;button.disabled=true;$("makeVisuals").disabled=true;
+ if((jaiProductionRunning&&!internal)||shotPlanningInProgress||projectRecoveryInProgress||planningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){$("directScenesStatus").textContent="Espera a que termine la tarea actual.";return false;}
+ const button=$("directScenes");currentCinematicReady=false;currentSceneContracts=[];scheduleJaiAutosave();shotPlanningInProgress=true;button.disabled=true;$("makeVisuals").disabled=true;
  $("directScenesStatus").textContent="El director está descomponiendo las escenas, trazando objetos vectoriales y asignando transformaciones…";
  setTaskProgress("directScenesStatus",5,"Diseñando tomas y capas vectoriales…","indeterminate");
  try{
-  const response=await fetch(jaiApiUrl("/api/direct-scenes"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({topic:currentTopic,script:currentPlanData.script,story:currentScenes,retention_map:currentRetentionMap,style_profile_id:currentVisualStyleProfileId}),signal:AbortSignal.timeout(55000)});
+  const response=await fetch(jaiApiUrl("/api/direct-scenes"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({topic:currentTopic,script:currentPlanData.script,story:currentScenes,retention_map:currentRetentionMap,style_profile_id:currentVisualStyleProfileId,shot_plan:Array.isArray(currentShotPlan)&&currentShotPlan.length?currentShotPlan:null}),signal:AbortSignal.timeout(55000)});
   const data=await readJsonResponse(response,"Director vectorial de escenas");
-  if(!response.ok)throw new Error(data.error||"No se pudo diseñar la secuencia de tomas.");
+  if(!response.ok){if(response.status===429){const retryHint=Number(data.retryAfterSeconds)||Number(response.headers.get("Retry-After"));const retryAfterSeconds=Number.isFinite(retryHint)&&retryHint>0?Math.ceil(retryHint):null;const waitMessage=retryAfterSeconds?"El proveedor indicó esperar "+retryAfterSeconds+" segundos.":"El proveedor no informó cuándo se renueva su cuota; no es posible estimar el tiempo de espera.";throw Object.assign(new Error("Límite temporal del motor gratuito (429). "+waitMessage+" El proyecto y el guion se conservan; no se repetirá la llamada automáticamente."),{status:429,retryAfterSeconds});}throw Object.assign(new Error(data.error||"No se pudo diseñar la secuencia de tomas."),{status:response.status});}
   if(data.vector_preview_ready!==true||!Array.isArray(data.shots)||data.shots.length<currentScenes.length*2)throw new Error("El motor activo no devolvió un plan completo de capas vectoriales independientes.");
   const validShots=data.shots.every(shot=>
    Array.isArray(shot.layers)&&shot.layers.length>=3&&
@@ -417,23 +524,27 @@ async function designAnimationShots(){
    const actions=document.createElement("p");actions.textContent="Transformaciones: "+shot.animation_steps.map(step=>step.action+" ("+step.target_id+")").join(" → ");card.appendChild(actions);
    root.appendChild(card);
   });
-  $("directScenesStatus").textContent="Contrato de "+currentSceneContracts.length+" tomas recibido. Estado: "+(data.visual_engine_status||"sin clasificar")+". El director actual produce geometría vectorial y previsualizaciones; todavía no genera metraje cinematográfico ni imágenes CGI. No se marcará como producción final.";
+  $("directScenesStatus").textContent=data.fallback_mode
+   ?"Modo de continuidad local gratuito: "+currentSceneContracts.length+" tomas vectoriales simplificadas. "+(data.fallback_notice||"La dirección IA se podrá utilizar cuando vuelva a estar disponible.")
+   :"Contrato de "+currentSceneContracts.length+" tomas recibido. Estado: "+(data.visual_engine_status||"sin clasificar")+". El director actual produce geometría vectorial y previsualizaciones; todavía no genera metraje cinematográfico ni imágenes CGI. No se marcará como producción final.";
   setTaskProgress("directScenesStatus",100,"Contrato técnico validado · previsualización vectorial, no final");
   scheduleJaiAutosave();
   return true;
  }catch(error){
+  jaiLastStageError={status:error?.status||error?.statusCode||null,retryAfterSeconds:error?.retryAfterSeconds||null,code:error?.code||null};
   $("directScenesStatus").textContent="No se pudo completar el diseño vectorial: "+error.message;
+  scheduleJaiAutosave();
   return false;
  }finally{shotPlanningInProgress=false;button.disabled=false;$("makeVisuals").disabled=false;}
 }
-async function generateAIVisuals(){
+async function generateAIVisuals(internal=false){
  if(currentPlanData?.clarification_required){$("visualStatus").textContent="Producción visual detenida: "+(currentPlanData.clarification_question||"primero aclara el enfoque del tema.");return;}
  const productionCheck=validateStoryboardForProduction();if(!productionCheck.ok){$("visualStatus").textContent="Producción visual bloqueada: "+productionCheck.reason;return;}
- if(projectRecoveryInProgress||planningInProgress||shotPlanningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){$("visualStatus").textContent="Espera a que termine la tarea actual antes de generar ilustraciones o recuperar un proyecto.";return;}
+ if((jaiProductionRunning&&!internal)||projectRecoveryInProgress||planningInProgress||shotPlanningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){$("visualStatus").textContent="Espera a que termine la tarea actual antes de generar ilustraciones o recuperar un proyecto.";return;}
  if(!Array.isArray(currentScenes)||!currentScenes.length){$("visualStatus").textContent="Primero genera el guion y storyboard.";return;}
  if(!Array.isArray(currentShotPlan)||currentShotPlan.length===0){
   $("visualStatus").textContent="J.A.I. está diseñando las tomas y sus objetos vectoriales independientes…";
-  const directed=await designAnimationShots();
+  const directed=await designAnimationShots(internal);
   if(!directed||!Array.isArray(currentShotPlan)||currentShotPlan.length===0){
    $("visualStatus").textContent="Producción detenida: el director gratuito no entregó capas vectoriales válidas. No se generarán imágenes genéricas ni se marcará la animación como lista.";
    return;
@@ -478,8 +589,37 @@ async function generateAIVisuals(){
   updateRenderGate();
  }
 }
-async function inspectVisuals(){
- if(projectRecoveryInProgress||planningInProgress||shotPlanningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){$("visualAuditStatus").textContent="Espera a que termine la tarea actual o la recuperación del proyecto.";return;}
+function runLocalVisualPreflight(auditUnits){
+ const signatures=new Map(),results=[];
+ for(const [index,unit] of auditUnits.entries()){
+  const shot=unit.shot,sceneIndex=unit.sceneIndex,source=shot?vectorShotCanvas(shot,.5):jaiSceneImages[sceneIndex]?.image;
+  const issues=[];
+  if(!source||!Number.isFinite(source.width)||!Number.isFinite(source.height)||source.width<160||source.height<280){
+   issues.push("No se pudo generar una imagen local legible con dimensiones verticales suficientes.");
+  }else{
+   try{
+    const canvas=document.createElement("canvas");canvas.width=32;canvas.height=56;
+    const ctx=canvas.getContext("2d",{willReadFrequently:true});
+    if(!ctx)throw new Error("Canvas 2D no disponible.");
+    ctx.drawImage(source,0,0,32,56);
+    const pixels=ctx.getImageData(0,0,32,56).data,colors=new Set();let visible=0,signature="";
+    for(let i=0;i<pixels.length;i+=4){
+     const r=pixels[i],g=pixels[i+1],b=pixels[i+2],a=pixels[i+3];
+     colors.add((r>>4)+":"+(g>>4)+":"+(b>>4)+":"+(a>>6));
+     if(a>16&&(r+g+b>36))visible++;
+     signature+=(r>>5).toString(16)+(g>>5).toString(16)+(b>>5).toString(16);
+    }
+    if(colors.size<8||visible<18)issues.push("La imagen tiene muy poca variación visual o contenido visible; comprueba si está vacía o incompleta.");
+    if(signatures.has(signature))issues.push("La imagen parece duplicada respecto de otra toma; confirma que ambas aporten información distinta.");
+    else signatures.set(signature,index);
+   }catch(error){issues.push("No se pudo analizar localmente la estructura de píxeles: "+String(error?.message||error).slice(0,140));}
+  }
+  results.push({scene_index:index,status:"revise",score:null,reason:"Revisión estructural local completada. No se utilizó IA y no se evaluó si el contenido coincide semánticamente con la enseñanza. Requiere inspección humana.",issues:issues.length?issues:["Dimensiones y datos de imagen legibles; la calidad, pertinencia y exactitud del contenido deben confirmarse visualmente."],local_preflight:true,conceptual_scene_index:sceneIndex});
+ }
+ return results;
+}
+async function inspectVisuals(internal=false){
+ if((jaiProductionRunning&&!internal)||projectRecoveryInProgress||planningInProgress||shotPlanningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){$("visualAuditStatus").textContent="Espera a que termine la tarea actual o la recuperación del proyecto.";return;}
  if(!currentScenes.length||jaiSceneImages.length!==currentScenes.length||!currentScenes.every((scene,index)=>jaiSceneImages[index]?.image)){$("visualAuditStatus").textContent="Primero genera todas las ilustraciones vectoriales.";return;}
  const auditUnits=currentShotPlan.length?currentShotPlan.map((shot,index)=>({shot,sceneIndex:Number(shot.scene_index),auditIndex:index})):currentScenes.map((scene,index)=>({shot:null,sceneIndex:index,auditIndex:index}));
  const total=auditUnits.length,button=$("inspectVisuals");visualAuditResults=Array.from({length:total},()=>null);
@@ -508,10 +648,11 @@ async function inspectVisuals(){
    });
    const response=await fetch(jaiApiUrl("/api/inspect-visual"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({images,style_profile_id:currentVisualStyleProfileId,topic:currentTopic,script:currentPlanData?.script||""}),signal:AbortSignal.timeout(45000)});
    const data=await readJsonResponse(response,"Inspector visual");
-   if(!response.ok)throw new Error(data.error||"No se pudo completar la inspección visual.");
+   if(!response.ok)throw Object.assign(new Error(data.error||"No se pudo completar la inspección visual."),{status:response.status,retryAfterSeconds:Number(response.headers.get("Retry-After"))||null});
    if(!Array.isArray(data.results)||data.results.length!==batch.length)throw new Error("El inspector no devolvió un resultado por cada toma del lote.");
    if(!data.results.every((item,index)=>item&&item.scene_index===index&&["pass","revise"].includes(item.status)))throw new Error("El inspector devolvió resultados desordenados o asociados a otra toma; la aprobación se descartó.");
-   data.results.forEach((item,index)=>{visualAuditResults[offset+index]={...item,scene_index:offset+index,conceptual_scene_index:batch[index].sceneIndex};});
+   const simulatedInspection=data.inspection_mode==="simulated";
+   data.results.forEach((item,index)=>{visualAuditResults[offset+index]={...item,scene_index:offset+index,conceptual_scene_index:batch[index].sceneIndex,...(simulatedInspection?{simulated:true}: {})};});
    const completed=offset+batch.length,percent=Math.round(completed/total*100);
    setTaskProgress("visualAuditStatus",percent,"Inspeccionadas "+completed+"/"+total+" tomas");
    setPipelineStage("audit",percent,"Inspección de tomas: "+completed+" de "+total,"running");
@@ -520,11 +661,15 @@ async function inspectVisuals(){
   const passed=visualAuditResults.filter(item=>item?.status==="pass").length,failed=total-passed;
   setPipelineStage("audit",100,"Inspección terminada: "+passed+"/"+total+" tomas aprobadas","done");
   updateRenderGate();
-  $("visualAuditStatus").textContent=failed===0?"Inspección completada: todas las escenas superaron la revisión visual de sus "+total+" tomas.": "Inspección completada: "+failed+" de "+total+" tomas necesitan revisión. Consulta cada escena y sus observaciones.";
+  const simulated=visualAuditResults.some(item=>item?.simulated);$("visualAuditStatus").textContent=(simulated?"PRUEBA SIMULADA · no acredita calidad artística real. ":"")+(failed===0?"Inspección completada: todas las escenas superaron la revisión visual de sus "+total+" tomas.": "Inspección completada: "+failed+" de "+total+" tomas necesitan revisión. Consulta cada escena y sus observaciones.");
  }catch(error){
-  setPipelineStage("audit",0,"Inspección incompleta; requiere revisión manual","error");
-  $("visualAuditStatus").textContent="No se pudo completar la inspección: "+error.message+". Las tomas ya revisadas se conservaron; puedes aprobar manualmente las escenas tras revisarlas.";
-  setTaskProgress("visualAuditStatus",0,"Inspección incompleta; recursos conservados");
+  jaiLastStageError={status:error?.status||error?.statusCode||null,retryAfterSeconds:error?.retryAfterSeconds||null,code:error?.code||null};
+  const localResults=runLocalVisualPreflight(auditUnits);
+  localResults.forEach((item,index)=>{if(!visualAuditResults[index])visualAuditResults[index]=item;});
+  const quota=error?.status===429||error?.statusCode===429;
+  setPipelineStage("audit",0,"Preflight local listo; aprobación humana pendiente","error");
+  $("visualAuditStatus").textContent=(quota?"Gemini alcanzó su límite gratuito. ":"No se pudo completar la inspección IA. ")+"Se ejecutó una revisión estructural local de "+localResults.length+" tomas, sin consumir otro proveedor. Esta revisión no confirma que las imágenes representen correctamente el tema: revisa cada toma y apruébala manualmente solo si su contenido es correcto.";
+  setTaskProgress("visualAuditStatus",0,"Revisión local · aprobación humana pendiente");
   renderVisualScenes();updateRenderGate();
  }finally{
   $("makeVisuals").disabled=false;
@@ -981,7 +1126,24 @@ function paintReferenceBackdrop(ctx,w,h,shot){
  const profile=String(shot?.style_profile_id||"paper-craft-explainer");
  const base=shot?.background_color||"#F2EEE4";
  ctx.save();
- if(profile==="cinematic-cartoon-story"){
+ if(profile==="jai-reference-motion-01"){
+  const room=ctx.createLinearGradient(0,0,0,h);room.addColorStop(0,"#071426");room.addColorStop(.58,"#10243B");room.addColorStop(.78,"#182B3D");room.addColorStop(1,"#241B18");
+  ctx.fillStyle=room;ctx.fillRect(0,0,w,h);
+  const cyanGlow=ctx.createRadialGradient(w*.5,h*.38,8,w*.5,h*.38,w*.62);cyanGlow.addColorStop(0,"rgba(27,220,247,.22)");cyanGlow.addColorStop(1,"rgba(27,220,247,0)");
+  ctx.fillStyle=cyanGlow;ctx.fillRect(0,0,w,h*.82);
+  ctx.save();ctx.globalAlpha=.42;ctx.strokeStyle="#36DDF4";ctx.lineWidth=Math.max(1,w*.004);
+  for(let i=0;i<5;i++){const inset=i*.075;ctx.beginPath();ctx.moveTo(w*(.06+inset),h*(.08+inset*.7));ctx.lineTo(w*(.94-inset),h*(.08+inset*.7));ctx.lineTo(w*(.66-inset*.55),h*(.68-inset*.35));ctx.lineTo(w*(.34+inset*.55),h*(.68-inset*.35));ctx.closePath();ctx.stroke();}
+  for(let i=0;i<7;i++){const y=h*(.18+i*.065);ctx.beginPath();ctx.moveTo(0,y);ctx.bezierCurveTo(w*.3,y-h*.12,w*.7,y-h*.12,w,y);ctx.stroke();}
+  ctx.restore();
+  const wood=ctx.createLinearGradient(0,h*.76,0,h);wood.addColorStop(0,"#5B3A2A");wood.addColorStop(.22,"#95613D");wood.addColorStop(.58,"#70472F");wood.addColorStop(1,"#38271F");
+  ctx.fillStyle=wood;ctx.fillRect(0,h*.76,w,h*.24);
+  ctx.save();ctx.globalAlpha=.28;ctx.strokeStyle="#D99A58";ctx.lineWidth=Math.max(1,w*.003);
+  for(let y=h*.79;y<h;y+=Math.max(12,h*.035)){ctx.beginPath();ctx.moveTo(0,y);ctx.bezierCurveTo(w*.28,y-h*.012,w*.68,y+h*.012,w,y);ctx.stroke();}
+  ctx.restore();
+  ctx.save();ctx.globalAlpha=.2;ctx.strokeStyle="#F5B65F";ctx.lineWidth=Math.max(2,w*.012);
+  for(let i=0;i<4;i++){ctx.beginPath();ctx.moveTo(w*(.12+i*.18),h*.05);ctx.lineTo(w*(.3+i*.13),h*.76);ctx.stroke();}
+  ctx.restore();
+ }else if(profile==="cinematic-cartoon-story"){
   const sky=ctx.createLinearGradient(0,0,0,h);sky.addColorStop(0,"#101A3A");sky.addColorStop(.68,base);sky.addColorStop(1,"#211B2B");
   ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
   const glow=ctx.createRadialGradient(w*.76,h*.25,12,w*.76,h*.25,w*.58);glow.addColorStop(0,"rgba(255,190,91,.24)");glow.addColorStop(1,"rgba(255,190,91,0)");
@@ -1029,33 +1191,32 @@ function paintVectorShot(ctx,w,h,shot,progress){
  ctx.scale(w/720,h/1280);
  const partParents={head:"torso",hair:"head",eyes:"head",mouth:"head",face:"head",upper_arm:"torso",arm_upper:"torso",forearm:"upper_arm",lower_arm:"upper_arm",hand:"forearm",upper_leg:"torso",thigh:"torso",lower_leg:"upper_leg",shin:"upper_leg",foot:"lower_leg"};
  const normalizePart=value=>String(value||"").toLowerCase().replace(/[ -]/g,"_");
- const transformFor=layer=>{
-  let transform={x:0,y:0,rotation:0,scale:1,opacity:1};
-  const steps=(Array.isArray(shot.animation_steps)?shot.animation_steps:[]).filter(step=>step.target_id===layer.id).sort((a,b)=>Number(a.start_progress)-Number(b.start_progress));
-  if(!steps.length)return transform;
-  let selected=steps.find(step=>p>=Number(step.start_progress)&&p<=Number(step.end_progress));
-  if(!selected){const completed=steps.filter(step=>p>Number(step.end_progress));selected=p<Number(steps[0].start_progress)?steps[0]:(completed[completed.length-1]||steps[0]);}
-  const a=selected.from_transform||transform,b=selected.to_transform||a;
-  const raw=Math.max(0,Math.min(1,(p-Number(selected.start_progress))/Math.max(.001,Number(selected.end_progress)-Number(selected.start_progress))));
-  const t=raw*raw*(3-2*raw);
-  transform={x:interpolateNumber(a.x,b.x,t),y:interpolateNumber(a.y,b.y,t),rotation:interpolateNumber(a.rotation,b.rotation,t),scale:interpolateNumber(a.scale,b.scale,t),opacity:interpolateNumber(a.opacity,b.opacity,t)};
-  if(p<Number(selected.start_progress))transform={...a};if(p>Number(selected.end_progress))transform={...b};
-  return transform;
- };
+ const motionEngine=window.JAI2DMotionEngine;
+ const rigParentsForCharacter=characterId=>motionEngine?.resolvePartParentsFromRigs
+  ?motionEngine.resolvePartParentsFromRigs(currentReusableRigs,characterId,partParents)
+  :partParents;
+ const transformFor=layer=>motionEngine?.resolveMotionTransform
+  ?motionEngine.resolveMotionTransform((Array.isArray(shot.animation_steps)?shot.animation_steps:[]).filter(step=>step.target_id===layer.id),p)
+  :{x:0,y:0,rotation:0,scale:1,opacity:1};
  const applyBoneTransform=(bone,transform)=>{
-  const px=Number(bone.pivot_x)||360,py=Number(bone.pivot_y)||640;
+  const rawX=Number(bone.pivot_x),rawY=Number(bone.pivot_y);const px=Number.isFinite(rawX)?rawX:360,py=Number.isFinite(rawY)?rawY:640;
   ctx.translate(px+transform.x,py+transform.y);ctx.rotate(transform.rotation*Math.PI/180);ctx.scale(transform.scale,transform.scale);ctx.translate(-px,-py);
  };
- for(const layer of layers){
-  const path=paths[layers.indexOf(layer)],chain=[],seen=new Set([layer.id]);
-  if(layer.character_id&&layer.part_id){
-   let parentPart=partParents[normalizePart(layer.part_id)],depth=0;
-   while(parentPart&&depth++<8){
-    const parent=layers.find(candidate=>candidate.character_id===layer.character_id&&normalizePart(candidate.part_id)===parentPart&&!seen.has(candidate.id));
-    if(!parent)break;chain.unshift(parent);seen.add(parent.id);parentPart=partParents[normalizePart(parent.part_id)];
-   }
-  }
-  const transformChain=[...chain,layer].map(bone=>({bone,transform:transformFor(bone)}));
+ const orderedLayers=layers.map((layer,index)=>({layer,index})).sort((a,b)=>{
+  const rank=layer=>{
+   const role=String(layer?.role||"").toLowerCase().replace(/[\s-]+/g,"_");
+   if(role==="background"||role==="backdrop")return 0;
+   if(role==="environment"||role==="setting")return 1;
+   if(role==="detail"||role==="foreground"||role==="overlay")return 3;
+   return 2;
+  };
+  return rank(a.layer)-rank(b.layer)||a.index-b.index;
+ });
+ for(const entry of orderedLayers){
+  const layer=entry.layer,path=paths[entry.index];
+  const transformChain=motionEngine?.resolveLayerMotionChain
+   ?motionEngine.resolveLayerMotionChain(layer,layers,shot.animation_steps,p,rigParentsForCharacter)
+   :[{bone:layer,transform:transformFor(layer)}];
   ctx.save();for(const entry of transformChain)applyBoneTransform(entry.bone,entry.transform);
   ctx.globalAlpha=Math.max(0,Math.min(1,transformChain.reduce((alpha,entry)=>alpha*Number(entry.transform.opacity),1)));ctx.lineJoin="round";ctx.lineCap="round";
   ctx.shadowColor="rgba(24,38,54,.16)";ctx.shadowBlur=8;ctx.shadowOffsetY=5;
@@ -1193,9 +1354,22 @@ function drawReferenceSubtitle(ctx,text,w,h,profile){
 }
 window.jaiVisualAssignments=window.jaiVisualAssignments||Object.create(null);
 document.addEventListener("jai:visual-asset-ready",event=>{
- const detail=event.detail||{},asset=detail.asset,prepared=detail.prepared;
- if(!asset||!prepared||!Array.isArray(currentShotPlan)||!currentShotPlan.length)return;
+ const detail=event.detail||{},asset=detail.asset,prepared=detail.prepared,preparedLayers=Array.isArray(detail.preparedLayers)?detail.preparedLayers:null;
+ if(!asset||(!prepared&&(!preparedLayers||preparedLayers.length<3))||!Array.isArray(currentShotPlan)||!currentShotPlan.length)return;
  const host=$("visualScenes");if(!host)return;
+ if(detail.autoAssignShotId){
+  const shotId=String(detail.autoAssignShotId),shot=currentShotPlan.find(item=>String(item.shot_id)===shotId);
+  if(!shot)return;
+  window.jaiVisualAssignments[shotId]={asset,prepared,preparedLayers};
+  shot.visual_asset_id=asset.asset_id;shot.visual_source_type=prepared?.source_type||"procedural_layer_stack";
+  if(preparedLayers)shot.procedural_layer_asset_ids=preparedLayers.map(layer=>layer.asset.asset_id);
+  if(Array.isArray(timelineState.items))timelineState.items.forEach(item=>{if(String(item.shot_id)===shotId&&prepared)item.mediaAsset=prepared;});
+  if(typeof stopTimelinePreview==="function")stopTimelinePreview("");
+  if(typeof renderTimeline==="function")renderTimeline();
+  if(typeof updateRenderGate==="function")updateRenderGate();
+  if(typeof scheduleJaiAutosave==="function")scheduleJaiAutosave();
+  return;
+ }
  let panel=$("jaiAssetAssignmentPanel");if(panel)panel.remove();
  panel=document.createElement("section");panel.id="jaiAssetAssignmentPanel";panel.className="scene";
  const title=document.createElement("b");title.textContent="Asignar recurso importado a una toma";
@@ -1218,14 +1392,37 @@ document.addEventListener("jai:visual-asset-ready",event=>{
  });
  panel.append(title,info,select,assign);host.prepend(panel);panel.scrollIntoView({behavior:"smooth",block:"nearest"});
 });
+function drawProceduralLayerStack(ctx,w,h,stack,progress){
+ if(!Array.isArray(stack)||stack.length<3)return false;
+ const p=Math.max(0,Math.min(1,Number(progress)||0)),ordered=stack.slice().sort((a,b)=>(Number(a.z)||0)-(Number(b.z)||0));
+ if(!ordered.every(entry=>entry?.prepared?.image))return false;
+ ctx.save();ctx.scale(w/720,h/1280);
+ for(const entry of ordered){
+  const image=entry?.prepared?.image;if(!image)return false;
+  const role=String(entry.role||"");
+  const phase=p*Math.PI*2;
+  ctx.save();
+  if(role==="subject"){
+   ctx.translate(360,640);ctx.translate(0,Math.sin(phase)*9);ctx.rotate(Math.sin(phase)*.012);ctx.scale(1+.008*Math.sin(phase),1+.008*Math.sin(phase));ctx.translate(-360,-640);
+  }else if(role==="title"){
+   const reveal=Math.max(0,Math.min(1,p/.18));ctx.globalAlpha=reveal;ctx.translate(0,(1-reveal)*16);
+  }
+  ctx.drawImage(image,0,0,720,1280);
+  ctx.restore();
+ }
+ ctx.restore();return true;
+}
 function drawVideoScene(item,index,progress,audioElapsed=0){
  const ctx=renderCtx,w=renderCanvas.width,h=renderCanvas.height,p=Math.max(0,Math.min(1,Number(progress)||0));
  ctx.clearRect(0,0,w,h);
  const vectorShot=item?.directedShot;
  const assigned=window.jaiVisualAssignments?.[item?.shot_id];
  const hasAssignedMedia=!!(assigned?.prepared&&window.JAIMediaRenderer?.drawPreparedVisualNow);
+ const hasProceduralLayers=Array.isArray(assigned?.preparedLayers)&&assigned.preparedLayers.length>=3;
  const hasVector=!!(vectorShot&&Array.isArray(vectorShot.layers)&&vectorShot.layers.length>=3);
- if(hasAssignedMedia){
+ if(hasProceduralLayers){
+  if(!drawProceduralLayerStack(ctx,w,h,assigned.preparedLayers,p)){ctx.fillStyle="#071326";ctx.fillRect(0,0,w,h);}
+ }else if(hasAssignedMedia){
   const rendered=window.JAIMediaRenderer.drawPreparedVisualNow(ctx,w,h,assigned.prepared,p,{fit:"cover",background:"#071326"});
   if(!rendered&&hasVector)paintVectorShot(ctx,w,h,vectorShot,p);
   else if(!rendered){ctx.fillStyle="#071326";ctx.fillRect(0,0,w,h);}
@@ -1272,14 +1469,53 @@ function drawVideoScene(item,index,progress,audioElapsed=0){
  }
  // El progreso de render es exclusivo de la interfaz; nunca se dibuja dentro del vídeo exportado.
 }
+let jaiFfmpegInstance=null,jaiFfmpegLoadPromise=null,jaiFfmpegWorkerURL=null;
+async function transcodeFinalMp4(inputBlob,inputMime){
+ if(!(inputBlob instanceof Blob)||inputBlob.size<1024)throw new Error("No hay un archivo intermedio válido para convertir a MP4.");
+ const {FFmpeg}=await import("https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js");
+ const {fetchFile,toBlobURL}=await import("https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.2/dist/esm/index.js");
+ if(!jaiFfmpegInstance){
+  if(!jaiFfmpegLoadPromise){
+   jaiFfmpegLoadPromise=(async()=>{
+    const ffmpeg=new FFmpeg(),baseURL="https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm";
+    ffmpeg.on("log",({message})=>{window.jaiFfmpegLastLog=String(message||"").slice(-400);});
+    ffmpeg.on("progress",({progress})=>{window.jaiFfmpegProgress=Number(progress)||0;});
+    // FFmpeg.wasm 0.12 ejecuta este worker como módulo. El core UMD no expone
+    // el export default que el worker importa cuando importScripts no está disponible;
+    // usar el core ESM permite que createFFmpegCore se resuelva correctamente.
+    const workerBootstrap='import "'+"https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/worker.js"+'";';
+    jaiFfmpegWorkerURL=URL.createObjectURL(new Blob([workerBootstrap],{type:"text/javascript"}));
+    try{
+     await ffmpeg.load({classWorkerURL:jaiFfmpegWorkerURL,coreURL:await toBlobURL(baseURL+"/ffmpeg-core.js","text/javascript"),wasmURL:await toBlobURL(baseURL+"/ffmpeg-core.wasm","application/wasm")});
+    }catch(error){URL.revokeObjectURL(jaiFfmpegWorkerURL);jaiFfmpegWorkerURL=null;throw error;}
+    jaiFfmpegInstance=ffmpeg;return ffmpeg;
+   })().catch(error=>{jaiFfmpegLoadPromise=null;throw error;});
+  }
+  await jaiFfmpegLoadPromise;
+ }
+ const ffmpeg=jaiFfmpegInstance,inputName=/mp4/i.test(inputMime)?"jai-input.mp4":"jai-input.webm",outputName="jai-final.mp4";
+ try{
+  setPipelineStage("render",94,"Convirtiendo a MP4 H.264/AAC…","running");
+  $("renderStatus").textContent="Convirtiendo el render intermedio a MP4 real con vídeo H.264 y audio AAC. La descarga permanece bloqueada hasta verificar el resultado.";
+  await ffmpeg.writeFile(inputName,await fetchFile(inputBlob));
+  // Bound WebAssembly encoder/filter threads to avoid exhausting FFmpeg.wasm memory at flush.
+  const exitCode=await ffmpeg.exec(["-filter_threads","1","-threads","1","-i",inputName,"-map","0:v:0","-map","0:a:0","-vf","fps=30,scale=720:1280:flags=fast_bilinear","-c:v","libx264","-threads:v","1","-preset","ultrafast","-crf","23","-pix_fmt","yuv420p","-c:a","aac","-threads:a","1","-b:a","128k","-movflags","+faststart",outputName]);
+  if(exitCode!==0)throw new Error("FFmpeg terminó con código "+exitCode+"; último registro: "+(window.jaiFfmpegLastLog||"sin registro"));
+  const data=await ffmpeg.readFile(outputName),bytes=data instanceof Uint8Array?data:new Uint8Array(data);
+  if(bytes.length<1024||String.fromCharCode(...bytes.subarray(4,8))!=="ftyp")throw new Error("FFmpeg no produjo una estructura MP4 válida (firma ftyp ausente).");
+  return new Blob([bytes],{type:"video/mp4"});
+ }finally{for(const name of [inputName,outputName])try{await ffmpeg.deleteFile(name);}catch{}}
+}
 async function inspectRenderedBlob(blob,expectedDuration,expectedAudioTrackCount){
  if(!(blob instanceof Blob)||blob.size<1024)throw new Error("El archivo exportado está vacío o es demasiado pequeño.");
  const url=URL.createObjectURL(blob),video=document.createElement("video");
  video.preload="auto";video.muted=true;video.playsInline=true;video.src=url;
+ const mediaDiagnostic=()=>({blobSize:blob.size,blobType:blob.type,mediaErrorCode:video.error?.code??null,mediaErrorMessage:video.error?.message||null,networkState:video.networkState,readyState:video.readyState,currentSrc:video.currentSrc?video.currentSrc.slice(0,80):null});
+ window.jaiMp4InspectionDiagnostic=null;
  const wait=(target,event,timeout=12000)=>new Promise((resolve,reject)=>{
   const timer=setTimeout(()=>{cleanup();reject(new Error("Tiempo agotado al validar "+event+" del vídeo."));},timeout);
   const cleanup=()=>{clearTimeout(timer);target.removeEventListener(event,done);target.removeEventListener("error",failed);};
-  const done=()=>{cleanup();resolve();},failed=()=>{cleanup();reject(new Error("El navegador no pudo decodificar el vídeo exportado."));};
+  const done=()=>{cleanup();resolve();},failed=()=>{const detail=mediaDiagnostic();window.jaiMp4InspectionDiagnostic=detail;cleanup();reject(new Error("El navegador no pudo decodificar el vídeo exportado: "+JSON.stringify(detail)));};
   target.addEventListener(event,done,{once:true});target.addEventListener("error",failed,{once:true});
  });
  try{
@@ -1307,7 +1543,7 @@ async function inspectRenderedBlob(blob,expectedDuration,expectedAudioTrackCount
 async function renderVideo(){
  if(currentPlanData?.clarification_required){$("renderStatus").textContent="Exportación bloqueada: "+(currentPlanData.clarification_question||"primero aclara el enfoque del tema.");return;}
  if(!animationRendererReady()){$("renderStatus").textContent="Exportación bloqueada: faltan capas vectoriales o transformaciones válidas para la animación 2D.";return;}
- if(projectRecoveryInProgress||planningInProgress||visualGenerationRunning||narrationGenerating){$("renderStatus").textContent="Espera a que termine la producción o la recuperación del proyecto antes de exportar.";return;}
+ if((jaiProductionRunning&&!jaiProductionInternalAction)||projectRecoveryInProgress||planningInProgress||visualGenerationRunning||narrationGenerating){$("renderStatus").textContent="Espera a que termine la producción o la recuperación del proyecto antes de exportar.";return;}
  if(renderRecording)return;
  if(!timelineState.items.length){$("renderStatus").textContent="Prepara la línea de tiempo antes de exportar.";return;}
  if(!currentDurationValidation?.within_tolerance){$("renderStatus").textContent="Render bloqueado: corrige primero la duración y la cronología del plan editorial.";return;}
@@ -1321,7 +1557,7 @@ async function renderVideo(){
  if(!window.MediaRecorder||typeof renderCanvas.captureStream!=="function"){$("renderStatus").textContent="Este navegador no permite grabar el lienzo. Prueba con Chrome actualizado.";return;}
  const mimeCandidates=["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"];
  const mime=mimeCandidates.find(type=>MediaRecorder.isTypeSupported(type));
- if(!mime){setPipelineStage("render",0,"Formato de vídeo no compatible con este navegador","error");$("renderStatus").textContent="Este navegador no admite grabación MP4 ni WebM desde el editor. Prueba Chrome actualizado.";return;}
+ if(!mime){setPipelineStage("render",0,"Formato de vídeo no compatible con este navegador","error");$("renderStatus").textContent="Este navegador no admite grabación de vídeo. J.A.I. no puede iniciar la exportación en este navegador.";return;}
  renderRecording=true;renderCancelRequested=false;setRenderEditingLock(true);setPipelineStage("render",2,"Preparando lienzo vertical 720 × 1280…","running");$("renderVideo").disabled=true;$("cancelRender").hidden=false;$("cancelRender").disabled=false;$("downloadVideo").hidden=true;renderCanvas.style.display="block";
  let stream=null,audioBuffer=null,audioSource=null,audioStartOffset=0,animationId=null,finished=false;
  const cleanup=()=>{
@@ -1369,26 +1605,40 @@ async function renderVideo(){
    finished=true;
    if(renderCancelRequested){cleanup();setPipelineStage("render",0,"Render cancelado por el usuario","idle");$("renderStatus").textContent="Render cancelado. No se generó ningún archivo; puedes ajustar el montaje y volver a intentarlo.";return;}
    const actualMime=renderRecorder?.mimeType||mime;
-   const blob=new Blob(chunks,{type:actualMime});
+   window.jaiRenderSourceMime=actualMime;
    const expectedDuration=timelineState.items.reduce((sum,item)=>sum+Math.max(.1,Number(item.seconds)||0),0);
    const audioTrackCount=stream?.getAudioTracks?.().length||0;
+   let blob;
    try{
-    setPipelineStage("render",92,"Verificando decodificación, duración, resolución y movimiento…","running");
+    const sourceBlob=new Blob(chunks,{type:actualMime});
+    blob=await transcodeFinalMp4(sourceBlob,actualMime);
+    if(!/^video\/mp4(?:;|$)/i.test(blob.type))throw new Error("La conversión no produjo MIME video/mp4.");
+   }catch(conversionError){
+    cleanup();setPipelineStage("render",0,"Conversión MP4 rechazada","error");$("downloadVideo").hidden=true;
+    const conversionDetail={name:conversionError?.name||typeof conversionError,message:conversionError?.message||String(conversionError),stack:conversionError?.stack||null,ffmpegLastLog:window.jaiFfmpegLastLog||null,ffmpegProgress:Number.isFinite(window.jaiFfmpegProgress)?window.jaiFfmpegProgress:null,workerURL:typeof jaiFfmpegWorkerURL==="string"?jaiFfmpegWorkerURL:null};
+    window.jaiFfmpegFailure=conversionDetail;
+    $("renderStatus").textContent="Exportación rechazada: falló la conversión a MP4 H.264/AAC. No se ofrecerá el archivo intermedio ni se cambiará su extensión. Diagnóstico: "+JSON.stringify(conversionDetail);
+    return;
+   }
+   try{
+    setPipelineStage("render",97,"Verificando MP4, duración, resolución y movimiento…","running");
     const qc=await inspectRenderedBlob(blob,expectedDuration,audioTrackCount);
     if(audioBuffer&&qc.audioTrackCount<1)throw new Error("La pista de narración no llegó al archivo final.");
     $("renderStatus").textContent="Control técnico aprobado · "+qc.width+"×"+qc.height+" · "+qc.duration.toFixed(2)+" s · "+qc.distinctFrames+"/"+qc.sampledFrames+" muestras visuales distintas · pista de audio presente.";
    }catch(qcError){
     cleanup();setPipelineStage("render",0,"Control de calidad rechazado","error");$("downloadVideo").hidden=true;
-    $("renderStatus").textContent="Exportación rechazada por control de calidad: "+qcError.message+" No se ofrecerá un archivo que no haya superado la verificación.";
+    $("renderStatus").textContent="Exportación rechazada por control de calidad: "+qcError.message+" No se ofrecerá un archivo que no haya superado la verificación.";window.jaiMp4RejectedBlob=blob instanceof Blob?blob:null;window.jaiMp4InspectionDiagnostic=window.jaiMp4InspectionDiagnostic||{message:qcError.message,blobSize:blob?.size||0,blobType:blob?.type||null,ffmpegLastLog:window.jaiFfmpegLastLog||null,ffmpegProgress:Number.isFinite(window.jaiFfmpegProgress)?window.jaiFfmpegProgress:null};
     return;
    }
    cleanup();
    if(!blob.size){setPipelineStage("render",0,"El navegador no entregó datos de vídeo","error");$("renderStatus").textContent="El navegador terminó la grabación sin generar datos. No se creó un archivo descargable. Prueba Chrome actualizado, mantén esta pestaña visible y vuelve a renderizar.";return;}
    const previous=$("downloadVideo").dataset.objectUrl;if(previous)URL.revokeObjectURL(previous);
+   jaiRenderedVideoBlob=blob;
+   try{await writeJaiRecoveryKey("latest-render",{topic:currentTopic,savedAt:Date.now(),filename:"jai-viral-studio.mp4",blob});}catch(storageError){$("renderStatus").textContent+=" El MP4 no pudo guardarse para recuperación local: "+(storageError?.message||"almacenamiento no disponible")+". La descarga actual sigue disponible.";}
    const url=URL.createObjectURL(blob);$("downloadVideo").dataset.objectUrl=url;
-   const isMp4=actualMime.toLowerCase().includes("mp4");const extension=isMp4?"mp4":"webm";
+   const extension="mp4";
    $("downloadVideo").href=url;$("downloadVideo").download="jai-viral-studio."+extension;$("downloadVideo").textContent="Descargar video "+extension.toUpperCase();$("downloadVideo").hidden=false;
-   $("renderStatus").textContent="Vídeo exportado y control técnico aprobado ("+(blob.size/1048576).toFixed(1)+" MB), formato "+extension.toUpperCase()+(audioBuffer?" con narración integrada ("+audioBuffer.duration.toFixed(1)+" s).":" sin narración.")+(isMp4?"":" Este navegador exportó WebM porque no admite MP4 directo.");setTaskProgress("renderStatus",100,"Exportación completada · "+extension.toUpperCase());setPipelineStage("render",100,"Vídeo listo · "+extension.toUpperCase()+" · "+(blob.size/1048576).toFixed(1)+" MB","done");
+   $("renderStatus").textContent="Vídeo exportado y control técnico aprobado ("+(blob.size/1048576).toFixed(1)+" MB), formato "+extension.toUpperCase()+(audioBuffer?" con narración integrada ("+audioBuffer.duration.toFixed(1)+" s).":" sin narración.");setTaskProgress("renderStatus",100,"Exportación completada · "+extension.toUpperCase());setPipelineStage("render",100,"Vídeo listo · "+extension.toUpperCase()+" · "+(blob.size/1048576).toFixed(1)+" MB","done");
   };
   const timelineDuration=timelineState.items.reduce((sum,item)=>sum+Math.max(.1,Number(item.seconds)||0),0);
   const totalDuration=timelineDuration;
@@ -1524,14 +1774,14 @@ function continueWithClarification(answer){
 }
 $("clarificationSubmit").addEventListener("click",()=>{const answer=$("clarificationOther").value.trim();if(!answer){$("clarificationOther").focus();return;}continueWithClarification(answer);});
 $("ctaGoal").addEventListener("change",()=>{$("ctaCustom").style.display=$("ctaGoal").value==="custom"?"block":"none";});
-async function makePlan(){
- if(projectRecoveryInProgress||planningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){$("status").textContent="Espera a que termine la tarea actual o la recuperación antes de iniciar otro plan.";return;}
+async function makePlan(internal=false){
+ if(projectRecoveryInProgress||(jaiProductionRunning&&!internal)||planningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){$("status").textContent="Espera a que termine la tarea actual o la recuperación antes de iniciar otro plan.";return;}
  planningInProgress=true;
  const topic=$("topic").value.trim(),notes=$("research").value.trim();if(!topic){planningInProgress=false;$("topic").focus();$("status").textContent="Primero escribe el tema del vídeo.";return;}
  $("create").disabled=true;$("status").textContent="J.A.I. está preparando tu guion…";setPipelineStage("plan",5,"Analizando tema y preparando el plan…","running");
  try{
   const response=await fetch(jaiApiUrl("/api/generate"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({topic,notes,duration:$("duration").value,platform:$("platform").value,format_mode:$("contentMode").value,cta_goal:$("ctaGoal").value,cta_custom:$("ctaCustom").value,learning_memory:buildLearningMemoryContext(),series_bible:prepareSeriesBible(topic)}),signal:AbortSignal.timeout(65000)});
-  const data=await readJsonResponse(response,"Generador del plan");if(!response.ok){const failure=new Error(data.error||"No se pudo generar el plan.");failure.blockedClaims=data.blockedClaims;throw failure;}
+  const data=await readJsonResponse(response,"Generador del plan");if(!response.ok){const failure=new Error(data.error||"No se pudo generar el plan.");failure.blockedClaims=data.blockedClaims;failure.status=response.status;failure.retryAfterSeconds=Number(response.headers.get("Retry-After"))||null;throw failure;}
   if(kokoroAudioUrl)URL.revokeObjectURL(kokoroAudioUrl);
   kokoroAudioUrl=null;kokoroAudioBlob=null;kokoroAudioDuration=0;audioEdit={trimStart:0,trimEnd:0,gain:1};audioTrackOffset=0;subtitleTrackOffset=0;captionCues=[];syncAudioEditControls();
   $("kokoroAudio").pause();$("kokoroAudio").removeAttribute("src");$("kokoroAudio").style.display="none";
@@ -1540,8 +1790,8 @@ async function makePlan(){
   showClarification(data);if(!data.clarification_required)commitSeriesEpisode(data);
   $("category").innerHTML='<span class="tag">'+escapeHtml(data.category||"Educación")+'</span><span class="tag">IA · Groq + respaldo Gemini</span><span class="tag">Perfil audiovisual · '+escapeHtml(visualStyleProfileLabel(currentVisualStyleProfileId))+'</span>';
   $("angle").textContent=readable(data.angle||"Enfoque pendiente.");$("researchBrief").textContent=readable(data.research_brief||"Investigación no desglosada.");renderResearchSources(data.research_sources);$("causalChain").textContent=readable(data.causal_chain||"Cadena causal pendiente.");$("conceptExplanations").textContent=readable(data.concept_explanations||"Conceptos pendientes.");$("factAudit").textContent=readable(data.fact_audit||"Auditoría pendiente.");$("hook").textContent=readable(data.hook||"Hook pendiente.");$("seriesBridge").textContent=readable(data.series_bridge||"Sin continuidad de serie.");$("callToAction").textContent=readable(data.call_to_action||"Sin llamada a la acción.");$("script").textContent=readable(data.script||"Guion pendiente.");
-  renderStory(data.story||"Storyboard pendiente.");currentDurationValidation=data.duration_validation||null;currentRetentionMap=Array.isArray(data.retention_map)?data.retention_map:[];renderRetentionMap(data.retention_map||"Gemini no devolvió el mapa de retención.");currentScenes=Array.isArray(data.story)?data.story:[];currentShotPlan=[];currentCharacterBible=[];$("exportCharacterLayers").disabled=true;$("characterLayerExports").replaceChildren();$("directScenes").disabled=!currentScenes.length;$("directScenesOutput").replaceChildren();$("directScenesStatus").textContent="Plan nuevo: diseña ahora las tomas y acciones animables.";jaiSceneImages=[];visualAuditResults=[];$("inspectVisuals").disabled=true;$("visualAuditStatus").textContent="La inspección visual independiente estará disponible cuando todas las escenas tengan imagen.";$("visualScenes").replaceChildren();$("visualStatus").textContent="Storyboard listo. Se generará un fotograma educativo por escena, con la representación apropiada al tema.";$("editorialWarnings").textContent=Array.isArray(data.editorial_warnings)&&data.editorial_warnings.length?readable(data.editorial_warnings):"No hay alertas editoriales adicionales.";$("verification").textContent=readable(data.verification||"Sin datos.");$("quality").textContent=readable(data.quality_check||"Sin datos.")+"\n\nVALIDACIÓN AUTOMÁTICA DE DURACIÓN\n"+readable(data.duration_validation||"No disponible");
-  setPipelineStage("plan",100,data.clarification_required?"Aclaración necesaria":"Plan editorial y storyboard listos",data.clarification_required?"warning":"done");rememberGeneratedPlan(topic,data);currentTopic=topic;jaiSceneImages=[];currentPlanData=data;currentPlan=[
+  renderStory(data.story||"Storyboard pendiente.");currentDurationValidation=data.duration_validation||null;currentRetentionMap=Array.isArray(data.retention_map)?data.retention_map:[];renderRetentionMap(data.retention_map||"Gemini no devolvió el mapa de retención.");currentScenes=Array.isArray(data.story)?data.story:[];currentShotPlan=[];currentCharacterBible=[];$("exportCharacterLayers").disabled=true;$("characterLayerExports").replaceChildren();$("directScenes").disabled=!currentScenes.length;$("directScenesOutput").replaceChildren();$("directScenesStatus").textContent="Plan nuevo: diseña ahora las tomas y acciones animables.";jaiSceneImages=[];visualAuditResults=[];$("inspectVisuals").disabled=true;$("visualAuditStatus").textContent="La inspección visual independiente estará disponible cuando todas las escenas tengan imagen.";$("visualScenes").replaceChildren();$("visualStatus").textContent="Storyboard listo. Se generará un fotograma educativo por escena, con la representación apropiada al tema.";$("editorialWarnings").textContent=Array.isArray(data.editorial_warnings)&&data.editorial_warnings.length?readable(data.editorial_warnings):"No hay alertas editoriales adicionales.";$("verification").textContent=readable(data.verification||"Sin datos.");$("quality").textContent=readable(data.quality_check||"Sin datos.")+(data.fallback_mode?"\n\nMODO DE RESPALDO: "+(data.fallback_notice||"Borrador local sin IA; verificar antes de publicar.")+"\nProveedor: "+(data.provider||"Editor local"):"")+"\n\nVALIDACIÓN AUTOMÁTICA DE DURACIÓN\n"+readable(data.duration_validation||"No disponible");
+  setPipelineStage("plan",100,data.fallback_mode?"Borrador local sin IA: requiere investigación y revisión":data.clarification_required?"Aclaración necesaria":"Plan editorial y storyboard listos",data.fallback_mode||data.clarification_required?"warning":"done");rememberGeneratedPlan(topic,data);currentTopic=topic;jaiRenderedVideoBlob=null;const oldVideoUrl=$("downloadVideo").dataset.objectUrl;if(oldVideoUrl)URL.revokeObjectURL(oldVideoUrl);$("downloadVideo").hidden=true;$("downloadVideo").removeAttribute("href");await deleteJaiRecoveryKey("latest-render").catch(()=>{});jaiSceneImages=[];currentPlanData=data;currentPlan=[
    "J.A.I. VIRAL STUDIO",
    "Tema: "+topic,
    "Categoría: "+readable(data.category),
@@ -1591,7 +1841,7 @@ async function makePlan(){
   renderRetentionMap(normalizedRetention);
   currentPlan=currentPlan.replace(readable(data.retention_map),readable(normalizedRetention));
   $("output").classList.add("show");scheduleJaiAutosave();const durationOk=!!(data.duration_validation&&data.duration_validation.within_tolerance);$("status").textContent=data.clarification_required?("J.A.I. necesita una aclaración antes de producir: "+(data.clarification_question||"añade contexto al tema y vuelve a intentarlo.")):durationOk?"¡Plan generado! Revisa las escenas, verificaciones y control de calidad antes de producir.":"Plan generado, pero la validación editorial detectó problemas de duración o cronología. Corrige el guion y los tiempos antes de producir."; $("output").scrollIntoView({behavior:"smooth",block:"start"});
- }catch(error){setPipelineStage("plan",0,"No se pudo completar el plan","error");const timedOut=error&&(error.name==="TimeoutError"||error.name==="AbortError");const networkFailure=error&&((error.name==="TypeError")||/failed to fetch|networkerror|load failed/i.test(error.message||""));$("status").textContent=timedOut?"La generación superó el tiempo de espera. El motor pudo quedar saturado; inténtalo una vez más.":networkFailure?"No se pudo conectar con el motor de generación de J.A.I. La solicitud no devolvió el guion. Recarga la página e inténtalo una vez más; si persiste, revisaremos el servicio de Vercel.":(error.message||"Ocurrió un error al generar el plan.");if(error.blockedClaims)$("status").textContent+=" Afirmaciones bloqueadas: "+error.blockedClaims.join(" · ");}finally{planningInProgress=false;$("create").disabled=false;}
+ }catch(error){jaiLastStageError={status:error?.status||error?.statusCode||null,retryAfterSeconds:error?.retryAfterSeconds||null,code:error?.code||null};setPipelineStage("plan",0,"No se pudo completar el plan","error");const timedOut=error&&(error.name==="TimeoutError"||error.name==="AbortError");const networkFailure=error&&((error.name==="TypeError")||/failed to fetch|networkerror|load failed/i.test(error.message||""));$("status").textContent=timedOut?"La generación superó el tiempo de espera. El motor pudo quedar saturado; inténtalo una vez más.":networkFailure?"No se pudo conectar con el motor de generación de J.A.I. La solicitud no devolvió el guion. Recarga la página e inténtalo una vez más; si persiste, revisaremos el servicio de Vercel.":(error.message||"Ocurrió un error al generar el plan.");if(error.blockedClaims)$("status").textContent+=" Afirmaciones bloqueadas: "+error.blockedClaims.join(" · ");}finally{planningInProgress=false;$("create").disabled=false;}
 }
 
 let kokoroAudioBlob=null,kokoroAudioUrl=null,kokoroAudioDuration=0,kokoroSampleRate=24000,kokoroSource=null,kokoroAudioContext=null;
@@ -1614,6 +1864,7 @@ function syncAudioEditControls(){
  $("audioTrimStart").value=edit.trimStart.toFixed(1);$("audioTrimEnd").value=edit.trimEnd.toFixed(1);
  $("audioGain").value=String(Math.round(edit.gain*100));$("audioGainValue").textContent=Math.round(edit.gain*100)+"%";
  $("audioTrackOffset").value=String(Math.max(0,Number(audioTrackOffset)||0).toFixed(1));
+ $("subtitleTrackOffset").value=(Number(subtitleTrackOffset)||0).toFixed(1);
  $("kokoroAudio").volume=Math.min(1,edit.gain);
  const timing=timelineState.items.length?getAudioTrackTiming(timelineState.items.reduce((sum,item)=>sum+Math.max(.1,Number(item.seconds)||0),0)):null;
  $("audioEditStatus").textContent="Fragmento: "+edit.trimStart.toFixed(1)+"–"+edit.trimEnd.toFixed(1)+" s ("+edit.duration.toFixed(1)+" s)."+(timing?" Velocidad sincronizada: "+timing.rate.toFixed(2)+"×"+(timing.rateAdjusted?" · limitada para evitar cambios extremos de tono":"")+".":"") +" El volumen superior a 100% se aplica al exportar.";
@@ -1714,13 +1965,13 @@ $("generateNarration").addEventListener("click",async()=>{
  if(currentPlanData?.clarification_required){$("kokoroStatus").textContent="Narración detenida: "+(currentPlanData.clarification_question||"primero aclara el enfoque del tema.");return;}
  const text=cleanNarrationText($("script").textContent);
  if(!text||text==="Guion pendiente."){$("kokoroStatus").textContent="Primero genera el guion editorial.";return;}
- if(projectRecoveryInProgress||planningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){$("kokoroStatus").textContent="Espera a que termine la tarea actual o la recuperación antes de generar otra narración.";return;}
+ if((jaiProductionRunning&&!jaiProductionInternalAction)||projectRecoveryInProgress||planningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){$("kokoroStatus").textContent="Espera a que termine la tarea actual o la recuperación antes de generar otra narración.";return;}
  const button=$("generateNarration");narrationGenerating=true;setPipelineStage("voice",0,"Generando voz neuronal…","running");button.disabled=true;$("downloadNarration").hidden=true;
  try{
-  $("kokoroStatus").textContent="Intentando el motor gratuito principal de voz; si alcanza su cuota, se activa el respaldo gratuito…";setTaskProgress("kokoroStatus",0,"Generando voz neuronal…","indeterminate");
+  $("kokoroStatus").textContent="Generando narración con Gemini TTS gratuito. Si alcanza su cuota, se conservará el proyecto y se podrá reintentar más tarde; no se activará otro proveedor.";setTaskProgress("kokoroStatus",0,"Generando voz neuronal…","indeterminate");
   const response=await fetch(jaiApiUrl("/api/narrate"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text,voice:$("kokoroVoice").value}),signal:AbortSignal.timeout(58000)});
   const data=await readJsonResponse(response,"Generador de voz Gemini");
-  if(!response.ok)throw new Error(data.error||"No se pudo generar la narración.");
+  if(!response.ok)throw Object.assign(new Error(data.error||"No se pudo generar la narración."),{status:response.status,retryAfterSeconds:Number(response.headers.get("Retry-After"))||null});
   if(!data.audioBase64)throw new Error("El servicio no devolvió audio.");
   kokoroSampleRate=data.sampleRate||24000;
   kokoroAudioBlob=makePcmWavBlob(data.audioBase64,kokoroSampleRate);
@@ -1733,9 +1984,43 @@ $("generateNarration").addEventListener("click",async()=>{
   $("kokoroAudio").src=kokoroAudioUrl;$("kokoroAudio").style.display="block";syncAudioEditControls();
   $("downloadNarration").href=kokoroAudioUrl;$("downloadNarration").hidden=false;scheduleJaiAutosave();
   setPipelineStage("voice",100,"Narración lista · "+kokoroAudioDuration.toFixed(1)+" s","done");$("kokoroStatus").textContent="Narración lista: "+kokoroAudioDuration.toFixed(1)+" segundos · "+(data.provider||"motor gratuito")+". Ya puedes escucharla, descargarla e integrarla en el video final.";setTaskProgress("kokoroStatus",100,"Narración completada · "+kokoroAudioDuration.toFixed(1)+" s");
- }catch(error){$("kokoroStatus").textContent="No se pudo generar la voz: "+(error.message||"error desconocido");setTaskProgress("kokoroStatus",0,"Generación de voz fallida");}
+ }catch(error){jaiLastStageError={status:error?.status||error?.statusCode||null,retryAfterSeconds:error?.retryAfterSeconds||null,code:error?.code||null};$("kokoroStatus").textContent="No se pudo generar la voz: "+(error.message||"error desconocido")+". Puedes usar “Grabar mi voz (respaldo gratuito)” para continuar sin Gemini; el audio quedará en este dispositivo.";setTaskProgress("kokoroStatus",0,"Generación de voz fallida · respaldo local disponible");}
  finally{narrationGenerating=false;button.disabled=false;}
 });
+let localNarrationRecorder=null,localNarrationStream=null,localNarrationChunks=[];
+$("recordLocalNarration").addEventListener("click",async()=>{
+ const text=cleanNarrationText($("script").textContent);
+ if(!text||text==="Guion pendiente."){$("kokoroStatus").textContent="Primero genera el guion.";return;}
+ if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==="undefined"){$("kokoroStatus").textContent="Este navegador no permite grabar audio local. Prueba con Chrome actualizado.";return;}
+ if((jaiProductionRunning&&!jaiProductionInternalAction)||projectRecoveryInProgress||planningInProgress||visualGenerationRunning||narrationGenerating||renderRecording||localNarrationRecorder){$("kokoroStatus").textContent="Espera a que termine la tarea actual antes de grabar.";return;}
+ const startButton=$("recordLocalNarration"),stopButton=$("stopLocalNarration");startButton.disabled=true;
+ try{
+  localNarrationStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
+  const candidates=["audio/webm;codecs=opus","audio/webm","audio/mp4"];
+  const mimeType=candidates.find(type=>MediaRecorder.isTypeSupported(type))||"";
+  localNarrationChunks=[];localNarrationRecorder=new MediaRecorder(localNarrationStream,mimeType?{mimeType}:undefined);
+  localNarrationRecorder.ondataavailable=event=>{if(event.data?.size)localNarrationChunks.push(event.data);};
+  localNarrationRecorder.onerror=event=>{$("kokoroStatus").textContent="Error al grabar: "+(event.error?.message||"falló el micrófono.");};
+  localNarrationRecorder.onstop=async()=>{
+   try{
+    const blob=new Blob(localNarrationChunks,{type:localNarrationRecorder?.mimeType||mimeType||"audio/webm"});
+    if(blob.size<2048)throw new Error("La grabación quedó vacía; vuelve a intentarlo.");
+    const AudioCtx=window.AudioContext||window.webkitAudioContext;if(!AudioCtx)throw new Error("Este navegador no permite validar la grabación.");
+    const ctx=new AudioCtx();
+    try{const decoded=await ctx.decodeAudioData(await blob.arrayBuffer());if(!decoded||!Number.isFinite(decoded.duration)||decoded.duration<1)throw new Error("La grabación debe durar al menos un segundo.");kokoroAudioBlob=blob;kokoroAudioDuration=decoded.duration;kokoroSampleRate=decoded.sampleRate;}
+    finally{await ctx.close().catch(()=>{});}
+    audioEdit={trimStart:0,trimEnd:kokoroAudioDuration,gain:1};captionCues=buildEstimatedCaptionCues(text,kokoroAudioDuration);renderCaptionEditor();renderMediaTracks();scheduleJaiAutosave();
+    $("downloadSrt").disabled=!captionCues.length;$("generateCaptions").disabled=false;$("captionStatus").textContent=captionCues.length+" subtítulos estimados sobre tu grabación; revisa y ajusta los tiempos."; 
+    if(kokoroAudioUrl)URL.revokeObjectURL(kokoroAudioUrl);kokoroAudioUrl=URL.createObjectURL(blob);$("kokoroAudio").src=kokoroAudioUrl;$("kokoroAudio").style.display="block";
+    $("downloadNarration").href=kokoroAudioUrl;$("downloadNarration").download=/mp4/i.test(blob.type)?"jai-narracion.m4a":"jai-narracion.webm";$("downloadNarration").hidden=false;
+    syncAudioEditControls();setPipelineStage("voice",100,"Voz grabada localmente · "+kokoroAudioDuration.toFixed(1)+" s","done");$("kokoroStatus").textContent="Respaldo local listo: tu voz se grabó y validó en este dispositivo. No se llamó a Gemini ni se subió el audio.";setTaskProgress("kokoroStatus",100,"Narración local completada");updateRenderGate();scheduleJaiAutosave();
+   }catch(error){$("kokoroStatus").textContent="No se pudo usar la grabación: "+error.message;setPipelineStage("voice",0,"Grabación local no válida","error");}
+   finally{if(localNarrationStream)localNarrationStream.getTracks().forEach(track=>track.stop());localNarrationStream=null;localNarrationRecorder=null;localNarrationChunks=[];startButton.disabled=false;stopButton.disabled=true;}
+  };
+  localNarrationRecorder.start(250);stopButton.disabled=false;$("kokoroStatus").textContent="Grabando tu voz para el guion. Léelo en voz alta y pulsa Detener grabación al terminar. El audio permanece en este dispositivo."; 
+ }catch(error){if(localNarrationStream)localNarrationStream.getTracks().forEach(track=>track.stop());localNarrationStream=null;localNarrationRecorder=null;startButton.disabled=false;$("kokoroStatus").textContent="No se pudo acceder al micrófono: "+(error.message||"permiso denegado")+". Permite el micrófono e inténtalo de nuevo.";}
+});
+$("stopLocalNarration").addEventListener("click",()=>{if(localNarrationRecorder&&localNarrationRecorder.state!=="inactive")localNarrationRecorder.stop();$("stopLocalNarration").disabled=true;});
 $("audioTrimStart").addEventListener("change",()=>{audioEdit.trimStart=Number($("audioTrimStart").value)||0;if(audioEdit.trimEnd>0&&audioEdit.trimEnd<=audioEdit.trimStart)audioEdit.trimEnd=Math.min(kokoroAudioDuration,audioEdit.trimStart+.1);syncAudioEditControls();renderMediaTracks();updateRenderGate();scheduleJaiAutosave();});
 $("audioTrimEnd").addEventListener("change",()=>{audioEdit.trimEnd=Number($("audioTrimEnd").value)||kokoroAudioDuration;if(audioEdit.trimEnd<=audioEdit.trimStart)audioEdit.trimEnd=Math.min(kokoroAudioDuration,audioEdit.trimStart+.1);syncAudioEditControls();renderMediaTracks();updateRenderGate();scheduleJaiAutosave();});
 $("audioGain").addEventListener("input",()=>{audioEdit.gain=Number($("audioGain").value)/100;syncAudioEditControls();renderMediaTracks();scheduleJaiAutosave();});
@@ -1806,8 +2091,162 @@ $("useTopicSuggestion").addEventListener("click",()=>{const field=$("topic");if(
 setInterval(advanceTopicSuggestion,6500);
 $("topic").addEventListener("input",()=>{if($("topic").value.trim())$("status").textContent="Tema propio listo. J.A.I. trabajará sobre lo que escribiste.";});
 $("create").addEventListener("click",makePlan);
+$("runProduction").addEventListener("click",runJaiProduction);
+
+async function getJaiProductionOrchestrator(){
+ if(jaiProductionOrchestrator)return jaiProductionOrchestrator;
+ const module=await import("./jai-production-orchestrator.js");
+ jaiProductionOrchestrator=module.createProductionOrchestrator({
+  stages:[
+   {name:"plan",run:async()=>{
+    const requestedTopic=$("topic").value.trim();
+    if(!currentPlanData||!currentScenes.length||currentTopic!==requestedTopic){jaiLastStageError=null;await makePlan(true);}
+    if(!currentPlanData||!currentScenes.length||currentTopic!==requestedTopic||currentPlanData.clarification_required)throw Object.assign(new Error(currentPlanData?.clarification_question||$("status").textContent||"El plan editorial no quedó listo para el tema solicitado."),jaiLastStageError||{});
+    return {ok:true,output:{topic:currentTopic,sceneCount:currentScenes.length}};
+   }},
+   {name:"director",run:async()=>{
+    if(!currentShotPlan.length){jaiLastStageError=null;const ok=await designAnimationShots(true);if(!ok)throw Object.assign(new Error($("directScenesStatus").textContent||"El director no completó las tomas."),jaiLastStageError||{});}
+    if(!currentShotPlan.length)throw new Error("El director no produjo tomas utilizables.");
+    setPipelineStage("director",100,"Dirección completada · "+currentShotPlan.length+" tomas","done");
+    return {ok:true,output:{shotCount:currentShotPlan.length,style:currentVisualStyleProfileId}};
+   }},
+   {name:"visuals",run:async()=>{
+    let ready=jaiSceneImages.length===currentScenes.length&&currentScenes.every((scene,index)=>jaiSceneImages[index]?.image);
+    let baseVisualError=null;
+    if(!ready){try{await generateAIVisuals(true);}catch(error){baseVisualError=String(error?.message||error);}}
+    ready=jaiSceneImages.length===currentScenes.length&&currentScenes.every((scene,index)=>jaiSceneImages[index]?.image);
+    let assetReport={attempted:0,assigned:0,proceduralAssigned:0,skipped:currentShotPlan.length,errors:[]};
+    for(let wait=0;wait<40&&!window.JAIAutoVisualAssets;wait++)await new Promise(resolve=>setTimeout(resolve,100));
+    /* A complete vector storyboard already renders directly from its validated
+       shot geometry. Procedural asset imports are only the fallback when base
+       scene previews could not be produced. */
+    if(!ready&&window.JAIAutoVisualAssets?.assignShotAssets)assetReport=await window.JAIAutoVisualAssets.assignShotAssets(currentShotPlan);
+    const assignedCount=currentShotPlan.filter(shot=>{const assigned=window.jaiVisualAssignments?.[shot.shot_id];return !!(assigned?.prepared||(Array.isArray(assigned?.preparedLayers)&&assigned.preparedLayers.length>=3));}).length;
+    if(!ready&&assignedCount<currentShotPlan.length)throw new Error(baseVisualError||$("visualStatus").textContent||"No se generaron ilustraciones base ni se pudieron asignar recursos alternativos a todas las tomas.");
+    if(assetReport.assigned||assetReport.proceduralAssigned)$("visualStatus").textContent="Recursos visuales asignados automáticamente: "+assetReport.assigned+" originales Openverse verificados y "+assetReport.proceduralAssigned+" ilustraciones 2D procedurales locales.";
+    else $("visualStatus").textContent="Ilustraciones base 2D listas; no se encontraron recursos Openverse pertinentes.";
+    return {ok:true,output:{sceneImages:jaiSceneImages.length,assignedShots:assignedCount,renderer:ready?"vector-2d":"procedural-2d-fallback",openverse:assetReport}};
+   }},
+   {name:"inspection",run:async()=>{
+    if(!visualAuditPassed()||visualAuditResults.some(item=>item?.simulated||item?.manual)){
+     visualAuditResults=Array.from({length:visualAuditUnitCount()},()=>null);
+     await inspectVisuals(true);
+    }
+    const simulated=visualAuditResults.some(item=>item?.simulated);
+    if(simulated)return {ok:true,inspection_mode:"simulated",output:{approved:visualAuditResults.length,manual:false}};
+    if(!visualAuditPassed())throw Object.assign(new Error($("visualAuditStatus").textContent||"La inspección visual no aprobó todas las tomas."),jaiLastStageError||{});
+    return {ok:true,inspection_mode:"real",output:{approved:visualAuditResults.length,manual:visualAuditResults.some(item=>item?.manual)}};
+   }},
+   {name:"narration",run:async()=>{
+    if(!(kokoroAudioBlob&&kokoroAudioDuration>0)){
+     jaiLastStageError=null;jaiProductionInternalAction=true;try{$("generateNarration").click();}finally{jaiProductionInternalAction=false;}
+     for(let i=0;i<240&&narrationGenerating;i++)await new Promise(resolve=>setTimeout(resolve,500));
+    }
+    if(!(kokoroAudioBlob&&kokoroAudioDuration>0))throw Object.assign(new Error($("kokoroStatus").textContent||"La narración no se completó."),jaiLastStageError||{});
+    return {ok:true,output:{duration:kokoroAudioDuration,sampleRate:kokoroSampleRate}};
+   }},
+   {name:"timeline",run:async()=>{
+    if(!timelineState.items.length)buildTimeline();
+    if(!timelineState.items.length)throw new Error($("timelineStatus").textContent||"No se pudo construir la línea de tiempo.");
+    if(!currentDurationValidation?.within_tolerance)throw new Error("La duración del storyboard no está validada.");
+    return {ok:true,output:{items:timelineState.items.length,duration:timelineState.items.reduce((sum,item)=>sum+Math.max(.1,Number(item.seconds)||0),0)}};
+   }},
+   {name:"render",run:async()=>{
+    if(!$("downloadVideo").hidden&&$("downloadVideo").href)return {ok:true,output:{download:$("downloadVideo").download,reused:true}};
+    jaiProductionInternalAction=true;try{$("renderVideo").click();}finally{jaiProductionInternalAction=false;}
+    await new Promise(resolve=>setTimeout(resolve,0));
+    if(!renderRecording&&pipelineState.render.status!=="done")throw new Error($("renderStatus").textContent||"El render no pudo iniciarse.");
+    for(let i=0;i<900;i++){
+     if(!renderRecording&&pipelineState.render.status==="done"&&!$("downloadVideo").hidden&&$("downloadVideo").href)return {ok:true,output:{download:$("downloadVideo").download,reused:false}};
+     if(!renderRecording&&pipelineState.render.status==="error")throw new Error($("renderStatus").textContent||"Falló el render.");
+     await new Promise(resolve=>setTimeout(resolve,500));
+    }
+    throw new Error("El render sigue sin finalizar. El checkpoint conserva las etapas anteriores; puedes reanudar sin repetirlas.");
+   }}
+  ],
+  loadCheckpoint:async()=>{const [snapshot,durableCheckpoint]=await Promise.all([readJaiRecovery(JAI_AUTOSAVE_KEY),readJaiRecovery("latest-production-run")]);return durableCheckpoint||snapshot?.productionRun||jaiProductionRunState||null;},
+  saveCheckpoint:async state=>{
+   /* Serialize checkpoint commits with the debounced autosave. A timer that
+      starts a second IndexedDB writer during a checkpoint can leave the
+      browser waiting on database connections instead of advancing stages. */
+   if(jaiAutosaveTimer){clearTimeout(jaiAutosaveTimer);jaiAutosaveTimer=null;}
+   while(jaiAutosaveBusy)await new Promise(resolve=>setTimeout(resolve,20));
+   const freshSnapshot=jaiRecoverySnapshot(state.context?.topic);
+   let db=null;
+   try{
+    db=await openJaiRecoveryDB();
+    await new Promise((resolve,reject)=>{
+     const tx=db.transaction(JAI_AUTOSAVE_STORE,"readwrite"),store=tx.objectStore(JAI_AUTOSAVE_STORE);
+     const durableRequest=store.get("latest-production-run");
+     let durable=null,nextSnapshotSignature=null;
+     const reconcile=()=>{
+      /* The current project snapshot is already available in memory. Reading it
+         again inside this write transaction created a second IDB request that
+         could remain pending and stall every checkpoint after the first. */
+      let snapshot=jaiRecoverySnapshot(state.context?.topic)||freshSnapshot||null;
+      /* Bind the recoverable project to the run's explicit topic. A stale or
+         partially populated autosave must not leave a durable run without its
+         project identity/storyboard. Prefer current in-memory project data. */
+      const checkpointTopic=String(state.context?.topic||$("topic").value.trim()||currentTopic||"").trim();
+      const checkpointData=currentPlanData||(Array.isArray(currentScenes)&&currentScenes.length?{story:currentScenes}:null);
+      if(!snapshot&&checkpointTopic&&checkpointData){
+       snapshot={savedAt:Date.now(),topic:checkpointTopic,notes:$("research").value,plan:currentPlan||JSON.stringify(checkpointData),data:checkpointData,retentionMap:currentRetentionMap,shotPlan:currentShotPlan,characterBible:currentCharacterBible,reusableRigs:currentReusableRigs,seriesBible:currentSeriesBible,images:jaiSceneImages.map(item=>item&&item.src?{src:item.src,shot:item.shot,time:item.time,sceneIndex:item.sceneIndex,prompt:item.prompt}:null),audit:visualAuditResults,timeline:timelineState.items.map(item=>({...item})),audio:kokoroAudioBlob,audioDuration:kokoroAudioDuration,audioSampleRate:kokoroSampleRate,audioEdit:{...audioEdit},audioTrackOffset,subtitleTrackOffset,captions:captionCues.map(cue=>({...cue})),productionRun:null};
+      }else if(snapshot&&checkpointTopic&&snapshot.topic!==checkpointTopic&&checkpointData){
+       snapshot={...snapshot,topic:checkpointTopic,notes:$("research").value,plan:currentPlan||JSON.stringify(checkpointData),data:checkpointData};
+      }else if(snapshot&&checkpointTopic&&!snapshot.topic){
+       snapshot={...snapshot,topic:checkpointTopic};
+      }
+      if(snapshot&&checkpointData&&(!snapshot.data?.story?.length)&&Array.isArray(currentScenes)&&currentScenes.length){
+       snapshot={...snapshot,data:{...(snapshot.data||{}),story:currentScenes},plan:currentPlan||snapshot.plan||JSON.stringify(checkpointData)};
+      }
+      const base=chooseJaiRecoveryCheckpoint(snapshot?.productionRun,durable);
+      const checkpoint=chooseJaiRecoveryCheckpoint(state,base);
+      jaiProductionRunState=checkpoint||null;
+      if(checkpoint)store.put(checkpoint,"latest-production-run");
+      if(snapshot&&checkpoint){
+       snapshot.productionRun=checkpoint;
+       const signature=jaiRecoverySnapshotSignature(snapshot);
+       if(signature!==jaiLastCheckpointSnapshotSignature){
+        nextSnapshotSignature=signature;
+        store.put(snapshot,JAI_AUTOSAVE_KEY);
+       }else{
+       }
+      }
+     };
+     durableRequest.onsuccess=()=>{durable=durableRequest.result||null;reconcile();};
+     durableRequest.onerror=()=>{try{tx.abort();}catch{}};
+     tx.oncomplete=()=>{if(nextSnapshotSignature!==null)jaiLastCheckpointSnapshotSignature=nextSnapshotSignature;resolve();};
+     tx.onerror=()=>reject(tx.error);
+     tx.onabort=()=>reject(tx.error||new Error("No se pudo guardar el checkpoint de producción."));
+    });
+   }finally{if(db)db.close();}
+   if(state.completed.includes("render")&&jaiRenderedVideoBlob)await writeJaiRecoveryKey("latest-render",{topic:currentTopic,savedAt:Date.now(),filename:$("downloadVideo").download,blob:jaiRenderedVideoBlob});
+  }
+ });
+ return jaiProductionOrchestrator;
+}
+async function runJaiProduction(){
+ if(jaiProductionRunning||projectRecoveryInProgress||planningInProgress||shotPlanningInProgress||visualGenerationRunning||narrationGenerating||renderRecording)return;
+ if(!$("topic").value.trim()&&!currentPlanData){$("topic").focus();$("status").textContent="Escribe el tema antes de crear el vídeo.";return;}
+ jaiProductionRunning=true;$("runProduction").disabled=true;$("create").disabled=true;
+ try{const AudioCtx=window.AudioContext||window.webkitAudioContext;if(AudioCtx){kokoroAudioContext=kokoroAudioContext||new AudioCtx();const activation=kokoroAudioContext.resume();if(activation&&typeof activation.catch==="function")activation.catch(()=>{});}}catch{}
+ $("status").textContent="Producción automática iniciada. J.A.I. guardará cada etapa y podrá reanudarla.";
+ try{
+  const orchestrator=await getJaiProductionOrchestrator();
+  const result=await orchestrator.run({resume:true,context:{topic:$("topic").value.trim()||currentTopic}});
+  if(result.ok){
+   $("status").textContent="Producción completada. El MP4 superó el control técnico y está listo para descargar.";
+   $("renderStatus").scrollIntoView?.({behavior:"smooth",block:"center"});
+  }else{
+   const error=result.state.error;
+   $("status").textContent=(result.state.status==="waiting_retry"?"Producción pausada por límite temporal (429). ":"Producción detenida y guardada. ")+(result.error?.message||error?.message||"Error en "+error?.stage)+". Pulsa «Crear vídeo automáticamente / Reanudar» para continuar desde el checkpoint.";
+  }
+ }catch(error){$("status").textContent="No se pudo iniciar el orquestador: "+(error?.message||String(error));}
+ finally{jaiProductionRunning=false;$("runProduction").disabled=false;$("create").disabled=false;}
+}
+
 $("newProject").addEventListener("click",async()=>{
- if(projectRecoveryInProgress||planningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){$("status").textContent="Espera a que termine la tarea actual o la recuperación antes de iniciar otro proyecto.";return;}
+ if(projectRecoveryInProgress||jaiProductionRunning||planningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){$("status").textContent="Espera a que termine la tarea actual o la recuperación antes de iniciar otro proyecto.";return;}
  if(!window.confirm("¿Iniciar un proyecto nuevo? Se borrará la recuperación automática de la sesión actual. Los proyectos guardados manualmente no se eliminarán."))return;
  const button=$("newProject");button.disabled=true;button.textContent="Preparando…";
  try{
@@ -1816,6 +2255,8 @@ $("newProject").addEventListener("click",async()=>{
   await new Promise((resolve,reject)=>{
    const tx=db.transaction(JAI_AUTOSAVE_STORE,"readwrite");
    tx.objectStore(JAI_AUTOSAVE_STORE).delete(JAI_AUTOSAVE_KEY);
+   tx.objectStore(JAI_AUTOSAVE_STORE).delete("latest-production-run");
+   tx.objectStore(JAI_AUTOSAVE_STORE).delete("latest-render");
    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("No se pudo limpiar la recuperación"));
   });
   db.close();
@@ -1829,7 +2270,7 @@ $("copy").addEventListener("click",async()=>{if(!currentPlan)return;try{await na
 function getProjects(){try{const value=JSON.parse(localStorage.getItem("jaiProjects")||"[]");return Array.isArray(value)?value:[]}catch(e){return[]}}
 function escapeHtml(value){return String(value).replace(/[&<>"\']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","\'":"&#39;"}[char]));}
 function loadSavedProject(project,options={}){
- if((projectRecoveryInProgress&&!options.recovery)||planningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){
+ if((projectRecoveryInProgress&&!options.recovery)||(jaiProductionRunning&&!options.recovery)||planningInProgress||shotPlanningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){
   $("status").textContent="No se puede cambiar de proyecto mientras J.A.I. está generando o exportando. Espera a que termine la tarea actual.";
   return;
  }
@@ -1896,7 +2337,7 @@ function renderProjects(){
  });
 }
 $("save").addEventListener("click",async()=>{
- if(projectRecoveryInProgress||planningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){$("status").textContent="Espera a que termine la producción o la recuperación antes de guardar el proyecto.";return;}
+ if(projectRecoveryInProgress||jaiProductionRunning||planningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){$("status").textContent="Espera a que termine la producción o la recuperación antes de guardar el proyecto.";return;}
  const topic=currentTopic||$("topic").value.trim();
  if(!topic||!currentPlan||!currentPlanData){$("status").textContent="Primero genera un plan completo antes de guardarlo.";return;}
  const button=$("save");button.disabled=true;button.textContent="Guardando medios…";

@@ -1,0 +1,36 @@
+name: Real Gemini Vision validation (Preview only)
+
+on:
+  push:
+    branches: [jai/build-production-checkpoint-recovery]
+    paths:
+      - 'tests/triggers/real-gemini-vision-preview'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gemini-vision-preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      JAI_PREVIEW_URL: https://jai-viral-studio-git-jai-build-production-check-744557-jai-cc19.vercel.app
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Allow the branch Preview to deploy
+        run: sleep 120
+      - name: Confirm Preview is reachable
+        run: |
+          status="$(curl -L -sS -o /dev/null -w '%{http_code}' "$JAI_PREVIEW_URL" || true)"
+          if [ "$status" != "200" ]; then echo "Preview HTTP $status"; exit 1; fi
+      - name: Install renderer test browser
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Exercise Gemini Vision only (no TTS or Groq calls)
+        run: node tests/real-gemini-vision-preview.mjs

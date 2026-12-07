@@ -1,4 +1,5 @@
 import { applyApiCors } from "../cors.js";
+import { buildLocalEditorialPlan } from "./local-editorial-fallback.js";
 async function generatePlanHandler(req, res) {
   if (!applyApiCors(req, res)) {
     return res.status(403).json({ error: "Origen no autorizado." });
@@ -12,10 +13,6 @@ async function generatePlanHandler(req, res) {
   }
 
   const { topic, notes = "", duration = "45–60 segundos", platform = "Reels", format_mode = "educativo", cta_goal = "follow", cta_custom = "", learning_memory = "", series_bible = null } = req.body || {};
-  if (!process.env.GROQ_API_KEY && !process.env.GEMINI_API_KEY) {
-    console.error("[JAI] No hay claves de proveedor configuradas.");
-    return res.status(500).json({ error: "Falta configurar un proveedor de IA en Vercel.", diagnosticCode: "NO_AI_PROVIDER" });
-  }
   if (typeof topic !== "string" || !topic.trim() || topic.length > 500) {
     return res.status(400).json({ error: "Escribe un tema válido (máximo 500 caracteres)." });
   }
@@ -125,9 +122,9 @@ async function generatePlanHandler(req, res) {
             ],
             response_format: { type: "json_object" },
             temperature: 0.55,
-            max_completion_tokens: 6000
+            max_completion_tokens: 7000
           }),
-          signal: AbortSignal.timeout(12000)
+          signal: AbortSignal.timeout(15000)
         });
         const groqBody = await groqResponse.text();
         let groqData;
@@ -136,7 +133,9 @@ async function generatePlanHandler(req, res) {
 
         if (!groqResponse.ok) {
           const detail = groqData?.error?.message || "Sin detalle del proveedor";
-          throw new Error(`Groq HTTP ${groqResponse.status}: ${detail.slice(0, 350)}`);
+          const error = new Error(`Groq HTTP ${groqResponse.status}: ${detail.slice(0, 350)}`);
+          error.status = groqResponse.status;
+          throw error;
         }
 
         output = groqData.choices?.[0]?.message?.content?.trim() || "";
@@ -145,7 +144,12 @@ async function generatePlanHandler(req, res) {
         providerUsed = "Groq GPT-OSS 120B";
       } catch (error) {
         groqFailure = error?.message || "Fallo desconocido de Groq";
-        console.warn("[JAI][Groq] Falló el proveedor principal; se intentará Gemini:", groqFailure.slice(0, 500));
+        const groqStatus = Number(error?.status || 0);
+        console.warn("[JAI][Groq] Falló el proveedor principal:", groqFailure.slice(0, 500));
+        if (groqStatus === 429) {
+          console.warn("[JAI] Groq agotó cuota; editor local sin llamar Gemini.");
+          return res.status(200).json({ ...buildLocalEditorialPlan({ topic, duration, format_mode, cta_goal, cta_custom }), fallback_reason: "groq_free_quota" });
+        }
       }
     } else {
       groqFailure = "GROQ_API_KEY no está configurada.";
@@ -157,10 +161,8 @@ async function generatePlanHandler(req, res) {
       const geminiKey = process.env.GEMINI_API_KEY;
       if (!geminiKey) {
         console.error("[JAI] No hay proveedor configurado. Groq:", groqFailure);
-        return res.status(500).json({
-          error: "No hay un proveedor de IA disponible. Revisa GROQ_API_KEY y GEMINI_API_KEY en Vercel.",
-          diagnosticCode: "NO_AI_PROVIDER"
-        });
+        console.warn("[JAI] Sin claves IA; editor local.");
+        return res.status(200).json({ ...buildLocalEditorialPlan({ topic, duration, format_mode, cta_goal, cta_custom }), fallback_reason: "no_ai_provider_configured" });
       }
 
       const geminiModel = "gemini-3.8-flash";
@@ -179,26 +181,18 @@ async function generatePlanHandler(req, res) {
               generationConfig: {
                 responseMimeType: "application/json",
                 temperature: 0.55,
-                maxOutputTokens: 5500
+                maxOutputTokens: 6500
               }
             }),
-            signal: AbortSignal.timeout(12000)
+            signal: AbortSignal.timeout(15000)
           }
         );
         geminiResponse = await geminiRequest();
-        // HTTP 503 is usually temporary overload. Retry once, without creating
-        // an unbounded retry loop or exceeding the function's 60-second budget.
-        if (geminiResponse.status === 503) {
-          console.warn("[JAI][Gemini] HTTP 503 por alta demanda; se reintentará una vez.");
-          await new Promise(resolve => setTimeout(resolve, 1000));
-          geminiResponse = await geminiRequest();
-        }
+        // Do not retry HTTP 503: keep the complete provider + repair path within Vercel's 60s function budget.
       } catch (error) {
         console.error("[JAI][Gemini] Falló también el respaldo:", error?.name || "Error", error?.message || "");
-        return res.status(502).json({
-          error: "Groq y Gemini no pudieron completar la generación. Inténtalo de nuevo en unos momentos.",
-          diagnosticCode: "ALL_AI_PROVIDERS_FAILED"
-        });
+        console.warn("[JAI] Gemini no disponible; editor local.");
+        return res.status(200).json({ ...buildLocalEditorialPlan({ topic, duration, format_mode, cta_goal, cta_custom }), fallback_reason: "provider_unavailable" });
       }
 
       const geminiBody = await geminiResponse.text();
@@ -213,6 +207,10 @@ async function generatePlanHandler(req, res) {
         const detail = String(geminiData?.error?.message || "Sin detalle").replace(/[\r\n\t]+/g, " ").slice(0, 240);
         const groqDetail = String(groqFailure || "Groq no disponible").replace(/[\r\n\t]+/g, " ").slice(0, 180);
         console.error("[JAI][Gemini] HTTP", geminiResponse.status, detail.slice(0, 500), "| Groq:", groqDetail);
+        if (geminiResponse.status === 429) {
+          console.warn("[JAI] Gemini agotó cuota; editor local.");
+          return res.status(200).json({ ...buildLocalEditorialPlan({ topic, duration, format_mode, cta_goal, cta_custom }), fallback_reason: "gemini_free_quota" });
+        }
         return res.status(502).json({
           error: "Fallaron los dos motores. Groq: " + groqDetail + " | Gemini HTTP " + geminiResponse.status + ": " + detail,
           diagnosticCode: "ALL_AI_PROVIDERS_FAILED",
@@ -405,6 +403,7 @@ SCRIPT: ${spokenForRepair}
 EXISTING STORYBOARD (may be malformed; do not copy placeholders): ${JSON.stringify(plan.story || []).slice(0,5000)}
 EXISTING MAP (may be malformed): ${JSON.stringify(plan.retention_map || []).slice(0,3500)}
 TOPIC: ${String(topic).slice(0,500)}
+VALIDATION FAILURE THAT MUST BE FIXED: ${storyboardCheck.reason}. Correct the exact failed scene or retention block; do not repeat the same invalid structure. Preserve all valid scenes and map blocks.
 NOTES: ${safeNotes.slice(0,3500)}
 Return no other keys and no markdown.`;
       let repairedText = "";
@@ -422,9 +421,9 @@ Return no other keys and no markdown.`;
                 messages: [{ role: "system", content: "Return only complete valid JSON. Follow the requested schema exactly." }, { role: "user", content: repairPrompt }],
                 response_format: { type: "json_object" },
                 temperature: 0.25,
-                max_completion_tokens: 5200
+                max_completion_tokens: 7000
               }),
-              signal: AbortSignal.timeout(6000)
+              signal: AbortSignal.timeout(12000)
             });
             const repairRaw = await repairResponse.text();
             let repairBody = {};
@@ -435,8 +434,8 @@ Return no other keys and no markdown.`;
             const repairResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent", {
               method: "POST",
               headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
-              body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: repairPrompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.25, maxOutputTokens: 5200 } }),
-              signal: AbortSignal.timeout(6000)
+              body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: repairPrompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.25, maxOutputTokens: 7000 } }),
+              signal: AbortSignal.timeout(12000)
             });
             const repairRaw = await repairResponse.text();
             let repairBody = {};

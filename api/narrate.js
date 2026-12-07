@@ -14,7 +14,7 @@ export default async function handler(req, res) {
       body: JSON.stringify({
         contents: [{ role: "user", parts: [{ text: `Lee exactamente el siguiente guion en español de México. No traduzcas, no resumas y no agregues palabras. Interprétalo como una narración documental cálida, clara y natural, con ritmo dinámico y pausas breves entre ideas. Texto:\n\n${text.trim()}` }] }],
         generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } }
-      }), signal: AbortSignal.timeout(28000)
+      }), signal: AbortSignal.timeout(50000)
     });
     const raw = await response.text(); let data;
     try { data = JSON.parse(raw); } catch { throw Object.assign(new Error("Gemini devolvió una respuesta no JSON (HTTP " + response.status + ")."), { status: response.status }); }
