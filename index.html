@@ -83,7 +83,9 @@ button{border:0;border-radius:12px;padding:13px 16px;font:700 14px system-ui;cur
   <option value="Charon">Charon · Masculina grave</option>
  </select>
  <div class="row" style="margin-top:12px">
-  <button class="primary" id="generateNarration" type="button">Generar narración</button>
+  <button class="primary" id="generateNarration" type="button">Generar narración con Gemini</button>
+  <button class="secondary" id="recordLocalNarration" type="button">Grabar mi voz (respaldo gratuito)</button>
+  <button class="secondary" id="stopLocalNarration" type="button" disabled>Detener grabación</button>
   <button class="secondary" id="stopKokoro" type="button">Detener audio</button>
  </div>
  <div class="hint" id="kokoroStatus" aria-live="polite">Primero genera el guion y después crea la narración neuronal.</div>
@@ -1953,6 +1955,40 @@ $("generateNarration").addEventListener("click",async()=>{
  }catch(error){jaiLastStageError={status:error?.status||error?.statusCode||null,retryAfterSeconds:error?.retryAfterSeconds||null,code:error?.code||null};$("kokoroStatus").textContent="No se pudo generar la voz: "+(error.message||"error desconocido");setTaskProgress("kokoroStatus",0,"Generación de voz fallida");}
  finally{narrationGenerating=false;button.disabled=false;}
 });
+let localNarrationRecorder=null,localNarrationStream=null,localNarrationChunks=[];
+$("recordLocalNarration").addEventListener("click",async()=>{
+ const text=cleanNarrationText($("script").textContent);
+ if(!text||text==="Guion pendiente."){$("kokoroStatus").textContent="Primero genera el guion.";return;}
+ if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==="undefined"){$("kokoroStatus").textContent="Este navegador no permite grabar audio local. Prueba con Chrome actualizado.";return;}
+ if((jaiProductionRunning&&!jaiProductionInternalAction)||projectRecoveryInProgress||planningInProgress||visualGenerationRunning||narrationGenerating||renderRecording||localNarrationRecorder){$("kokoroStatus").textContent="Espera a que termine la tarea actual antes de grabar.";return;}
+ const startButton=$("recordLocalNarration"),stopButton=$("stopLocalNarration");startButton.disabled=true;
+ try{
+  localNarrationStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
+  const candidates=["audio/webm;codecs=opus","audio/webm","audio/mp4"];
+  const mimeType=candidates.find(type=>MediaRecorder.isTypeSupported(type))||"";
+  localNarrationChunks=[];localNarrationRecorder=new MediaRecorder(localNarrationStream,mimeType?{mimeType}:undefined);
+  localNarrationRecorder.ondataavailable=event=>{if(event.data?.size)localNarrationChunks.push(event.data);};
+  localNarrationRecorder.onerror=event=>{$("kokoroStatus").textContent="Error al grabar: "+(event.error?.message||"falló el micrófono.");};
+  localNarrationRecorder.onstop=async()=>{
+   try{
+    const blob=new Blob(localNarrationChunks,{type:localNarrationRecorder?.mimeType||mimeType||"audio/webm"});
+    if(blob.size<2048)throw new Error("La grabación quedó vacía; vuelve a intentarlo.");
+    const AudioCtx=window.AudioContext||window.webkitAudioContext;if(!AudioCtx)throw new Error("Este navegador no permite validar la grabación.");
+    const ctx=new AudioCtx();
+    try{const decoded=await ctx.decodeAudioData(await blob.arrayBuffer());if(!decoded||!Number.isFinite(decoded.duration)||decoded.duration<1)throw new Error("La grabación debe durar al menos un segundo.");kokoroAudioBlob=blob;kokoroAudioDuration=decoded.duration;kokoroSampleRate=decoded.sampleRate;}
+    finally{await ctx.close().catch(()=>{});}
+    audioEdit={trimStart:0,trimEnd:kokoroAudioDuration,gain:1};captionCues=buildEstimatedCaptionCues(text,kokoroAudioDuration);renderCaptionEditor();renderMediaTracks();scheduleJaiAutosave();
+    $("downloadSrt").disabled=!captionCues.length;$("generateCaptions").disabled=false;$("captionStatus").textContent=captionCues.length+" subtítulos estimados sobre tu grabación; revisa y ajusta los tiempos."; 
+    if(kokoroAudioUrl)URL.revokeObjectURL(kokoroAudioUrl);kokoroAudioUrl=URL.createObjectURL(blob);$("kokoroAudio").src=kokoroAudioUrl;$("kokoroAudio").style.display="block";
+    $("downloadNarration").href=kokoroAudioUrl;$("downloadNarration").download=/mp4/i.test(blob.type)?"jai-narracion.m4a":"jai-narracion.webm";$("downloadNarration").hidden=false;
+    syncAudioEditControls();setPipelineStage("voice",100,"Voz grabada localmente · "+kokoroAudioDuration.toFixed(1)+" s","done");$("kokoroStatus").textContent="Respaldo local listo: tu voz se grabó y validó en este dispositivo. No se llamó a Gemini ni se subió el audio.";setTaskProgress("kokoroStatus",100,"Narración local completada");updateRenderGate();scheduleJaiAutosave();
+   }catch(error){$("kokoroStatus").textContent="No se pudo usar la grabación: "+error.message;setPipelineStage("voice",0,"Grabación local no válida","error");}
+   finally{if(localNarrationStream)localNarrationStream.getTracks().forEach(track=>track.stop());localNarrationStream=null;localNarrationRecorder=null;localNarrationChunks=[];startButton.disabled=false;stopButton.disabled=true;}
+  };
+  localNarrationRecorder.start(250);stopButton.disabled=false;$("kokoroStatus").textContent="Grabando tu voz para el guion. Léelo en voz alta y pulsa Detener grabación al terminar. El audio permanece en este dispositivo."; 
+ }catch(error){if(localNarrationStream)localNarrationStream.getTracks().forEach(track=>track.stop());localNarrationStream=null;localNarrationRecorder=null;startButton.disabled=false;$("kokoroStatus").textContent="No se pudo acceder al micrófono: "+(error.message||"permiso denegado")+". Permite el micrófono e inténtalo de nuevo.";}
+});
+$("stopLocalNarration").addEventListener("click",()=>{if(localNarrationRecorder&&localNarrationRecorder.state!=="inactive")localNarrationRecorder.stop();$("stopLocalNarration").disabled=true;});
 $("audioTrimStart").addEventListener("change",()=>{audioEdit.trimStart=Number($("audioTrimStart").value)||0;if(audioEdit.trimEnd>0&&audioEdit.trimEnd<=audioEdit.trimStart)audioEdit.trimEnd=Math.min(kokoroAudioDuration,audioEdit.trimStart+.1);syncAudioEditControls();renderMediaTracks();updateRenderGate();scheduleJaiAutosave();});
 $("audioTrimEnd").addEventListener("change",()=>{audioEdit.trimEnd=Number($("audioTrimEnd").value)||kokoroAudioDuration;if(audioEdit.trimEnd<=audioEdit.trimStart)audioEdit.trimEnd=Math.min(kokoroAudioDuration,audioEdit.trimStart+.1);syncAudioEditControls();renderMediaTracks();updateRenderGate();scheduleJaiAutosave();});
 $("audioGain").addEventListener("input",()=>{audioEdit.gain=Number($("audioGain").value)/100;syncAudioEditControls();renderMediaTracks();scheduleJaiAutosave();});
