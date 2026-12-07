@@ -1,4 +1,5 @@
 import { applyApiCors } from "../cors.js";
+import { buildLocalEditorialPlan } from "./local-editorial-fallback.js";
 async function generatePlanHandler(req, res) {
   if (!applyApiCors(req, res)) {
     return res.status(403).json({ error: "Origen no autorizado." });
@@ -12,10 +13,6 @@ async function generatePlanHandler(req, res) {
   }
 
   const { topic, notes = "", duration = "45–60 segundos", platform = "Reels", format_mode = "educativo", cta_goal = "follow", cta_custom = "", learning_memory = "", series_bible = null } = req.body || {};
-  if (!process.env.GROQ_API_KEY && !process.env.GEMINI_API_KEY) {
-    console.error("[JAI] No hay claves de proveedor configuradas.");
-    return res.status(500).json({ error: "Falta configurar un proveedor de IA en Vercel.", diagnosticCode: "NO_AI_PROVIDER" });
-  }
   if (typeof topic !== "string" || !topic.trim() || topic.length > 500) {
     return res.status(400).json({ error: "Escribe un tema válido (máximo 500 caracteres)." });
   }
@@ -150,11 +147,8 @@ async function generatePlanHandler(req, res) {
         const groqStatus = Number(error?.status || 0);
         console.warn("[JAI][Groq] Falló el proveedor principal:", groqFailure.slice(0, 500));
         if (groqStatus === 429) {
-          return res.status(429).json({
-            error: "Groq alcanzó su cuota gratuita temporal. No se llamará a otro proveedor para evitar consumir una segunda cuota; conserva el proyecto y reintenta cuando se renueve.",
-            diagnosticCode: "FREE_QUOTA_WAIT",
-            providerStatus: 429
-          });
+          console.warn("[JAI] Groq agotó cuota; editor local sin llamar Gemini.");
+          return res.status(200).json({ ...buildLocalEditorialPlan({ topic, duration, format_mode, cta_goal, cta_custom }), fallback_reason: "groq_free_quota" });
         }
       }
     } else {
@@ -167,10 +161,8 @@ async function generatePlanHandler(req, res) {
       const geminiKey = process.env.GEMINI_API_KEY;
       if (!geminiKey) {
         console.error("[JAI] No hay proveedor configurado. Groq:", groqFailure);
-        return res.status(500).json({
-          error: "No hay un proveedor de IA disponible. Revisa GROQ_API_KEY y GEMINI_API_KEY en Vercel.",
-          diagnosticCode: "NO_AI_PROVIDER"
-        });
+        console.warn("[JAI] Sin claves IA; editor local.");
+        return res.status(200).json({ ...buildLocalEditorialPlan({ topic, duration, format_mode, cta_goal, cta_custom }), fallback_reason: "no_ai_provider_configured" });
       }
 
       const geminiModel = "gemini-3.8-flash";
@@ -199,10 +191,8 @@ async function generatePlanHandler(req, res) {
         // Do not retry HTTP 503: keep the complete provider + repair path within Vercel's 60s function budget.
       } catch (error) {
         console.error("[JAI][Gemini] Falló también el respaldo:", error?.name || "Error", error?.message || "");
-        return res.status(502).json({
-          error: "Groq y Gemini no pudieron completar la generación. Inténtalo de nuevo en unos momentos.",
-          diagnosticCode: "ALL_AI_PROVIDERS_FAILED"
-        });
+        console.warn("[JAI] Gemini no disponible; editor local.");
+        return res.status(200).json({ ...buildLocalEditorialPlan({ topic, duration, format_mode, cta_goal, cta_custom }), fallback_reason: "provider_unavailable" });
       }
 
       const geminiBody = await geminiResponse.text();
@@ -218,11 +208,8 @@ async function generatePlanHandler(req, res) {
         const groqDetail = String(groqFailure || "Groq no disponible").replace(/[\r\n\t]+/g, " ").slice(0, 180);
         console.error("[JAI][Gemini] HTTP", geminiResponse.status, detail.slice(0, 500), "| Groq:", groqDetail);
         if (geminiResponse.status === 429) {
-          return res.status(429).json({
-            error: "Gemini alcanzó su cuota gratuita temporal. No se harán más llamadas a proveedores; conserva el proyecto y reintenta cuando se renueve.",
-            diagnosticCode: "FREE_QUOTA_WAIT",
-            providerStatus: 429
-          });
+          console.warn("[JAI] Gemini agotó cuota; editor local.");
+          return res.status(200).json({ ...buildLocalEditorialPlan({ topic, duration, format_mode, cta_goal, cta_custom }), fallback_reason: "gemini_free_quota" });
         }
         return res.status(502).json({
           error: "Fallaron los dos motores. Groq: " + groqDetail + " | Gemini HTTP " + geminiResponse.status + ": " + detail,
