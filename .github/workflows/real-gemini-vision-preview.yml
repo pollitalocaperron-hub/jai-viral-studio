@@ -28,5 +28,9 @@ jobs:
         run: |
           status="$(curl -L -sS -o /dev/null -w '%{http_code}' "$JAI_PREVIEW_URL" || true)"
           if [ "$status" != "200" ]; then echo "Preview HTTP $status"; exit 1; fi
+      - name: Install renderer test browser
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
       - name: Exercise Gemini Vision only (no TTS or Groq calls)
         run: node tests/real-gemini-vision-preview.mjs
