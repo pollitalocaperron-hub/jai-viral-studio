@@ -9,6 +9,8 @@ assert.equal(plan.story[0].time, "0:00 - 0:09");
 assert.equal(plan.story[3].time, "0:27 - 0:36");
 assert.equal(plan.retention_map[11].time, "0:33 - 0:36");
 assert.equal(plan.call_to_action, "Guarda este video");
+assert.equal(plan.duration_validation.within_tolerance, true);
+assert.equal(plan.duration_validation.storyboard_seconds, 36);
 assert.ok(plan.editorial_warnings.some(item => /sin Groq ni Gemini/.test(item.reason)));
 assert.ok(plan.editorial_warnings.some(item => /fuentes verificadas/.test(item.reason)));
 assert.ok(plan.script.split(/\s+/).length >= 75);
