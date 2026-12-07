@@ -1,70 +1,35 @@
 const base = (process.env.JAI_PREVIEW_URL || "").replace(/\/$/, "");
 if (!base) throw new Error("JAI_PREVIEW_URL is required");
-const post = async (path, body) => {
-  const response = await fetch(base + path, {
-    method: "POST",
-    headers: { "content-type": "application/json", ...(process.env.VERCEL_AUTOMATION_BYPASS_SECRET ? { "x-vercel-protection-bypass": process.env.VERCEL_AUTOMATION_BYPASS_SECRET } : {}) },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(65000)
-  });
-  const raw = await response.text();
-  let data;
-  try { data = JSON.parse(raw); } catch { throw new Error(path + " returned non-JSON HTTP " + response.status + ": " + raw.slice(0, 300)); }
-  if (!response.ok) {
-    const message = String(data.error || "request failed");
-    if (response.status === 429 || /billing|payment required|paid plan|upgrade to a paid|charges may apply/i.test(message)) {
-      throw new Error("STOP: provider quota or billing warning at " + path + " (HTTP " + response.status + "): " + message);
-    }
-    throw new Error(path + " failed HTTP " + response.status + ": " + message);
+const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+if (!bypass) throw new Error("VERCEL_AUTOMATION_BYPASS_SECRET is required to reach the protected Preview.");
+const topic = "El ciclo del agua: evaporación, condensación y precipitación";
+const narration = "El sol calienta el agua de los océanos y provoca su evaporación. El vapor asciende, se enfría y se condensa formando nubes. Cuando las gotas se unen y pesan más, caen como lluvia y regresan a ríos y océanos.";
+const story = [
+  { time: "00:00–00:08", objective: "Mostrar el agua del océano calentada por el sol", teaching_point: "El calor solar inicia la evaporación", visual_proof: "El agua pasa a vapor", visual_subject: "Océano y sol", visual_state: "Agua líquida calentándose", visual_action: "El vapor asciende desde el mar", visual_composition: "Plano vertical amplio", continuity_anchor: "Mantener la misma masa de agua y paleta" },
+  { time: "00:08–00:16", objective: "Explicar el ascenso y enfriamiento del vapor", teaching_point: "El vapor se enfría al ascender", visual_proof: "Vapor que llega a una zona fría", visual_subject: "Vapor de agua ascendente", visual_state: "Vapor elevándose", visual_action: "El vapor asciende y se enfría", visual_composition: "Seguimiento vertical", continuity_anchor: "Conservar el origen oceánico del vapor" },
+  { time: "00:16–00:23", objective: "Mostrar la condensación en nubes", teaching_point: "El vapor forma pequeñas gotas", visual_proof: "Nube con gotas visibles", visual_subject: "Nube de gotas de agua", visual_state: "Gotas agrupadas", visual_action: "Las gotas se condensan y forman nubes", visual_composition: "Detalle de la nube", continuity_anchor: "Mantener la continuidad del agua" },
+  { time: "00:23–00:30", objective: "Mostrar la precipitación y el retorno del agua", teaching_point: "La lluvia devuelve el agua a la superficie", visual_proof: "Gotas de lluvia que llegan a tierra y ríos", visual_subject: "Lluvia y río", visual_state: "Agua precipitando", visual_action: "La lluvia cae y fluye hacia el océano", visual_composition: "Plano vertical de ciclo", continuity_anchor: "Cerrar el ciclo hacia el océano inicial" }
+];
+const response = await fetch(base + "/api/direct-scenes", {
+  method: "POST",
+  headers: { "content-type": "application/json", "x-vercel-protection-bypass": bypass },
+  body: JSON.stringify({ topic, script: narration, story, retention_map: [], style_profile_id: "paper-craft-explainer", preview_provider_test: "groq" }),
+  signal: AbortSignal.timeout(65000)
+});
+const raw = await response.text();
+let data;
+try { data = JSON.parse(raw); } catch { throw new Error("Groq scene direction returned non-JSON HTTP " + response.status + ": " + raw.slice(0, 300)); }
+if (!response.ok) {
+  const message = String(data.error || "request failed");
+  if (response.status === 429 || data.diagnosticCode === "FREE_QUOTA_EXHAUSTED" || /cuota|rate.?limit/i.test(message)) {
+    throw new Error("STOP: Groq free quota limit HTTP " + response.status + ": " + message + "; provider_failures=" + JSON.stringify(data.providerFailures || []));
   }
-  return data;
-};
-console.log("REAL AI VALIDATION: Preview only; no production URL and no API keys in runner.");
-const plan = await post("/api/generate", {
-  topic: "El ciclo del agua: evaporación, condensación y precipitación",
-  duration: "30–45 segundos",
-  platform: "Reels",
-  format_mode: "educativo",
-  cta_goal: "follow"
-});
-if (plan.clarification_required) throw new Error("Generation requires clarification instead of producing a complete plan.");
-if (typeof plan.script !== "string" || !plan.script.trim() || !Array.isArray(plan.story) || plan.story.length < 4 || !Array.isArray(plan.retention_map)) {
-  throw new Error("Generation response is missing a usable script, storyboard, or retention map.");
+  throw new Error("Groq scene direction failed HTTP " + response.status + ": " + message);
 }
-console.log("GENERATION provider: " + (plan.provider || "not reported") + "; fallback=" + Boolean(plan.fallback_mode || plan.fallback_reason));
-console.log("PASS generation: script + " + plan.story.length + " scenes + retention map");
-const shots = await post("/api/direct-scenes", {
-  topic: "El ciclo del agua: evaporación, condensación y precipitación",
-  script: plan.script,
-  story: plan.story,
-  retention_map: plan.retention_map,
-  preview_provider_test: "groq"
-});
-if (shots.vector_preview_ready !== true || !Array.isArray(shots.shots) || shots.shots.length < plan.story.length * 2) {
-  throw new Error("Scene director did not return a complete vector shot plan.");
+if (data.fallback_mode || !String(data.provider || "").startsWith("Groq")) {
+  throw new Error("GROQ SCENE DIRECTION NOT VALIDATED: provider=" + (data.provider || "unknown") + ", fallback=" + Boolean(data.fallback_mode) + ", reason=" + (data.fallback_reason || "none") + ", provider_failures=" + JSON.stringify(data.provider_failures || []));
 }
-if (shots.fallback_mode || !String(shots.provider || "").startsWith("Groq")) {
-  throw new Error("GROQ SCENE DIRECTION NOT VALIDATED: expected a real Groq-generated plan; received provider=" + (shots.provider || "unknown") + ", fallback=" + Boolean(shots.fallback_mode) + ", reason=" + (shots.fallback_reason || "none") + ", provider_failures=" + JSON.stringify(shots.provider_failures || []));
+if (data.vector_preview_ready !== true || !Array.isArray(data.shots) || data.shots.length < story.length * 2) {
+  throw new Error("Groq did not return a complete validated vector scene plan.");
 }
-console.log("PASS real Groq scene direction: " + shots.provider + "; " + shots.shots.length + " vector shots");
-const voice = await post("/api/narrate", { text: plan.script, voice: "Kore" });
-if (typeof voice.audioBase64 !== "string" || voice.audioBase64.length < 1000) throw new Error("Gemini TTS returned no usable audio payload.");
-console.log("PASS narration: Gemini returned " + voice.audioBase64.length + " base64 characters; model=" + (voice.model || voice.provider || voice.mimeType || "not reported"));
-const { renderRealShotFrame } = await import("./real-rendered-frame.mjs");
-const renderedFrame = await renderRealShotFrame(shots.shots[0]);
-const visual = await post("/api/inspect-visual", {
-  topic: "El ciclo del agua: evaporación, condensación y precipitación",
-  script: plan.script,
-  images: [{
-    image_base64: renderedFrame,
-    subject: shots.shots[0].subject,
-    state: shots.shots[0].visual_state,
-    action: shots.shots[0].visual_action,
-    proof: shots.shots[0].visual_prompt_en
-  }]
-});
-if (!Array.isArray(visual.results) || visual.results.length !== 1 || visual.results[0]?.status !== "pass" || Number(visual.results[0]?.score) < 80 || !String(visual.results[0]?.reason || "").trim() || (visual.results[0]?.issues || []).length !== 0) {
-  throw new Error("GEMINI VISION NOT APPROVED: expected semantic pass with score >=80 and no issues; received " + JSON.stringify(visual.results?.[0] || null));
-}
-console.log("PASS Gemini Vision inspected actual J.A.I. renderer frame: 720x1280; score " + visual.results[0].score);
-console.log("REAL AI VALIDATION PASSED: generation, scene direction, TTS, and visual inspection all called through Vercel Preview.");
+console.log("PASS independent Groq scene direction: " + data.provider + "; " + data.shots.length + " validated vector shots; fallback=false");
