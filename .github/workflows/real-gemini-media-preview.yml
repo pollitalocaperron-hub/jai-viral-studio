@@ -3,6 +3,9 @@ name: Real Gemini media validation (Preview only)
 on:
   push:
     branches: [jai/build-production-checkpoint-recovery]
+    paths:
+      - 'tests/triggers/real-gemini-media-preview'
+  workflow_dispatch:
 
 permissions:
   contents: read
