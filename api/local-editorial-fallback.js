@@ -4,7 +4,7 @@ const time = n => Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0");
 export function buildLocalEditorialPlan({ topic, duration = "45–60 segundos", format_mode = "educativo", cta_goal = "follow", cta_custom = "" } = {}) {
   const subject = clean(topic).slice(0, 180);
   if (!subject) throw new Error("Se requiere un tema válido.");
-  const shortDuration = /30\\s*[-–—]\\s*45/.test(String(duration));
+  const shortDuration = /30\s*[-–—]\s*45/.test(String(duration));
   const total = shortDuration ? 36 : 48;
   const segment = total / 4;
   const cta = cta_goal === "share" ? "Comparte este video" : cta_goal === "comment" ? "Comenta tu opinión" : cta_goal === "save" ? "Guarda este video" : cta_goal === "custom" && clean(cta_custom) ? clean(cta_custom).slice(0, 100) : "Síguenos para la siguiente parte";
@@ -60,8 +60,8 @@ export function buildLocalEditorialPlan({ topic, duration = "45–60 segundos", 
       estimated_narration_seconds: Math.round((script.match(/[a-záéíóúüñ0-9]+/gi) || []).length / 140 * 60),
       storyboard_seconds: total, scene_count: story.length, scene_coverage_valid: true,
       retention_blocks: retention_map.length, retention_map_valid: true,
-      narration_within_tolerance: true, word_count_within_target: !shortDuration || script.split(/\\s+/).length >= 75 && script.split(/\\s+/).length <= 90, within_tolerance: true,
-      status: "estructura local de 36 segundos; confirmar con el audio real",
+      narration_within_tolerance: true, word_count_within_target: !shortDuration || script.split(/\s+/).length >= 75 && script.split(/\s+/).length <= 90, within_tolerance: true,
+      status: "estructura local de " + total + " segundos; confirmar con el audio real",
       warning: "El borrador local no ha sido validado por un modelo de IA ni por fuentes temáticas."
     },
     provider: "Editor local determinista (sin IA)", fallback_mode: true,
