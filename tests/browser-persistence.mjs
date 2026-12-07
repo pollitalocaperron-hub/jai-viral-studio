@@ -35,13 +35,23 @@ const server = http.createServer((req, res) => {
 await new Promise((resolve) => server.listen(4173, "127.0.0.1", resolve));
 let browser;
 try {
-  browser = await chromium.launch({ headless: true });
+  browser = await chromium.launch({ headless: true, args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
   const page = await browser.newPage();
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
   await page.goto("http://127.0.0.1:4173/", { waitUntil: "domcontentloaded" });
   await page.locator("#topic").waitFor();
   await page.waitForFunction(() => typeof writeJaiRecoveryKey === "function" && typeof readJaiRecovery === "function" && typeof deleteJaiRecoveryKey === "function", null, { timeout: 10000 });
+  await page.context().grantPermissions(["microphone"], { origin: "http://127.0.0.1:4173" });
+  await page.locator("#script").evaluate(element => { element.textContent = "Esta es una prueba de narración local. El micrófono debe grabar y validar el audio sin llamar a ningún proveedor externo."; });
+  await page.locator("#recordLocalNarration").click();
+  await page.waitForFunction(() => document.querySelector("#stopLocalNarration")?.disabled === false, null, { timeout: 5000 });
+  await page.waitForTimeout(1400);
+  await page.locator("#stopLocalNarration").click();
+  await page.getByText(/Respaldo local listo:/).waitFor({ timeout: 12000 });
+  assert.equal(await page.locator("#downloadNarration").isVisible(), true, "A validated local recording must be downloadable.");
+  assert.match(await page.locator("#downloadNarration").getAttribute("download"), /jai-narracion\.(webm|m4a)/, "Local recording must expose its native audio format.");
+  assert.equal(await page.locator("#kokoroAudio").isVisible(), true, "The local recording must be playable in the narration editor.");
   assert.equal(await page.locator("#topic").inputValue(), "", "New sessions must start with an empty topic");
   assert.match(await page.locator("#projects").innerText(), /Todavía no hay proyectos guardados/);
 
