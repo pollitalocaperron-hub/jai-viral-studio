@@ -29,10 +29,17 @@ try {
   ttsFailure = message;
   console.error("FAIL Gemini TTS (continuing to test Vision independently): " + message);
 }
-const pixelJpeg = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIQAxAAAAF//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABBQJ//8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAgBAwEBPwF//8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAgBAgEBPwF//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQAGPwJ//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPyF//9oADAMBAAIAAwAAABD/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oACAEDAQE/EB//xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oACAECAQE/EB//xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAwE/EB//2Q==";
+const { renderRealShotFrame, visionFixtureShot } = await import("./real-rendered-frame.mjs");
+const renderedFrame = await renderRealShotFrame(visionFixtureShot);
 const visualRequest = {
   topic: "El ciclo del agua: evaporación, condensación y precipitación", script: narrationText,
-  images: [{ image_base64: pixelJpeg, subject: "Una gota de agua", state: "Gota de agua visible", action: "La gota permanece visible para inspección", proof: "El fotograma contiene una imagen JPEG para analizar" }]
+  images: [{
+    image_base64: renderedFrame,
+    subject: visionFixtureShot.subject,
+    state: visionFixtureShot.visual_state,
+    action: visionFixtureShot.visual_action,
+    proof: visionFixtureShot.visual_prompt_en
+  }]
 };
 let visual;
 try {
@@ -44,6 +51,6 @@ try {
   visual = await post("/api/inspect-visual", visualRequest);
 }
 if (!Array.isArray(visual.results) || visual.results.length !== 1 || visual.results[0]?.status !== "pass" || Number(visual.results[0]?.score) < 80 || !String(visual.results[0]?.reason || "").trim() || (visual.results[0]?.issues || []).length !== 0) throw new Error("GEMINI VISION NOT APPROVED: expected semantic pass with score >=80 and no issues; received " + JSON.stringify(visual.results?.[0] || null));
-console.log("PASS Gemini Vision semantic inspection: score " + visual.results[0].score + ", model " + visual.model);
+console.log("PASS Gemini Vision inspected actual J.A.I. renderer frame: 720x1280; score " + visual.results[0].score + ", model " + visual.model);
 if (ttsFailure) throw new Error("Gemini Vision passed, but Gemini TTS remains unvalidated: " + ttsFailure);
 console.log("GEMINI MEDIA VALIDATION PASSED: TTS and Vision reached real Gemini endpoints through Preview.");
