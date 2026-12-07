@@ -35,5 +35,9 @@ jobs:
           done
           echo "Preview did not become ready in 10 minutes."
           exit 1
+      - name: Install renderer test browser
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
       - name: Exercise Groq/Gemini generation, scene direction, Gemini TTS and Gemini Vision
         run: node tests/real-ai-preview.mjs
