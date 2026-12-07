@@ -48,10 +48,11 @@ try {
   await page.waitForFunction(() => document.querySelector("#stopLocalNarration")?.disabled === false, null, { timeout: 5000 });
   await page.waitForTimeout(1400);
   await page.locator("#stopLocalNarration").click({ force: true });
-  await page.getByText(/Respaldo local listo:/).waitFor({ timeout: 12000 });
-  assert.equal(await page.locator("#downloadNarration").isVisible(), true, "A validated local recording must be downloadable.");
+  await page.waitForFunction(() => document.querySelector("#kokoroStatus")?.textContent.includes("Respaldo local listo:"), null, { timeout: 12000 });
+  assert.equal(await page.locator("#downloadNarration").getAttribute("hidden"), null, "A validated local recording must be downloadable.");
+  assert.match(await page.locator("#downloadNarration").getAttribute("href"), /^blob:/, "The download must point to the locally recorded blob.");
   assert.match(await page.locator("#downloadNarration").getAttribute("download"), /jai-narracion\.(webm|m4a)/, "Local recording must expose its native audio format.");
-  assert.equal(await page.locator("#kokoroAudio").isVisible(), true, "The local recording must be playable in the narration editor.");
+  assert.equal(await page.locator("#kokoroAudio").getAttribute("src")?.startsWith("blob:"), true, "The local recording must be playable in the narration editor.");
   assert.equal(await page.locator("#topic").inputValue(), "", "New sessions must start with an empty topic");
   assert.match(await page.locator("#projects").innerText(), /Todavía no hay proyectos guardados/);
 
