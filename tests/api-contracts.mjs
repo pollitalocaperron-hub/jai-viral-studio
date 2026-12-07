@@ -599,23 +599,26 @@ try {
     assert.ok(calls.every(url => /openalex|api\.groq\.com/.test(url)));
   }
 
-  // If both mocked providers are quota-limited, the API returns a bounded failure without a third provider.
+  // A Groq 429 stops before Gemini; this protects both providers' separate free quotas.
   {
     const calls = [];
     globalThis.fetch = async url => {
       calls.push(String(url));
       if (String(url).includes("api.openalex.org")) return response({ results: [] });
       if (String(url).includes("api.groq.com")) return response({ error: { message: "mock Groq quota" } }, 429);
-      if (String(url).includes("generativelanguage.googleapis.com")) return response({ error: { message: "mock Gemini quota" } }, 429);
+      if (String(url).includes("generativelanguage.googleapis.com")) {
+        throw new Error("Gemini must not be called after Groq reports a free-quota 429.");
+      }
       throw new Error("Unexpected provider in quota fail-closed test: " + url);
     };
     const res = mockResponse();
     await generateHandler({ method: "POST", body: { topic: "Prueba de cuota simulada", duration: "30–45 segundos", platform: "Reels" } }, res);
-    assert.equal(res.statusCode, 502);
+    assert.equal(res.statusCode, 429);
     assert.equal(res.body.providerStatus, 429);
+    assert.equal(res.body.diagnosticCode, "FREE_QUOTA_WAIT");
     assert.equal(calls.filter(url => url.includes("api.groq.com")).length, 1);
-    assert.equal(calls.filter(url => url.includes("generativelanguage.googleapis.com")).length, 1);
-    assert.ok(calls.every(url => /openalex|api\.groq\.com|generativelanguage\.googleapis\.com/.test(url)));
+    assert.equal(calls.filter(url => url.includes("generativelanguage.googleapis.com")).length, 0);
+    assert.ok(calls.every(url => /openalex|api\.groq\.com/.test(url)));
   }
 
   // Four frames over the aggregate encoded-size ceiling must be rejected before Gemini is called.
