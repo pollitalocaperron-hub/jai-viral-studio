@@ -233,6 +233,56 @@ function validateShots(shots, story) {
   return null;
 }
 
+
+function buildLocalFallbackShots(topic, script, story) {
+  const archetypes = [
+    { test: /persona|humano|cliente|usuario|cuerpo|cerebro|salud|equipo|comunidad/i, path: "M 360 330 C 280 330 250 390 250 460 C 250 530 290 570 330 590 L 260 650 C 220 690 205 760 205 850 L 205 900 L 515 900 L 515 850 C 515 760 500 690 460 650 L 390 590 C 430 570 470 530 470 460 C 470 390 440 330 360 330 Z" },
+    { test: /planta|arbol|árbol|hoja|cultivo|flor|bosque|naturaleza|semilla/i, path: "M 345 900 C 350 760 340 650 360 500 C 300 550 230 520 220 440 C 310 410 350 455 365 500 C 370 370 450 300 535 320 C 535 420 470 485 370 520 C 390 650 390 770 400 900 Z" },
+    { test: /agua|lluvia|oceano|océano|mar|rio|río|gota|hidrat|liquido|líquido/i, path: "M 360 300 C 320 390 220 510 220 650 C 220 810 275 910 360 910 C 445 910 500 810 500 650 C 500 510 400 390 360 300 Z" },
+    { test: /libro|lectura|estudio|aprendizaje|educacion|educación|historia|documento|pagina|página/i, path: "M 150 420 C 240 370 310 390 360 445 C 410 390 480 370 570 420 L 570 850 C 480 800 410 825 360 880 C 310 825 240 800 150 850 Z M 360 445 L 360 880" },
+    { test: /telefono|teléfono|movil|móvil|celular|aplicacion|aplicación|digital|tecnologia|tecnología|pantalla|internet/i, path: "M 265 300 C 265 270 290 245 320 245 L 400 245 C 430 245 455 270 455 300 L 455 930 C 455 960 430 985 400 985 L 320 985 C 290 985 265 960 265 930 Z M 300 340 L 420 340 L 420 850 L 300 850 Z" },
+    { test: /grafica|gráfica|datos|estadistica|estadística|ventas|crecimiento|porcentaje|dinero|economia|economía|finanzas|mercado/i, path: "M 190 850 L 190 650 L 270 650 L 270 850 Z M 320 850 L 320 500 L 400 500 L 400 850 Z M 450 850 L 450 350 L 530 350 L 530 850 Z M 160 900 L 560 900 L 560 940 L 160 940 Z" }
+  ];
+  const generic = "M 285 330 L 435 330 L 435 445 C 435 490 500 565 500 690 L 500 835 C 500 895 455 935 395 935 L 325 935 C 265 935 220 895 220 835 L 220 690 C 220 565 285 490 285 445 Z";
+  const sentences = String(script || "").match(/[^.!?]+[.!?]?/g) || [String(script || "")];
+  const palette = ["#E7A65A", "#6E9B87", "#8FA9C4", "#D77B62"];
+  const shots = [];
+  story.forEach((scene, sceneIndex) => {
+    const range = parseRange(scene.time);
+    const source = [topic, scene.objective, scene.teaching_point, scene.visual_proof, scene.visual_subject, scene.visual_action].filter(Boolean).join(" ");
+    const shape = archetypes.find(item => item.test.test(source))?.path || generic;
+    const midpoint = (range.start + range.end) / 2;
+    for (let part = 0; part < 2; part++) {
+      const start = part === 0 ? range.start : midpoint;
+      const end = part === 0 ? midpoint : range.end;
+      const subject = clean(scene.visual_subject || scene.visual || scene.objective || topic, 160) || "Elemento principal del proceso";
+      const action = clean(scene.visual_action || scene.teaching_point || scene.objective, 180) || "El elemento cambia de un estado inicial a un resultado observable";
+      const narration = clean(sentences[(sceneIndex * 2 + part) % sentences.length], 260) || clean(scene.teaching_point || scene.objective, 260);
+      const prompt = "A simplified readable 2D educational vector illustration of " + subject + ", showing " + action + ". Use a large central subject, three separated functional visual layers, clear portrait composition, high contrast palette, consistent geometry and a visible teaching progression. No text, logos or decorative clutter. " + (part ? "Emphasize the resulting state." : "Establish the initial state.");
+      const neutral = { x: 0, y: 0, rotation: 0, scale: 1, opacity: 1 };
+      shots.push({
+        scene_index: sceneIndex, start_seconds: Number(start.toFixed(3)), end_seconds: Number(end.toFixed(3)),
+        narration_segment: narration, subtitle: clean(scene.on_screen_text || scene.teaching_point || subject, 160),
+        subject, visual_state: clean(scene.visual_state || scene.objective, 180),
+        visual_action: action + (part ? "; destaca el resultado" : "; presenta el estado inicial"),
+        visual_prompt_en: prompt,
+        continuity_anchor: "Mantener el mismo sujeto, proporciones, paleta y orientación: " + subject,
+        background_color: "#F2EEE4",
+        layers: [
+          { id: "subject", description: subject + " · símbolo vectorial principal", role: "subject", path_d: shape, fill: palette[(sceneIndex + part) % palette.length], stroke: "#243447", stroke_width: 10, pivot_x: 360, pivot_y: 640 },
+          { id: "context", description: "Base contextual de " + subject, role: "environment", path_d: part ? "M 135 955 L 585 955 L 555 1035 L 165 1035 Z" : "M 125 930 C 230 885 490 885 595 930 L 565 1015 L 155 1015 Z", fill: "#D8E1E8", stroke: "#243447", stroke_width: 8, pivot_x: 360, pivot_y: 990 },
+          { id: "evidence", description: "Indicador del cambio de " + subject, role: "detail", path_d: part ? "M 500 250 L 625 375 L 500 500 L 375 375 Z" : "M 505 260 C 560 260 600 300 600 355 C 600 410 560 450 505 450 C 450 450 410 410 410 355 C 410 300 450 260 505 260 Z", fill: "#F3C969", stroke: "#243447", stroke_width: 8, pivot_x: 500, pivot_y: 375 }
+        ],
+        animation_steps: [
+          { target_id: "subject", action: part ? "Acercar el sujeto para enfatizar el resultado" : "Presentar el sujeto con entrada suave", from_state: "Composición inicial", to_state: "Sujeto destacado", start_progress: 0, end_progress: 0.48, from_transform: neutral, to_transform: { x: part ? 8 : 0, y: part ? -22 : -10, rotation: part ? 2 : 0, scale: part ? 1.08 : 1.04, opacity: 1 } },
+          { target_id: "evidence", action: "Revelar el indicador visual del cambio", from_state: "Evidencia discreta", to_state: "Evidencia visible", start_progress: 0.52, end_progress: 1, from_transform: { x: 0, y: 12, rotation: -4, scale: 0.85, opacity: 0.65 }, to_transform: neutral }
+        ]
+      });
+    }
+  });
+  return shots;
+}
+
 export default async function handler(req, res) {
   if (!applyApiCors(req, res)) return res.status(403).json({ error: "Origen no autorizado." });
   if (req.method === "OPTIONS") return res.status(204).end();
@@ -244,7 +294,7 @@ export default async function handler(req, res) {
   if (!Array.isArray(story) || story.length < 4 || story.length > 5 || story.some(scene => !parseRange(scene?.time))) {
     return res.status(400).json({ error: "Se requiere un storyboard válido de 4 o 5 escenas conceptuales." });
   }
-  if (!Array.isArray(req.body?.shot_plan) && !process.env.GROQ_API_KEY && !process.env.GEMINI_API_KEY) return res.status(503).json({ error: "No hay un proveedor editorial configurado." });
+  // The local vector director is available when no external provider is configured.
 
   const styleProfile = resolveVisualStyleProfile(style_profile_id, topic, script);
   const reusableShotPlan = Array.isArray(shot_plan) ? shot_plan : null;
@@ -269,7 +319,7 @@ export default async function handler(req, res) {
     "Tema: " + topic.trim()
   ].join("\n\n");
 
-  let output = reusableShotPlan ? JSON.stringify({ shots: reusableShotPlan }) : "", provider = reusableShotPlan ? "Plan recuperado (sin IA)" : "", groqFailure = null, geminiFailure = null;
+  let output = reusableShotPlan ? JSON.stringify({ shots: reusableShotPlan }) : "", provider = reusableShotPlan ? "Plan recuperado (sin IA)" : "", groqFailure = null, geminiFailure = null, fallbackMode = false, fallbackReason = null;
   // Groq es el motor primario; Gemini es respaldo solo ante fallos que no sean de cuota.
   // Ante HTTP 429 se pausa para no gastar una segunda cuota gratuita.
   if (!output && process.env.GROQ_API_KEY) {
@@ -329,22 +379,25 @@ export default async function handler(req, res) {
     }
   }
   if (!output) {
-    const quotaFailure = [groqFailure, geminiFailure].find(item => item?.status === 429);
-    const quotaLimited = Boolean(quotaFailure);
-    const retryAfterSeconds = quotaLimited ? Number(quotaFailure?.retryAfterSeconds) || getRetryAfterSeconds(null, quotaFailure?.message) : null;
-    if (retryAfterSeconds) res.setHeader("Retry-After", String(retryAfterSeconds));
-    return res.status(quotaLimited ? 429 : 502).json({
-      error: quotaLimited
-        ? retryAfterSeconds
-          ? "El proveedor gratuito alcanzó un límite temporal e indicó esperar " + retryAfterSeconds + " segundos. El proyecto y el guion se conservan. No se hará una segunda llamada de respaldo que pueda consumir más cuota."
-          : "El proveedor gratuito alcanzó su límite de uso, pero no informó cuándo se renueva. El proyecto y el guion se conservan. No se hará una segunda llamada de respaldo que pueda consumir más cuota."
-        : "Los motores editoriales gratuitos configurados no pudieron completar el plan. No se activó ningún servicio de pago.",
-      diagnosticCode: quotaLimited ? "FREE_QUOTA_WAIT" : "SCENE_DIRECTOR_FAILED",
-      retryAfterSeconds,
-      checkpointPreserved: true,
-      resumeFrom: "editorial_plan",
-      providerFailures: [groqFailure, geminiFailure].filter(Boolean)
-    });
+    fallbackReason = [groqFailure, geminiFailure].some(item => item?.status === 429)
+      ? "free_provider_quota"
+      : (!process.env.GROQ_API_KEY && !process.env.GEMINI_API_KEY ? "no_ai_provider_configured" : "free_provider_unavailable");
+    const localShots = buildLocalFallbackShots(topic, script, story);
+    const localValidationError = validateShots(localShots, story);
+    if (!localValidationError) {
+      output = JSON.stringify({ shots: localShots });
+      provider = "Director vectorial local (sin IA)";
+      fallbackMode = true;
+      console.warn("[JAI][Scene Director] Se activa el modo local gratuito:", fallbackReason);
+    } else {
+      console.error("[JAI][Scene Director] El plan local no superó la validación:", localValidationError);
+      return res.status(502).json({
+        error: "Los proveedores gratuitos no están disponibles y el plan local no superó la validación: " + localValidationError,
+        diagnosticCode: "LOCAL_SCENE_DIRECTOR_INVALID",
+        checkpointPreserved: true,
+        providerFailures: [groqFailure, geminiFailure].filter(Boolean)
+      });
+    }
   }
   const parseDirectorOutput = value => {
     try { return JSON.parse(String(value || "").replace(/^\s*```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "").trim()); }
@@ -426,5 +479,7 @@ export default async function handler(req, res) {
   const sceneReadiness = sceneContracts.map(getSceneReadiness);
   return res.status(200).json({ shots: normalized, scene_contracts: sceneContracts, visual_engine_status: "vector_preview_only", cinematic_ready: sceneReadiness.every(item => item.cinematic_ready), scene_readiness: sceneReadiness, character_bible: characterBible, reusable_rigs: reusableRigs,
     narration_sync_validated: normalized.every(shot => shot.narration_sync.every(event => event.start_seconds >= shot.start_seconds - 0.01 && event.end_seconds <= shot.end_seconds + 0.01)),
-    shot_count: normalized.length, conceptual_scene_count: story.length, provider, style_profile_id: styleProfile.id, style_profile_label: styleProfile.label, animation_plan_validated: true, vector_preview_ready: true, animation_ready: false });
+    shot_count: normalized.length, conceptual_scene_count: story.length, provider, fallback_mode: fallbackMode, fallback_reason: fallbackReason,
+    fallback_notice: fallbackMode ? "Modo de continuidad local gratuito: plan vectorial simbólico y simplificado; no equivale a una dirección generada por IA." : null,
+    style_profile_id: styleProfile.id, style_profile_label: styleProfile.label, animation_plan_validated: true, vector_preview_ready: true, animation_ready: false });
 }
