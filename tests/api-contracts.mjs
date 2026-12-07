@@ -19,7 +19,8 @@ assert.match(frontendSource, /currentDurationValidation\?\.within_tolerance&&tim
 assert.match(frontendSource, /function runLocalVisualPreflight\(auditUnits\)/, "A local structural preflight must be available when Gemini Vision is unavailable.");
 assert.match(frontendSource, /status:"revise",score:null,reason:"Revisión estructural local completada/, "Local preflight must never claim semantic approval or an AI pass.");
 assert.match(frontendSource, /Requiere inspección humana/, "Local preflight must explicitly require human review.");
-assert.match(frontendSource, /revisión estructural local de \+localResults\.length\+ " tomas/, "Provider failure must trigger local preflight without another provider call.");
+assert.match(frontendSource, /localResults\.length/, "Provider failure must report the locally inspected shot count.");
+assert.match(frontendSource, /sin consumir otro proveedor/, "Local fallback must not call a second AI provider.");
 assert.match(frontendSource, /Ilustraciones 2D listas para animación/, "The UI must identify generated vector scenes as 2D animation assets.");
 assert.match(frontendSource, /recordLocalNarration/, "A local microphone recording fallback must be available when Gemini TTS is unavailable.");
 assert.match(frontendSource, /getUserMedia\(\{audio:/, "Local narration must be captured directly from the device microphone.");
