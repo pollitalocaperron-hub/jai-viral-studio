@@ -30,10 +30,19 @@ try {
   console.error("FAIL Gemini TTS (continuing to test Vision independently): " + message);
 }
 const pixelJpeg = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIQAxAAAAF//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABBQJ//8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAgBAwEBPwF//8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAgBAgEBPwF//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQAGPwJ//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPyF//9oADAMBAAIAAwAAABD/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oACAEDAQE/EB//xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oACAECAQE/EB//xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAwE/EB//2Q==";
-const visual = await post("/api/inspect-visual", {
+const visualRequest = {
   topic: "El ciclo del agua: evaporación, condensación y precipitación", script: narrationText,
   images: [{ image_base64: pixelJpeg, subject: "Una gota de agua", state: "Gota de agua visible", action: "La gota permanece visible para inspección", proof: "El fotograma contiene una imagen JPEG para analizar" }]
-});
+};
+let visual;
+try {
+  visual = await post("/api/inspect-visual", visualRequest);
+} catch (error) {
+  if (!/HTTP 503/.test(String(error?.message || error))) throw error;
+  console.warn("Gemini Vision returned HTTP 503; retrying once after a short cooldown (no retry on quota errors).");
+  await new Promise(resolve => setTimeout(resolve, 1000));
+  visual = await post("/api/inspect-visual", visualRequest);
+}
 if (!Array.isArray(visual.results) || visual.results.length !== 1 || !["pass", "revise"].includes(visual.results[0]?.status)) throw new Error("Gemini Vision returned no structured inspection.");
 console.log("PASS Gemini Vision: status " + visual.results[0].status + ", score " + visual.results[0].score + ", model " + visual.model);
 if (ttsFailure) throw new Error("Gemini Vision passed, but Gemini TTS remains unvalidated: " + ttsFailure);
