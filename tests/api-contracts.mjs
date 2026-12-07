@@ -578,25 +578,25 @@ try {
   }
 
 
-  // Groq 429 must activate only the configured Gemini fallback; all provider calls are mocked.
+  // Groq 429 must fail closed without consuming Gemini's separate free quota.
   {
-    const plan = makeValidPlan(), calls = [];
+    const calls = [];
     globalThis.fetch = async (url) => {
       calls.push(String(url));
       if (String(url).includes("api.openalex.org")) return response({ results: [] });
       if (String(url).includes("api.groq.com")) return response({ error: { message: "mock Groq quota" } }, 429);
-      if (String(url).includes("generativelanguage.googleapis.com")) return response({
-        candidates: [{ content: { parts: [{ text: JSON.stringify(plan) }] }, finishReason: "stop" }]
-      });
-      throw new Error("Unexpected provider in mocked fallback test: " + url);
+      if (String(url).includes("generativelanguage.googleapis.com")) {
+        throw new Error("Gemini must not be called after a Groq free-quota 429.");
+      }
+      throw new Error("Unexpected provider in mocked quota guard test: " + url);
     };
     const res = mockResponse();
     await generateHandler({ method: "POST", body: { topic: "Prueba de compatibilidad Groq Gemini", duration: "30–45 segundos", platform: "Reels" } }, res);
-    assert.equal(res.statusCode, 200);
-    assert.match(res.body.provider, /Gemini/);
+    assert.equal(res.statusCode, 429);
+    assert.equal(res.body.diagnosticCode, "FREE_QUOTA_WAIT");
     assert.equal(calls.filter(url => url.includes("api.groq.com")).length, 1);
-    assert.equal(calls.filter(url => url.includes("generativelanguage.googleapis.com")).length, 1);
-    assert.ok(calls.every(url => /openalex|api\.groq\.com|generativelanguage\.googleapis\.com/.test(url)));
+    assert.equal(calls.filter(url => url.includes("generativelanguage.googleapis.com")).length, 0);
+    assert.ok(calls.every(url => /openalex|api\.groq\.com/.test(url)));
   }
 
   // If both mocked providers are quota-limited, the API returns a bounded failure without a third provider.
