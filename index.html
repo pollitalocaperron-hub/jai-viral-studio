@@ -1952,7 +1952,7 @@ $("generateNarration").addEventListener("click",async()=>{
   $("kokoroAudio").src=kokoroAudioUrl;$("kokoroAudio").style.display="block";syncAudioEditControls();
   $("downloadNarration").href=kokoroAudioUrl;$("downloadNarration").hidden=false;scheduleJaiAutosave();
   setPipelineStage("voice",100,"Narración lista · "+kokoroAudioDuration.toFixed(1)+" s","done");$("kokoroStatus").textContent="Narración lista: "+kokoroAudioDuration.toFixed(1)+" segundos · "+(data.provider||"motor gratuito")+". Ya puedes escucharla, descargarla e integrarla en el video final.";setTaskProgress("kokoroStatus",100,"Narración completada · "+kokoroAudioDuration.toFixed(1)+" s");
- }catch(error){jaiLastStageError={status:error?.status||error?.statusCode||null,retryAfterSeconds:error?.retryAfterSeconds||null,code:error?.code||null};$("kokoroStatus").textContent="No se pudo generar la voz: "+(error.message||"error desconocido");setTaskProgress("kokoroStatus",0,"Generación de voz fallida");}
+ }catch(error){jaiLastStageError={status:error?.status||error?.statusCode||null,retryAfterSeconds:error?.retryAfterSeconds||null,code:error?.code||null};$("kokoroStatus").textContent="No se pudo generar la voz: "+(error.message||"error desconocido")+". Puedes usar “Grabar mi voz (respaldo gratuito)” para continuar sin Gemini; el audio quedará en este dispositivo.";setTaskProgress("kokoroStatus",0,"Generación de voz fallida · respaldo local disponible");}
  finally{narrationGenerating=false;button.disabled=false;}
 });
 let localNarrationRecorder=null,localNarrationStream=null,localNarrationChunks=[];
