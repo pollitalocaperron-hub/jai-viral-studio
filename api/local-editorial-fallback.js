@@ -4,7 +4,7 @@ const time = n => Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0");
 export function buildLocalEditorialPlan({ topic, duration = "45–60 segundos", format_mode = "educativo", cta_goal = "follow", cta_custom = "" } = {}) {
   const subject = clean(topic).slice(0, 180);
   if (!subject) throw new Error("Se requiere un tema válido.");
-  const total = /30\s*[-–—]\s*45/.test(String(duration)) ? 36 : 48;
+  const total = 36;
   const segment = total / 4;
   const cta = cta_goal === "share" ? "Comparte este video" : cta_goal === "comment" ? "Comenta tu opinión" : cta_goal === "save" ? "Guarda este video" : cta_goal === "custom" && clean(cta_custom) ? clean(cta_custom).slice(0, 100) : "Síguenos para la siguiente parte";
   const script = "Hoy vamos a ordenar el tema desde una pregunta sencilla: qué queremos comprender y qué información hace falta para responder con precisión. Primero delimitamos el concepto. Separamos lo que sabemos, lo que todavía necesita evidencia y las palabras que pueden tener más de un significado. Después organizamos la explicación en pasos. Cada paso debe aportar una idea nueva y conectarse con el anterior, sin inventar causas, cifras ni resultados. Al final reunimos las piezas y señalamos qué queda pendiente de comprobar. Así obtenemos una base clara para investigar y construir una explicación responsable.";
