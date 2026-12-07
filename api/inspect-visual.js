@@ -64,8 +64,15 @@ Aprueba solo si la imagen comunica correctamente la escena. Si falta evidencia o
     if (!response.ok) {
       const message = data?.error?.message || "Sin detalle del proveedor";
       console.error("[JAI][Visual QA] HTTP", response.status, message.slice(0, 500));
-      return res.status(response.status === 429 ? 429 : 502).json({
-        error: response.status === 429 ? "Se alcanzó el límite gratuito del inspector visual. Inténtalo más tarde." : "Gemini no pudo inspeccionar los fotogramas (HTTP " + response.status + ")."
+      const safeStatus = response.status === 429 ? 429 : response.status === 503 ? 503 : 502;
+      return res.status(safeStatus).json({
+        error: response.status === 429
+          ? "Se alcanzó el límite gratuito del inspector visual. Inténtalo más tarde."
+          : response.status === 503
+            ? "Gemini Vision está temporalmente sobrecargado (HTTP 503). No se ha aprobado ningún fotograma."
+            : "Gemini no pudo inspeccionar los fotogramas (HTTP " + response.status + ").",
+        diagnosticCode: response.status === 429 ? "GEMINI_VISUAL_QUOTA" : response.status === 503 ? "GEMINI_VISUAL_UNAVAILABLE" : "GEMINI_VISUAL_PROVIDER_ERROR",
+        providerStatus: response.status
       });
     }
     const text = data?.candidates?.[0]?.content?.parts?.find(part => typeof part.text === "string")?.text || "";
