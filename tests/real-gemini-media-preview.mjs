@@ -36,6 +36,5 @@ const visual = await post("/api/inspect-visual", {
 });
 if (!Array.isArray(visual.results) || visual.results.length !== 1 || !["pass", "revise"].includes(visual.results[0]?.status)) throw new Error("Gemini Vision returned no structured inspection.");
 console.log("PASS Gemini Vision: status " + visual.results[0].status + ", score " + visual.results[0].score + ", model " + visual.model);
-console.log("PASS Gemini Vision: " + visual.results.length + " structured result(s) from model " + (visual.model || "not reported"));
 if (ttsFailure) throw new Error("Gemini Vision passed, but Gemini TTS remains unvalidated: " + ttsFailure);
 console.log("GEMINI MEDIA VALIDATION PASSED: TTS and Vision reached real Gemini endpoints through Preview.");
