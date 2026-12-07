@@ -13,6 +13,30 @@ function parseRange(value) {
 function clean(value, max = 500) {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
+function getRetryAfterSeconds(response, message = "") {
+  const headers = response?.headers;
+  const parseDuration = value => {
+    const match = String(value || "").trim().match(/^(\d+(?:\.\d+)?)\s*(ms|milliseconds?|s|sec(?:onds?)?|m|min(?:utes?)?|h|hours?)?$/i);
+    if (!match) return null;
+    const amount = Number(match[1]), unit = String(match[2] || "s").toLowerCase();
+    const seconds = /^ms|millisecond/.test(unit) ? amount / 1000 : /^m|min/.test(unit) ? amount * 60 : /^h|hour/.test(unit) ? amount * 3600 : amount;
+    return Number.isFinite(seconds) && seconds > 0 ? Math.max(1, Math.ceil(seconds)) : null;
+  };
+  const retryAfter = headers?.get("retry-after");
+  if (retryAfter) {
+    const seconds = parseDuration(retryAfter);
+    if (seconds) return seconds;
+    const dateSeconds = Math.ceil((Date.parse(retryAfter) - Date.now()) / 1000);
+    if (Number.isFinite(dateSeconds) && dateSeconds > 0) return dateSeconds;
+  }
+  const retryAfterMs = Number(headers?.get("retry-after-ms"));
+  if (Number.isFinite(retryAfterMs) && retryAfterMs > 0) return Math.max(1, Math.ceil(retryAfterMs / 1000));
+  const resets = ["x-ratelimit-reset-requests", "x-ratelimit-reset-tokens", "x-ratelimit-reset"].map(name => parseDuration(headers?.get(name))).filter(Boolean);
+  if (resets.length) return Math.max(...resets);
+  const messageMatch = String(message).match(/(?:retry|try again|in)\s*(?:after|in)?\s*(\d+(?:\.\d+)?)\s*(ms|milliseconds?|s|sec(?:onds?)?|m|min(?:utes?)?)?/i);
+  if (messageMatch) return parseDuration(messageMatch[1] + (messageMatch[2] || "s"));
+  return null;
+}
 function getVectorPathBounds(path) {
   const source = String(path || "").trim();
   const tokens = source.match(/[a-zA-Z]|[-+]?(?:\d*\.)?\d+(?:e[-+]?\d+)?/gi) || [];
@@ -262,13 +286,14 @@ export default async function handler(req, res) {
       if (!response.ok) {
         const error = new Error(data?.error?.message || "Groq HTTP " + response.status);
         error.status = response.status;
+        error.retryAfterSeconds = getRetryAfterSeconds(response, error.message);
         throw error;
       }
       output = data.choices?.[0]?.message?.content || "";
       if (!output) throw new Error("Groq respondió sin contenido.");
       provider = "Groq GPT-OSS 120B";
     } catch (error) {
-      groqFailure = { status: Number(error?.status || 0), message: String(error?.message || "Error de Groq").slice(0, 260) };
+      groqFailure = { status: Number(error?.status || 0), message: String(error?.message || "Error de Groq").slice(0, 260), retryAfterSeconds: Number(error?.retryAfterSeconds) || null };
       console.warn(groqFailure.status === 429 ? "[JAI][Scene Director] Cuota de Groq limitada; se pausa sin activar otro proveedor:" : "[JAI][Scene Director] Groq no disponible; se evalúa el respaldo gratuito:", groqFailure.message);
     }
   }
@@ -292,28 +317,31 @@ export default async function handler(req, res) {
       if (!response.ok) {
         const error = new Error(data?.error?.message || "Gemini HTTP " + response.status);
         error.status = response.status;
+        error.retryAfterSeconds = getRetryAfterSeconds(response, error.message);
         throw error;
       }
       output = data.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "";
       if (!output) throw new Error("Gemini respondió sin contenido.");
       provider = "Gemini 3.8 Flash";
     } catch (error) {
-      geminiFailure = { status: Number(error?.status || 0), message: String(error?.message || "Error de Gemini").slice(0, 260) };
+      geminiFailure = { status: Number(error?.status || 0), message: String(error?.message || "Error de Gemini").slice(0, 260), retryAfterSeconds: Number(error?.retryAfterSeconds) || null };
       console.error("[JAI][Scene Director] El respaldo gratuito tampoco está disponible:", geminiFailure.message);
     }
   }
   if (!output) {
     const quotaFailure = [groqFailure, geminiFailure].find(item => item?.status === 429);
     const quotaLimited = Boolean(quotaFailure);
-    const retryMatch = String(quotaFailure?.message || "").match(/(?:retry|try again|in)\s*(?:after|in)?\s*(\d+(?:\.\d+)?)\s*s/i);
-    const retryAfterSeconds = quotaLimited ? Math.max(5, Math.min(90, Math.ceil(Number(retryMatch?.[1] || 30)))) : null;
-    if (quotaLimited) res.setHeader("Retry-After", String(retryAfterSeconds));
+    const retryAfterSeconds = quotaLimited ? Number(quotaFailure?.retryAfterSeconds) || getRetryAfterSeconds(null, quotaFailure?.message) : null;
+    if (retryAfterSeconds) res.setHeader("Retry-After", String(retryAfterSeconds));
     return res.status(quotaLimited ? 429 : 502).json({
       error: quotaLimited
-        ? "Límite temporal del proveedor gratuito. El proyecto y el guion se conservan; espera antes de reintentar. No se hará una segunda llamada de respaldo que pueda consumir más cuota."
+        ? retryAfterSeconds
+          ? "El proveedor gratuito alcanzó un límite temporal e indicó esperar " + retryAfterSeconds + " segundos. El proyecto y el guion se conservan. No se hará una segunda llamada de respaldo que pueda consumir más cuota."
+          : "El proveedor gratuito alcanzó su límite de uso, pero no informó cuándo se renueva. El proyecto y el guion se conservan. No se hará una segunda llamada de respaldo que pueda consumir más cuota."
         : "Los motores editoriales gratuitos configurados no pudieron completar el plan. No se activó ningún servicio de pago.",
       diagnosticCode: quotaLimited ? "FREE_QUOTA_WAIT" : "SCENE_DIRECTOR_FAILED",
       retryAfterSeconds,
+      checkpointPreserved: true,
       resumeFrom: "editorial_plan",
       providerFailures: [groqFailure, geminiFailure].filter(Boolean)
     });
@@ -337,6 +365,7 @@ export default async function handler(req, res) {
       if (!response.ok) {
         const error = new Error(data?.error?.message || "Gemini HTTP " + response.status);
         error.status = response.status;
+        error.retryAfterSeconds = getRetryAfterSeconds(response, error.message);
         throw error;
       }
       output = data.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "";
@@ -351,7 +380,9 @@ export default async function handler(req, res) {
         return res.status(429).json({
           error: "El plan de Groq necesitaba reparación y el motor gratuito Gemini alcanzó su cuota temporal. No se realizará ningún cobro; conserva tu proyecto y vuelve a intentarlo cuando se renueve la cuota.",
           diagnosticCode: "FREE_QUOTA_EXHAUSTED",
-          providerFailures: [groqFailure, { status: fallbackStatus, message: fallbackMessage }].filter(Boolean)
+          retryAfterSeconds: Number(error?.retryAfterSeconds) || null,
+          checkpointPreserved: true,
+          providerFailures: [groqFailure, { status: fallbackStatus, message: fallbackMessage, retryAfterSeconds: Number(error?.retryAfterSeconds) || null }].filter(Boolean)
         });
       }
       return res.status(502).json({
