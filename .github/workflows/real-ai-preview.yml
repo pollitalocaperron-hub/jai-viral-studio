@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   real-ai-preview:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
       JAI_PREVIEW_URL: https://jai-viral-studio-git-jai-build-production-check-744557-jai-cc19.vercel.app
