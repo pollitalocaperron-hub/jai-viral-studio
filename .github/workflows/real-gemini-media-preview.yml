@@ -31,5 +31,9 @@ jobs:
             sleep 20
           done
           echo "Preview unavailable."; exit 1
+      - name: Install renderer test browser
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
       - name: Exercise Gemini TTS and Gemini Vision (no Groq calls)
         run: node tests/real-gemini-media-preview.mjs
