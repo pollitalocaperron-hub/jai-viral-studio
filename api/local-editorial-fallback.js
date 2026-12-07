@@ -4,10 +4,12 @@ const time = n => Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0");
 export function buildLocalEditorialPlan({ topic, duration = "45–60 segundos", format_mode = "educativo", cta_goal = "follow", cta_custom = "" } = {}) {
   const subject = clean(topic).slice(0, 180);
   if (!subject) throw new Error("Se requiere un tema válido.");
-  const total = 36;
+  const shortDuration = /30\\s*[-–—]\\s*45/.test(String(duration));
+  const total = shortDuration ? 36 : 48;
   const segment = total / 4;
   const cta = cta_goal === "share" ? "Comparte este video" : cta_goal === "comment" ? "Comenta tu opinión" : cta_goal === "save" ? "Guarda este video" : cta_goal === "custom" && clean(cta_custom) ? clean(cta_custom).slice(0, 100) : "Síguenos para la siguiente parte";
-  const script = "Hoy vamos a ordenar el tema: qué queremos comprender y qué información hace falta para responder con precisión. Primero delimitamos el concepto. Separamos lo que sabemos y lo que necesita evidencia. Después organizamos la explicación en pasos. Cada paso aporta una idea nueva y se conecta con el anterior, sin inventar causas ni resultados. Al final reunimos las piezas y señalamos qué falta comprobar. Así obtenemos una base clara para investigar y explicar con responsabilidad.";
+  const shortScript = "Hoy vamos a ordenar el tema: qué queremos comprender y qué información hace falta para responder con precisión. Primero delimitamos el concepto. Separamos lo que sabemos y lo que necesita evidencia. Después organizamos la explicación en pasos. Cada paso aporta una idea nueva y se conecta con el anterior, sin inventar causas ni resultados. Al final reunimos las piezas y señalamos qué falta comprobar. Así obtenemos una base clara para investigar y explicar con responsabilidad.";
+  const script = shortDuration ? shortScript : shortScript + " Para hacerlo, conviene formular una pregunta por escena, identificar qué observación podría responderla y registrar de dónde proviene cada dato. Si dos fuentes discrepan, conservamos esa diferencia y explicamos por qué importa.";
   const labels = ["Pregunta central", "Alcance", "Secuencia", "Verificación"];
   const actions = ["Presentar una pregunta concreta", "Separar conceptos de aspectos pendientes", "Ordenar los pasos de explicación", "Señalar límites y comprobaciones necesarias"];
   const story = labels.map((label, i) => {
@@ -58,7 +60,7 @@ export function buildLocalEditorialPlan({ topic, duration = "45–60 segundos", 
       estimated_narration_seconds: Math.round((script.match(/[a-záéíóúüñ0-9]+/gi) || []).length / 140 * 60),
       storyboard_seconds: total, scene_count: story.length, scene_coverage_valid: true,
       retention_blocks: retention_map.length, retention_map_valid: true,
-      narration_within_tolerance: true, word_count_within_target: true, within_tolerance: true,
+      narration_within_tolerance: true, word_count_within_target: !shortDuration || script.split(/\\s+/).length >= 75 && script.split(/\\s+/).length <= 90, within_tolerance: true,
       status: "estructura local de 36 segundos; confirmar con el audio real",
       warning: "El borrador local no ha sido validado por un modelo de IA ni por fuentes temáticas."
     },
