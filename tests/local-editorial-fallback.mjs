@@ -15,5 +15,10 @@ assert.ok(plan.editorial_warnings.some(item => /sin Groq ni Gemini/.test(item.re
 assert.ok(plan.editorial_warnings.some(item => /fuentes verificadas/.test(item.reason)));
 assert.ok(plan.script.split(/\s+/).length >= 75);
 assert.ok(plan.script.split(/\s+/).length <= 90);
+const longPlan = buildLocalEditorialPlan({ topic: "Historia de la imprenta", duration: "45–60 segundos" });
+assert.equal(longPlan.duration_validation.storyboard_seconds, 48);
+assert.equal(longPlan.story[3].time, "0:36 - 0:48");
+assert.equal(longPlan.duration_validation.within_tolerance, true);
+assert.ok(longPlan.script.split(/\s+/).length >= 100);
 assert.throws(() => buildLocalEditorialPlan({ topic: " " }), /tema válido/);
 console.log("PASS: local editorial fallback produces a clearly labeled, structured, non-factual draft without provider access.");
