@@ -522,7 +522,9 @@ async function designAnimationShots(internal=false){
    const actions=document.createElement("p");actions.textContent="Transformaciones: "+shot.animation_steps.map(step=>step.action+" ("+step.target_id+")").join(" → ");card.appendChild(actions);
    root.appendChild(card);
   });
-  $("directScenesStatus").textContent="Contrato de "+currentSceneContracts.length+" tomas recibido. Estado: "+(data.visual_engine_status||"sin clasificar")+". El director actual produce geometría vectorial y previsualizaciones; todavía no genera metraje cinematográfico ni imágenes CGI. No se marcará como producción final.";
+  $("directScenesStatus").textContent=data.fallback_mode
+   ?"Modo de continuidad local gratuito: "+currentSceneContracts.length+" tomas vectoriales simplificadas. "+(data.fallback_notice||"La dirección IA se podrá utilizar cuando vuelva a estar disponible.")
+   :"Contrato de "+currentSceneContracts.length+" tomas recibido. Estado: "+(data.visual_engine_status||"sin clasificar")+". El director actual produce geometría vectorial y previsualizaciones; todavía no genera metraje cinematográfico ni imágenes CGI. No se marcará como producción final.";
   setTaskProgress("directScenesStatus",100,"Contrato técnico validado · previsualización vectorial, no final");
   scheduleJaiAutosave();
   return true;
