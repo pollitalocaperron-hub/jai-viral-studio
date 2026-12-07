@@ -44,7 +44,7 @@ if (shots.vector_preview_ready !== true || !Array.isArray(shots.shots) || shots.
   throw new Error("Scene director did not return a complete vector shot plan.");
 }
 if (shots.fallback_mode || !String(shots.provider || "").startsWith("Groq")) {
-  throw new Error("GROQ SCENE DIRECTION NOT VALIDATED: expected a real Groq-generated plan; received provider=" + (shots.provider || "unknown") + ", fallback=" + Boolean(shots.fallback_mode) + ", reason=" + (shots.fallback_reason || "none"));
+  throw new Error("GROQ SCENE DIRECTION NOT VALIDATED: expected a real Groq-generated plan; received provider=" + (shots.provider || "unknown") + ", fallback=" + Boolean(shots.fallback_mode) + ", reason=" + (shots.fallback_reason || "none") + ", provider_failures=" + JSON.stringify(shots.provider_failures || []));
 }
 console.log("PASS real Groq scene direction: " + shots.provider + "; " + shots.shots.length + " vector shots");
 const voice = await post("/api/narrate", { text: plan.script, voice: "Kore" });
