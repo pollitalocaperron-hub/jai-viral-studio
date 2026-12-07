@@ -39,5 +39,5 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           npx playwright install --with-deps chromium
-      - name: Exercise Groq/Gemini generation, scene direction, Gemini TTS and Gemini Vision
+      - name: Exercise Groq scene direction independently (no Gemini or generation calls)
         run: node tests/real-ai-preview.mjs
