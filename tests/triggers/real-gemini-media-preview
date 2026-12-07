@@ -1,1 +1,2 @@
 Run isolated Gemini TTS and Vision validation on Vercel Preview only. Stop on quota or billing warnings.
+Retry isolated Gemini TTS and Vision after extending TTS request timeout; one Vision retry allowed only for HTTP 503.
