@@ -438,11 +438,23 @@ export default async function handler(req, res) {
           providerFailures: [groqFailure, { status: fallbackStatus, message: fallbackMessage, retryAfterSeconds: Number(error?.retryAfterSeconds) || null }].filter(Boolean)
         });
       }
-      return res.status(502).json({
-        error: "El plan vectorial no superó la validación: " + validationError + ". El respaldo gratuito no pudo repararlo; no se exportará una animación incompleta.",
-        diagnosticCode: "SCENE_DIRECTOR_FALLBACK_FAILED",
-        providerFailures: [groqFailure, { status: fallbackStatus, message: fallbackMessage }].filter(Boolean)
-      });
+      const localShots = buildLocalFallbackShots(topic, script, story);
+      const localValidationError = validateShots(localShots, story);
+      if (localValidationError) {
+        return res.status(502).json({
+          error: "El plan vectorial no superó la validación y el respaldo local tampoco: " + localValidationError + ". No se exportará una animación incompleta.",
+          diagnosticCode: "SCENE_DIRECTOR_FALLBACK_FAILED",
+          providerFailures: [groqFailure, { status: fallbackStatus, message: fallbackMessage }].filter(Boolean)
+        });
+      }
+      output = JSON.stringify({ shots: localShots });
+      parsed = parseDirectorOutput(output);
+      validationError = validateShots(parsed?.shots, story);
+      provider = "Director vectorial local (sin IA)";
+      fallbackMode = true;
+      fallbackReason = "provider_repair_unavailable";
+      geminiFailure = { status: fallbackStatus, message: fallbackMessage };
+      console.warn("[JAI][Scene Director] Se activa el plan local validado tras fallar la reparación IA:", fallbackMessage);
     }
   }
   if (!parsed) return res.status(502).json({ error: "El director de escenas no devolvió JSON válido.", diagnosticCode: "SCENE_DIRECTOR_INVALID_JSON" });
@@ -481,5 +493,6 @@ export default async function handler(req, res) {
     narration_sync_validated: normalized.every(shot => shot.narration_sync.every(event => event.start_seconds >= shot.start_seconds - 0.01 && event.end_seconds <= shot.end_seconds + 0.01)),
     shot_count: normalized.length, conceptual_scene_count: story.length, provider, fallback_mode: fallbackMode, fallback_reason: fallbackReason,
     fallback_notice: fallbackMode ? "Modo de continuidad local gratuito: plan vectorial simbólico y simplificado; no equivale a una dirección generada por IA." : null,
-    style_profile_id: styleProfile.id, style_profile_label: styleProfile.label, animation_plan_validated: true, vector_preview_ready: true, animation_ready: false });
+    style_profile_id: styleProfile.id, style_profile_label: styleProfile.label, animation_plan_validated: true, vector_preview_ready: true, animation_ready: false,
+    provider_failures: [groqFailure, geminiFailure].filter(Boolean) });
 }
