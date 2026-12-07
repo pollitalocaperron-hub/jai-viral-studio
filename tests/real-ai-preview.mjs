@@ -31,6 +31,7 @@ if (plan.clarification_required) throw new Error("Generation requires clarificat
 if (typeof plan.script !== "string" || !plan.script.trim() || !Array.isArray(plan.story) || plan.story.length < 4 || !Array.isArray(plan.retention_map)) {
   throw new Error("Generation response is missing a usable script, storyboard, or retention map.");
 }
+console.log("GENERATION provider: " + (plan.provider || "not reported") + "; fallback=" + Boolean(plan.fallback_mode || plan.fallback_reason));
 console.log("PASS generation: script + " + plan.story.length + " scenes + retention map");
 const shots = await post("/api/direct-scenes", {
   topic: "El ciclo del agua: evaporación, condensación y precipitación",
@@ -41,10 +42,10 @@ const shots = await post("/api/direct-scenes", {
 if (shots.vector_preview_ready !== true || !Array.isArray(shots.shots) || shots.shots.length < plan.story.length * 2) {
   throw new Error("Scene director did not return a complete vector shot plan.");
 }
-console.log("PASS scene direction: " + shots.shots.length + " vector shots");
+console.log((shots.fallback_mode ? "FALLBACK scene direction (not AI): " + shots.provider + "; reason=" + shots.fallback_reason : "PASS real scene direction: " + shots.provider) + "; " + shots.shots.length + " vector shots");
 const voice = await post("/api/narrate", { text: plan.script, voice: "Kore" });
 if (typeof voice.audioBase64 !== "string" || voice.audioBase64.length < 1000) throw new Error("Gemini TTS returned no usable audio payload.");
-console.log("PASS narration: Gemini returned " + voice.audioBase64.length + " base64 characters");
+console.log("PASS narration: Gemini returned " + voice.audioBase64.length + " base64 characters; model=" + (voice.model || voice.provider || voice.mimeType || "not reported"));
 const pixelJpeg = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIQAxAAAAF//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABBQJ//8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAgBAwEBPwF//8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAgBAgEBPwF//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQAGPwJ//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPyF//9oADAMBAAIAAwAAABD/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oACAEDAQE/EB//xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oACAECAQE/EB//xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAwE/EB//2Q==";
 const visual = await post("/api/inspect-visual", {
   topic: "El ciclo del agua: evaporación, condensación y precipitación",
