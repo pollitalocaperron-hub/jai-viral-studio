@@ -711,7 +711,7 @@ try {
     assert.equal(res.body.fallback_mode, true);
     assert.equal(res.body.fallback_reason, "no_ai_provider_configured");
     assert.equal(res.body.duration_validation.storyboard_seconds, 48);
-    assert.equal(calls.filter(url => /api\\.groq\\.com|generativelanguage/.test(url)).length, 0);
+    assert.equal(calls.filter(url => url.includes("api.groq.com") || url.includes("generativelanguage.googleapis.com")).length, 0);
     process.env.GROQ_API_KEY = "test-groq-key";
     process.env.GEMINI_API_KEY = "test-gemini-key";
   }
