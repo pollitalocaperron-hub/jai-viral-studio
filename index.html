@@ -496,7 +496,7 @@ async function designAnimationShots(internal=false){
  try{
   const response=await fetch(jaiApiUrl("/api/direct-scenes"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({topic:currentTopic,script:currentPlanData.script,story:currentScenes,retention_map:currentRetentionMap,style_profile_id:currentVisualStyleProfileId,shot_plan:Array.isArray(currentShotPlan)&&currentShotPlan.length?currentShotPlan:null}),signal:AbortSignal.timeout(55000)});
   const data=await readJsonResponse(response,"Director vectorial de escenas");
-  if(!response.ok){if(response.status===429){const retryAfterSeconds=Math.max(5,Math.min(90,Number(data.retryAfterSeconds)||Number(response.headers.get("Retry-After"))||30));throw Object.assign(new Error("Límite temporal del motor gratuito (429). Proyecto guardado; reanuda en aproximadamente "+retryAfterSeconds+" segundos. No se repetirá la llamada automáticamente."),{status:429,retryAfterSeconds});}throw Object.assign(new Error(data.error||"No se pudo diseñar la secuencia de tomas."),{status:response.status});}
+  if(!response.ok){if(response.status===429){const retryHint=Number(data.retryAfterSeconds)||Number(response.headers.get("Retry-After"));const retryAfterSeconds=Number.isFinite(retryHint)&&retryHint>0?Math.ceil(retryHint):null;const waitMessage=retryAfterSeconds?"El proveedor indicó esperar "+retryAfterSeconds+" segundos.":"El proveedor no informó cuándo se renueva su cuota; no es posible estimar el tiempo de espera.";throw Object.assign(new Error("Límite temporal del motor gratuito (429). "+waitMessage+" El proyecto y el guion se conservan; no se repetirá la llamada automáticamente."),{status:429,retryAfterSeconds});}throw Object.assign(new Error(data.error||"No se pudo diseñar la secuencia de tomas."),{status:response.status});}
   if(data.vector_preview_ready!==true||!Array.isArray(data.shots)||data.shots.length<currentScenes.length*2)throw new Error("El motor activo no devolvió un plan completo de capas vectoriales independientes.");
   const validShots=data.shots.every(shot=>
    Array.isArray(shot.layers)&&shot.layers.length>=3&&
@@ -529,6 +529,7 @@ async function designAnimationShots(internal=false){
  }catch(error){
   jaiLastStageError={status:error?.status||error?.statusCode||null,retryAfterSeconds:error?.retryAfterSeconds||null,code:error?.code||null};
   $("directScenesStatus").textContent="No se pudo completar el diseño vectorial: "+error.message;
+  scheduleJaiAutosave();
   return false;
  }finally{shotPlanningInProgress=false;button.disabled=false;$("makeVisuals").disabled=false;}
 }
