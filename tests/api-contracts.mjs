@@ -772,6 +772,30 @@ try {
     assert.equal(providerCalls, 0);
   }
 
+  // If Groq returns invalid geometry and Gemini repair is temporarily unavailable (non-quota),
+  // use the already validated local director rather than failing the whole production flow.
+  {
+    const story = makeValidPlan().story;
+    const calls = [];
+    globalThis.fetch = async url => {
+      calls.push(String(url));
+      if (String(url).includes("api.groq.com")) return response({ choices: [{ message: { content: JSON.stringify({ shots: [{ scene_index: 0 }] }) } }] });
+      if (String(url).includes("generativelanguage.googleapis.com")) return response({ error: { message: "Temporary repair outage" } }, 503);
+      throw new Error("Unexpected provider in local repair fallback test: " + url);
+    };
+    const res = mockResponse();
+    await directScenesHandler({ method: "POST", body: { topic: "Proceso de prueba", script: "Una explicación breve del proceso y su resultado.", story, retention_map: [] } }, res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.fallback_mode, true);
+    assert.equal(res.body.fallback_reason, "provider_repair_unavailable");
+    assert.equal(res.body.provider, "Director vectorial local (sin IA)");
+    assert.equal(res.body.animation_plan_validated, true);
+    assert.equal(res.body.vector_preview_ready, true);
+    assert.equal(res.body.animation_ready, false);
+    assert.ok(res.body.provider_failures.some(item => item.status === 503));
+    assert.equal(calls.length, 2);
+  }
+
   console.log("PASS: editorial generation contract, chronology validation, narration validation/PCM response, and fail-closed visual audit contracts.");
 } finally {
   globalThis.fetch = originalFetch;
