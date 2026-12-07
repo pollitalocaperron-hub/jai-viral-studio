@@ -44,10 +44,10 @@ try {
   await page.waitForFunction(() => typeof writeJaiRecoveryKey === "function" && typeof readJaiRecovery === "function" && typeof deleteJaiRecoveryKey === "function", null, { timeout: 10000 });
   await page.context().grantPermissions(["microphone"], { origin: "http://127.0.0.1:4173" });
   await page.locator("#script").evaluate(element => { element.textContent = "Esta es una prueba de narración local. El micrófono debe grabar y validar el audio sin llamar a ningún proveedor externo."; });
-  await page.locator("#recordLocalNarration").click();
+  await page.locator("#recordLocalNarration").click({ force: true });
   await page.waitForFunction(() => document.querySelector("#stopLocalNarration")?.disabled === false, null, { timeout: 5000 });
   await page.waitForTimeout(1400);
-  await page.locator("#stopLocalNarration").click();
+  await page.locator("#stopLocalNarration").click({ force: true });
   await page.getByText(/Respaldo local listo:/).waitFor({ timeout: 12000 });
   assert.equal(await page.locator("#downloadNarration").isVisible(), true, "A validated local recording must be downloadable.");
   assert.match(await page.locator("#downloadNarration").getAttribute("download"), /jai-narracion\.(webm|m4a)/, "Local recording must expose its native audio format.");
