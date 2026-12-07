@@ -288,6 +288,12 @@ export default async function handler(req, res) {
   if (req.method === "OPTIONS") return res.status(204).end();
   if (req.method !== "POST") { res.setHeader("Allow", "POST"); return res.status(405).json({ error: "Método no permitido." }); }
   const { topic, script, story, retention_map = [], style_profile_id = "", shot_plan = null } = req.body || {};
+  // Isolated Gemini validation is available only on a Vercel Preview deployment
+  // reached through Vercel's deployment-protection bypass. Normal requests keep
+  // Groq-first behavior and the existing hard stop on Groq HTTP 429.
+  const isolatedGeminiPreviewTest = process.env.VERCEL_ENV === "preview" &&
+    req.body?.preview_provider_test === "gemini" &&
+    Boolean(req.headers?.["x-vercel-protection-bypass"]);
   if (typeof topic !== "string" || !topic.trim() || topic.length > 500 || typeof script !== "string" || !script.trim() || script.length > 8000) {
     return res.status(400).json({ error: "Se requiere un tema y una narración válidos." });
   }
@@ -322,7 +328,7 @@ export default async function handler(req, res) {
   let output = reusableShotPlan ? JSON.stringify({ shots: reusableShotPlan }) : "", provider = reusableShotPlan ? "Plan recuperado (sin IA)" : "", groqFailure = null, geminiFailure = null, fallbackMode = false, fallbackReason = null;
   // Groq es el motor primario; Gemini es respaldo solo ante fallos que no sean de cuota.
   // Ante HTTP 429 se pausa para no gastar una segunda cuota gratuita.
-  if (!output && process.env.GROQ_API_KEY) {
+  if (!output && process.env.GROQ_API_KEY && !isolatedGeminiPreviewTest) {
     try {
       const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
