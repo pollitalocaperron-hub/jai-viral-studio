@@ -43,7 +43,7 @@ try {
   await new Promise(resolve => setTimeout(resolve, 1000));
   visual = await post("/api/inspect-visual", visualRequest);
 }
-if (!Array.isArray(visual.results) || visual.results.length !== 1 || !["pass", "revise"].includes(visual.results[0]?.status)) throw new Error("Gemini Vision returned no structured inspection.");
-console.log("PASS Gemini Vision: status " + visual.results[0].status + ", score " + visual.results[0].score + ", model " + visual.model);
+if (!Array.isArray(visual.results) || visual.results.length !== 1 || visual.results[0]?.status !== "pass" || Number(visual.results[0]?.score) < 80 || !String(visual.results[0]?.reason || "").trim() || (visual.results[0]?.issues || []).length !== 0) throw new Error("GEMINI VISION NOT APPROVED: expected semantic pass with score >=80 and no issues; received " + JSON.stringify(visual.results?.[0] || null));
+console.log("PASS Gemini Vision semantic inspection: score " + visual.results[0].score + ", model " + visual.model);
 if (ttsFailure) throw new Error("Gemini Vision passed, but Gemini TTS remains unvalidated: " + ttsFailure);
 console.log("GEMINI MEDIA VALIDATION PASSED: TTS and Vision reached real Gemini endpoints through Preview.");
