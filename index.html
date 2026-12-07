@@ -665,7 +665,7 @@ async function inspectVisuals(internal=false){
  }catch(error){
   jaiLastStageError={status:error?.status||error?.statusCode||null,retryAfterSeconds:error?.retryAfterSeconds||null,code:error?.code||null};
   const localResults=runLocalVisualPreflight(auditUnits);
-  localResults.forEach((item,index)=>{if(!visualAuditResults[index]||visualAuditResults[index].status!=="pass")visualAuditResults[index]=item;});
+  localResults.forEach((item,index)=>{if(!visualAuditResults[index])visualAuditResults[index]=item;});
   const quota=error?.status===429||error?.statusCode===429;
   setPipelineStage("audit",0,"Preflight local listo; aprobación humana pendiente","error");
   $("visualAuditStatus").textContent=(quota?"Gemini alcanzó su límite gratuito. ":"No se pudo completar la inspección IA. ")+"Se ejecutó una revisión estructural local de "+localResults.length+" tomas, sin consumir otro proveedor. Esta revisión no confirma que las imágenes representen correctamente el tema: revisa cada toma y apruébala manualmente solo si su contenido es correcto.";
