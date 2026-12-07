@@ -433,63 +433,59 @@ try {
 
   }
 
-  // A Groq quota response must pause immediately instead of spending another provider's quota.
+  // A Groq quota response activates the validated local director and never calls Gemini.
   {
     const calls = [];
     globalThis.fetch = async url => {
       calls.push(String(url));
       if (String(url).includes("api.groq.com")) return response({ error: { message: "Please try again in 8s" } }, 429);
-      throw new Error("A quota-limited request must not call another provider: " + url);
+      throw new Error("Local quota fallback must not call another provider: " + url);
     };
     const res = mockResponse();
-    await directScenesHandler({ method: "POST", body: { topic: "Proceso de prueba", script: "Una narración breve.", story: makeValidPlan().story, retention_map: [] } }, res);
-    assert.equal(res.statusCode, 429);
-    assert.equal(res.body.diagnosticCode, "FREE_QUOTA_WAIT");
-    assert.equal(res.body.retryAfterSeconds, 8);
-    assert.equal(res.headers["Retry-After"], "8");
-    assert.equal(calls.length, 1, "Quota waits must not trigger a second paid or free-provider call");
+    await directScenesHandler({ method: "POST", body: { topic: "Proceso de prueba", script: "La materia cambia durante el proceso. El resultado final conserva sus propiedades.", story: makeValidPlan().story, retention_map: [] } }, res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.fallback_mode, true);
+    assert.equal(res.body.fallback_reason, "free_provider_quota");
+    assert.equal(res.body.provider, "Director vectorial local (sin IA)");
+    assert.equal(res.body.shot_count, 8);
+    assert.equal(res.body.animation_plan_validated, true);
+    assert.equal(res.body.vector_preview_ready, true);
+    assert.equal(res.body.animation_ready, false);
+    assert.equal(calls.length, 1, "A Groq quota response must not consume Gemini quota");
   }
 
-  // Honor the provider's explicit rate-limit reset header instead of guessing a retry window.
+  // A Gemini quota response also activates local mode after one non-quota Groq failure.
   {
+    const calls = [];
     globalThis.fetch = async url => {
-      if (String(url).includes("api.groq.com")) return response({ error: { message: "Rate limit reached" } }, 429, { "x-ratelimit-reset-requests": "12s" });
-      throw new Error("A quota-limited request must not call another provider: " + url);
-    };
-    const res = mockResponse();
-    await directScenesHandler({ method: "POST", body: { topic: "Proceso de prueba", script: "Una narración breve.", story: makeValidPlan().story, retention_map: [] } }, res);
-    assert.equal(res.statusCode, 429);
-    assert.equal(res.body.retryAfterSeconds, 12);
-    assert.equal(res.headers["Retry-After"], "12");
-    assert.equal(res.body.checkpointPreserved, true);
-  }
-
-  // Never invent a 30-second reset when the provider supplies no reset hint.
-  {
-    globalThis.fetch = async url => {
-      if (String(url).includes("api.groq.com")) return response({ error: { message: "Rate limit reached" } }, 429);
-      throw new Error("A quota-limited request must not call another provider: " + url);
-    };
-    const res = mockResponse();
-    await directScenesHandler({ method: "POST", body: { topic: "Proceso de prueba", script: "Una narración breve.", story: makeValidPlan().story, retention_map: [] } }, res);
-    assert.equal(res.statusCode, 429);
-    assert.equal(res.body.retryAfterSeconds, null);
-    assert.equal(res.headers["Retry-After"], undefined);
-    assert.match(res.body.error, /no informó cuándo se renueva/);
-  }
-
-  // If all configured free-tier providers are quota-limited, fail closed without paid-provider escalation.
-  {
-    globalThis.fetch = async url => {
-      if (String(url).includes("api.groq.com")) return response({ error: { message: "Rate limit reached" } }, 429);
+      calls.push(String(url));
+      if (String(url).includes("api.groq.com")) return response({ error: { message: "Temporary outage" } }, 503);
       if (String(url).includes("generativelanguage.googleapis.com")) return response({ error: { message: "Quota exceeded" } }, 429);
-      throw new Error("Unexpected paid or unknown provider call: " + url);
+      throw new Error("Unexpected provider call: " + url);
     };
     const res = mockResponse();
-    await directScenesHandler({ method: "POST", body: { topic: "Proceso de prueba", script: "Una narración breve.", story: makeValidPlan().story, retention_map: [] } }, res);
-    assert.equal(res.statusCode, 429);
-    assert.equal(res.body.diagnosticCode, "FREE_QUOTA_WAIT");
-    assert.match(res.body.error, /No se hará una segunda llamada/);
+    await directScenesHandler({ method: "POST", body: { topic: "Proceso de prueba", script: "El proceso transforma el material en un resultado.", story: makeValidPlan().story } }, res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.fallback_mode, true);
+    assert.equal(res.body.fallback_reason, "free_provider_quota");
+    assert.equal(res.body.shot_count, 8);
+    assert.equal(calls.length, 2);
+  }
+
+  // The local director remains available with no provider keys and makes no network calls.
+  {
+    const savedGroq = process.env.GROQ_API_KEY, savedGemini = process.env.GEMINI_API_KEY;
+    delete process.env.GROQ_API_KEY;
+    delete process.env.GEMINI_API_KEY;
+    globalThis.fetch = async () => { throw new Error("No-key local director must not make network calls"); };
+    const res = mockResponse();
+    await directScenesHandler({ method: "POST", body: { topic: "Proceso sin proveedor", script: "Una explicación local sin llamadas externas.", story: makeValidPlan().story } }, res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.fallback_mode, true);
+    assert.equal(res.body.fallback_reason, "no_ai_provider_configured");
+    assert.equal(res.body.shot_count, 8);
+    if (savedGroq === undefined) delete process.env.GROQ_API_KEY; else process.env.GROQ_API_KEY = savedGroq;
+    if (savedGemini === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = savedGemini;
   }
 
   // Animation actions must target an existing layer and use a valid time interval.
