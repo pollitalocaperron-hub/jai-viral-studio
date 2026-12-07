@@ -676,6 +676,46 @@ try {
     assert.ok(calls.every(url => /openalex|api\.groq\.com/.test(url)));
   }
 
+  // Gemini quota exhaustion activates the local editorial draft after the primary provider fails.
+  {
+    const calls = [];
+    globalThis.fetch = async url => {
+      calls.push(String(url));
+      if (String(url).includes("api.openalex.org")) return response({ results: [] });
+      if (String(url).includes("api.groq.com")) return response({ error: { message: "Temporary outage" } }, 503);
+      if (String(url).includes("generativelanguage.googleapis.com")) return response({ error: { message: "Free quota exhausted" } }, 429);
+      throw new Error("Unexpected request in Gemini editorial quota test: " + url);
+    };
+    const res = mockResponse();
+    await generateHandler({ method: "POST", body: { topic: "Prueba de respaldo editorial", duration: "30–45 segundos" } }, res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.fallback_mode, true);
+    assert.equal(res.body.fallback_reason, "gemini_free_quota");
+    assert.equal(res.body.duration_validation.within_tolerance, true);
+    assert.equal(calls.filter(url => url.includes("generativelanguage.googleapis.com")).length, 1);
+  }
+
+  // With no provider keys, generation returns the local draft and never calls an AI endpoint.
+  {
+    delete process.env.GROQ_API_KEY;
+    delete process.env.GEMINI_API_KEY;
+    const calls = [];
+    globalThis.fetch = async url => {
+      calls.push(String(url));
+      if (String(url).includes("api.openalex.org")) return response({ results: [] });
+      throw new Error("No AI provider may be contacted in local-only mode: " + url);
+    };
+    const res = mockResponse();
+    await generateHandler({ method: "POST", body: { topic: "Prueba sin claves", duration: "45–60 segundos" } }, res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.fallback_mode, true);
+    assert.equal(res.body.fallback_reason, "no_ai_provider_configured");
+    assert.equal(res.body.duration_validation.storyboard_seconds, 48);
+    assert.equal(calls.filter(url => /api\\.groq\\.com|generativelanguage/.test(url)).length, 0);
+    process.env.GROQ_API_KEY = "test-groq-key";
+    process.env.GEMINI_API_KEY = "test-gemini-key";
+  }
+
   // Four frames over the aggregate encoded-size ceiling must be rejected before Gemini is called.
   {
     let providerCalls = 0;
