@@ -2,3 +2,5 @@ Run the explicitly requested real-provider validation against Vercel Preview onl
 Retry guarded Preview-only real AI validation after fixing scene fallback; stop on quota/billing warnings.
 
 Revalidate Groq scene direction once against Preview; stop immediately if Groq returns HTTP 429. Do not bypass quota protection or force Gemini on a Groq quota response.
+
+Retry guarded real-provider validation after aligning the requested storyboard duration with the 30-45 second validation window.
