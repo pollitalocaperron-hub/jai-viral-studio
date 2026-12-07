@@ -291,9 +291,10 @@ export default async function handler(req, res) {
   // Isolated Gemini validation is available only on a Vercel Preview deployment
   // reached through Vercel's deployment-protection bypass. Normal requests keep
   // Groq-first behavior and the existing hard stop on Groq HTTP 429.
-  const isolatedGeminiPreviewTest = process.env.VERCEL_ENV === "preview" &&
-    req.body?.preview_provider_test === "gemini" &&
+  const protectedPreviewProviderTest = process.env.VERCEL_ENV === "preview" &&
     Boolean(req.headers?.["x-vercel-protection-bypass"]);
+  const isolatedGeminiPreviewTest = protectedPreviewProviderTest && req.body?.preview_provider_test === "gemini";
+  const isolatedGroqPreviewTest = protectedPreviewProviderTest && req.body?.preview_provider_test === "groq";
   if (typeof topic !== "string" || !topic.trim() || topic.length > 500 || typeof script !== "string" || !script.trim() || script.length > 8000) {
     return res.status(400).json({ error: "Se requiere un tema y una narración válidos." });
   }
@@ -410,7 +411,7 @@ export default async function handler(req, res) {
     catch { return null; }
   };
   let parsed = parseDirectorOutput(output), validationError = parsed ? validateShots(parsed?.shots, story) : "El director no devolvió JSON válido.";
-  if ((!parsed || validationError) && provider.startsWith("Groq") && process.env.GEMINI_API_KEY) {
+  if ((!parsed || validationError) && provider.startsWith("Groq") && process.env.GEMINI_API_KEY && !isolatedGroqPreviewTest) {
     try {
       const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent", {
         method: "POST",
