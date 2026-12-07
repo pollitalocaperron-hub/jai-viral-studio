@@ -28,10 +28,10 @@ const originalFetch = globalThis.fetch;
 const originalGroqKey = process.env.GROQ_API_KEY;
 const originalGeminiKey = process.env.GEMINI_API_KEY;
 
-function response(body, status = 200) {
+function response(body, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "content-type": "application/json" }
+    headers: { "content-type": "application/json", ...extraHeaders }
   });
 }
 
@@ -448,6 +448,34 @@ try {
     assert.equal(res.body.retryAfterSeconds, 8);
     assert.equal(res.headers["Retry-After"], "8");
     assert.equal(calls.length, 1, "Quota waits must not trigger a second paid or free-provider call");
+  }
+
+  // Honor the provider's explicit rate-limit reset header instead of guessing a retry window.
+  {
+    globalThis.fetch = async url => {
+      if (String(url).includes("api.groq.com")) return response({ error: { message: "Rate limit reached" } }, 429, { "x-ratelimit-reset-requests": "12s" });
+      throw new Error("A quota-limited request must not call another provider: " + url);
+    };
+    const res = mockResponse();
+    await directScenesHandler({ method: "POST", body: { topic: "Proceso de prueba", script: "Una narración breve.", story: makeValidPlan().story, retention_map: [] } }, res);
+    assert.equal(res.statusCode, 429);
+    assert.equal(res.body.retryAfterSeconds, 12);
+    assert.equal(res.headers["Retry-After"], "12");
+    assert.equal(res.body.checkpointPreserved, true);
+  }
+
+  // Never invent a 30-second reset when the provider supplies no reset hint.
+  {
+    globalThis.fetch = async url => {
+      if (String(url).includes("api.groq.com")) return response({ error: { message: "Rate limit reached" } }, 429);
+      throw new Error("A quota-limited request must not call another provider: " + url);
+    };
+    const res = mockResponse();
+    await directScenesHandler({ method: "POST", body: { topic: "Proceso de prueba", script: "Una narración breve.", story: makeValidPlan().story, retention_map: [] } }, res);
+    assert.equal(res.statusCode, 429);
+    assert.equal(res.body.retryAfterSeconds, null);
+    assert.equal(res.headers["Retry-After"], undefined);
+    assert.match(res.body.error, /no informó cuándo se renueva/);
   }
 
   // If all configured free-tier providers are quota-limited, fail closed without paid-provider escalation.
