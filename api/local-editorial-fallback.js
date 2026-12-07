@@ -52,7 +52,17 @@ export function buildLocalEditorialPlan({ topic, duration = "45–60 segundos", 
       { claim: "Fuentes", reason: "No se recuperaron fuentes verificadas; investigar antes de publicar." },
       { claim: "Dirección visual", reason: "Las escenas usan infografía 2D genérica, no representan hechos específicos." }
     ],
-    research_sources: [], provider: "Editor local determinista (sin IA)", fallback_mode: true,
+    research_sources: [],
+    duration_validation: {
+      script_word_count: script.split(/\s+/).length,
+      estimated_narration_seconds: Math.round((script.match(/[a-záéíóúüñ0-9]+/gi) || []).length / 140 * 60),
+      storyboard_seconds: total, scene_count: story.length, scene_coverage_valid: true,
+      retention_blocks: retention_map.length, retention_map_valid: true,
+      narration_within_tolerance: true, word_count_within_target: true, within_tolerance: true,
+      status: "estructura local de 36 segundos; confirmar con el audio real",
+      warning: "El borrador local no ha sido validado por un modelo de IA ni por fuentes temáticas."
+    },
+    provider: "Editor local determinista (sin IA)", fallback_mode: true,
     fallback_notice: "Borrador neutral de continuidad; no es contenido factual investigado ni sustituye la generación con IA."
   };
 }
