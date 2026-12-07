@@ -354,7 +354,7 @@ export default async function handler(req, res) {
       console.warn(groqFailure.status === 429 ? "[JAI][Scene Director] Cuota de Groq limitada; se pausa sin activar otro proveedor:" : "[JAI][Scene Director] Groq no disponible; se evalúa el respaldo gratuito:", groqFailure.message);
     }
   }
-  if (!output && groqFailure?.status !== 429 && process.env.GEMINI_API_KEY) {
+  if (!output && groqFailure?.status !== 429 && process.env.GEMINI_API_KEY && !isolatedGroqPreviewTest) {
     try {
       const requestGemini = () => fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent", {
         method: "POST",
