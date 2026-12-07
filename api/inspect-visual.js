@@ -46,7 +46,7 @@ Aprueba solo si la imagen comunica correctamente la escena. Si falta evidencia o
   });
 
   try {
-    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent", {
+    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
       method: "POST",
       headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -112,7 +112,7 @@ Aprueba solo si la imagen comunica correctamente la escena. Si falta evidencia o
         issues
       };
     });
-    return res.status(200).json({ results, model: "gemini-3.8-flash", style_profile_id: styleProfile.id, style_profile_label: styleProfile.label });
+    return res.status(200).json({ results, model: "gemini-3.5-flash-lite", style_profile_id: styleProfile.id, style_profile_label: styleProfile.label });
   } catch (error) {
     const timedOut = error?.name === "TimeoutError" || error?.name === "AbortError";
     console.error("[JAI][Visual QA] Error:", error?.name || "Error", error?.message || "");
