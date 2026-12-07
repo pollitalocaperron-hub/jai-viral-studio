@@ -1,0 +1,1 @@
+Run the explicitly requested real-provider validation against Vercel Preview only. Stop immediately on quota or billing warnings.
