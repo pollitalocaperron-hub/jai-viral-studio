@@ -49,20 +49,21 @@ console.log("PASS real Groq scene direction: " + shots.provider + "; " + shots.s
 const voice = await post("/api/narrate", { text: plan.script, voice: "Kore" });
 if (typeof voice.audioBase64 !== "string" || voice.audioBase64.length < 1000) throw new Error("Gemini TTS returned no usable audio payload.");
 console.log("PASS narration: Gemini returned " + voice.audioBase64.length + " base64 characters; model=" + (voice.model || voice.provider || voice.mimeType || "not reported"));
-const pixelJpeg = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIQAxAAAAF//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABBQJ//8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAgBAwEBPwF//8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAgBAgEBPwF//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQAGPwJ//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPyF//9oADAMBAAIAAwAAABD/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oACAEDAQE/EB//xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oACAECAQE/EB//xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAwE/EB//2Q==";
+const { renderRealShotFrame } = await import("./real-rendered-frame.mjs");
+const renderedFrame = await renderRealShotFrame(shots.shots[0]);
 const visual = await post("/api/inspect-visual", {
   topic: "El ciclo del agua: evaporación, condensación y precipitación",
   script: plan.script,
   images: [{
-    image_base64: pixelJpeg,
-    subject: "Una gota de agua",
-    state: "Gota de agua visible",
-    action: "La gota permanece visible para inspección de imagen",
-    proof: "El fotograma contiene una imagen JPEG que el inspector debe analizar"
+    image_base64: renderedFrame,
+    subject: shots.shots[0].subject,
+    state: shots.shots[0].visual_state,
+    action: shots.shots[0].visual_action,
+    proof: shots.shots[0].visual_prompt_en
   }]
 });
 if (!Array.isArray(visual.results) || visual.results.length !== 1 || visual.results[0]?.status !== "pass" || Number(visual.results[0]?.score) < 80 || !String(visual.results[0]?.reason || "").trim() || (visual.results[0]?.issues || []).length !== 0) {
   throw new Error("GEMINI VISION NOT APPROVED: expected semantic pass with score >=80 and no issues; received " + JSON.stringify(visual.results?.[0] || null));
 }
-console.log("PASS Gemini Vision semantic inspection: score " + visual.results[0].score);
+console.log("PASS Gemini Vision inspected actual J.A.I. renderer frame: 720x1280; score " + visual.results[0].score);
 console.log("REAL AI VALIDATION PASSED: generation, scene direction, TTS, and visual inspection all called through Vercel Preview.");
