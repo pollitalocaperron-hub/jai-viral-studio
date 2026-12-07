@@ -22,7 +22,7 @@ const post = async (path, body) => {
 console.log("REAL AI VALIDATION: Preview only; no production URL and no API keys in runner.");
 const plan = await post("/api/generate", {
   topic: "El ciclo del agua: evaporación, condensación y precipitación",
-  duration: "45–60 segundos",
+  duration: "30–45 segundos",
   platform: "Reels",
   format_mode: "educativo",
   cta_goal: "follow"
