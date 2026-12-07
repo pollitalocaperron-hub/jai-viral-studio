@@ -206,6 +206,12 @@ try {
   assert.ok((await page.locator("#timelineTracks").innerText()).includes("SHOT-01"), "Directed shot IDs must be carried into the editable timeline");
   assert.equal(counters.images, 0, "The vector illustration pipeline must not call external image-generation APIs or consume image credits");
   assert.equal(await page.locator("#visualScenes img").count(), 8, "Each of the eight directed shots must be rasterized and displayed as its own vector preview");
+  const localPreflightCallsBefore = counters.inspect;
+  const localPreflight = await page.evaluate(() => runLocalVisualPreflight(currentShotPlan.map((shot, shotIndex) => ({ shot, sceneIndex: Number(shot.scene_index), auditIndex: shotIndex }))));
+  assert.equal(localPreflight.length, 8, "Local visual preflight must inspect every directed shot.");
+  assert.ok(localPreflight.every(item => item.status === "revise" && item.local_preflight === true && item.score === null), "Local structural preflight must never report an AI or semantic pass.");
+  assert.ok(localPreflight.every(item => /no se utilizó IA/i.test(item.reason)), "Local preflight must explicitly disclose that no AI semantic inspection occurred.");
+  assert.equal(counters.inspect, localPreflightCallsBefore, "Local visual preflight must not call Gemini or any other provider.");
   await page.locator("#exportCharacterLayers").click();
   const pngCount=await page.locator('#characterLayerExports a[data-png-validated="true"]').count();
   assert.equal(pngCount,24,"The PNG exporter must create a validated transparent file for every unique vector part.");
