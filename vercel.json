@@ -8,7 +8,7 @@
       "maxDuration": 60
     },
     "api/inspect-visual.js": {
-      "maxDuration": 45
+      "maxDuration": 60
     },
     "api/direct-scenes.js": {
       "maxDuration": 60
