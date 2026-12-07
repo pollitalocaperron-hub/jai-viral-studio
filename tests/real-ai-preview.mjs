@@ -42,7 +42,10 @@ const shots = await post("/api/direct-scenes", {
 if (shots.vector_preview_ready !== true || !Array.isArray(shots.shots) || shots.shots.length < plan.story.length * 2) {
   throw new Error("Scene director did not return a complete vector shot plan.");
 }
-console.log((shots.fallback_mode ? "FALLBACK scene direction (not AI): " + shots.provider + "; reason=" + shots.fallback_reason : "PASS real scene direction: " + shots.provider) + "; " + shots.shots.length + " vector shots");
+if (shots.fallback_mode || !String(shots.provider || "").startsWith("Groq")) {
+  throw new Error("GROQ SCENE DIRECTION NOT VALIDATED: expected a real Groq-generated plan; received provider=" + (shots.provider || "unknown") + ", fallback=" + Boolean(shots.fallback_mode) + ", reason=" + (shots.fallback_reason || "none"));
+}
+console.log("PASS real Groq scene direction: " + shots.provider + "; " + shots.shots.length + " vector shots");
 const voice = await post("/api/narrate", { text: plan.script, voice: "Kore" });
 if (typeof voice.audioBase64 !== "string" || voice.audioBase64.length < 1000) throw new Error("Gemini TTS returned no usable audio payload.");
 console.log("PASS narration: Gemini returned " + voice.audioBase64.length + " base64 characters; model=" + (voice.model || voice.provider || voice.mimeType || "not reported"));
@@ -58,8 +61,8 @@ const visual = await post("/api/inspect-visual", {
     proof: "El fotograma contiene una imagen JPEG que el inspector debe analizar"
   }]
 });
-if (!Array.isArray(visual.results) || visual.results.length !== 1 || !["pass", "revise"].includes(visual.results[0]?.status)) {
-  throw new Error("Gemini Vision did not return one structured inspection result.");
+if (!Array.isArray(visual.results) || visual.results.length !== 1 || visual.results[0]?.status !== "pass" || Number(visual.results[0]?.score) < 80 || !String(visual.results[0]?.reason || "").trim() || (visual.results[0]?.issues || []).length !== 0) {
+  throw new Error("GEMINI VISION NOT APPROVED: expected semantic pass with score >=80 and no issues; received " + JSON.stringify(visual.results?.[0] || null));
 }
-console.log("PASS visual inspection: Gemini returned status " + visual.results[0].status);
+console.log("PASS Gemini Vision semantic inspection: score " + visual.results[0].score);
 console.log("REAL AI VALIDATION PASSED: generation, scene direction, TTS, and visual inspection all called through Vercel Preview.");
