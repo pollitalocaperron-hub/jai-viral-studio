@@ -44,7 +44,10 @@ try {
   await page.waitForFunction(() => typeof writeJaiRecoveryKey === "function" && typeof readJaiRecovery === "function" && typeof deleteJaiRecoveryKey === "function", null, { timeout: 10000 });
   await page.context().grantPermissions(["microphone"], { origin: "http://127.0.0.1:4173" });
   await page.locator("#script").evaluate(element => { element.textContent = "Esta es una prueba de narración local. El micrófono debe grabar y validar el audio sin llamar a ningún proveedor externo."; });
-  await page.locator("#recordLocalNarration").click({ force: true });
+  // The production workspace is revealed after editorial generation; expose that existing panel for this isolated mic test.
+  await page.evaluate(() => { document.querySelector("#output").style.display = "block"; document.querySelector("#kokoroStudio").style.display = "block"; document.querySelector("#kokoroStudio").removeAttribute("aria-hidden"); });
+  await page.locator("#recordLocalNarration").waitFor({ state: "visible" });
+  await page.locator("#recordLocalNarration").click();
   await page.waitForFunction(() => document.querySelector("#stopLocalNarration")?.disabled === false, null, { timeout: 5000 });
   await page.waitForTimeout(1400);
   await page.locator("#stopLocalNarration").click({ force: true });
