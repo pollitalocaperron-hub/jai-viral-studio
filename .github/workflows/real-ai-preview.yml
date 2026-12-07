@@ -3,6 +3,9 @@ name: Real AI provider validation (Preview only)
 on:
   push:
     branches: [jai/build-production-checkpoint-recovery]
+    paths:
+      - 'tests/triggers/real-ai-preview'
+  workflow_dispatch:
 
 permissions:
   contents: read
