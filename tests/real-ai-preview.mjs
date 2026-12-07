@@ -37,7 +37,8 @@ const shots = await post("/api/direct-scenes", {
   topic: "El ciclo del agua: evaporación, condensación y precipitación",
   script: plan.script,
   story: plan.story,
-  retention_map: plan.retention_map
+  retention_map: plan.retention_map,
+  preview_provider_test: "groq"
 });
 if (shots.vector_preview_ready !== true || !Array.isArray(shots.shots) || shots.shots.length < plan.story.length * 2) {
   throw new Error("Scene director did not return a complete vector shot plan.");
