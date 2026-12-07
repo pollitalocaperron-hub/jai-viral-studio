@@ -4,3 +4,4 @@ Retry guarded Preview-only real AI validation after fixing scene fallback; stop 
 Revalidate Groq scene direction once against Preview; stop immediately if Groq returns HTTP 429. Do not bypass quota protection or force Gemini on a Groq quota response.
 
 Retry guarded real-provider validation after aligning the requested storyboard duration with the 30-45 second validation window.
+Renderer-backed real frame validation 2026-12-07T18:43:38.913Z
