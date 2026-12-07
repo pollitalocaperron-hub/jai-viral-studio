@@ -25,7 +25,7 @@ if (!response.ok) {
   throw new Error("Gemini isolated scene direction failed HTTP " + response.status + ": " + message);
 }
 if (data.fallback_mode || !String(data.provider || "").startsWith("Gemini 3.8 Flash")) {
-  throw new Error("GEMINI SCENE DIRECTION NOT VALIDATED: isolated Gemini provider was required; provider=" + (data.provider || "unknown") + ", fallback=" + Boolean(data.fallback_mode) + ", reason=" + (data.fallback_reason || "none"));
+  throw new Error("GEMINI SCENE DIRECTION NOT VALIDATED: isolated Gemini provider was required; provider=" + (data.provider || "unknown") + ", fallback=" + Boolean(data.fallback_mode) + ", reason=" + (data.fallback_reason || "none") + ", provider_failures=" + JSON.stringify(data.provider_failures || []));
 }
 if (data.vector_preview_ready !== true || !Array.isArray(data.shots) || data.shots.length < story.length * 2) {
   throw new Error("Gemini did not return a complete vector scene plan.");
