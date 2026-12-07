@@ -271,6 +271,31 @@ try {
     assert.equal(res.body.vector_preview_ready, true, "Validated independent vector layers and transforms must be renderable as a vector preview");
     assert.equal(res.body.animation_ready, false, "Vector layer transforms must not be advertised as cinematic animation readiness");
 
+    // A non-quota Groq outage must route to Gemini and accept a complete, validated real-format shot payload.
+    {
+      const providerCalls = [];
+      globalThis.fetch = async (url, options = {}) => {
+        const target = String(url);
+        providerCalls.push(target);
+        if (target.includes("api.groq.com")) return response({ error: { message: "Temporary Groq service unavailable" } }, 503);
+        if (target.includes("generativelanguage.googleapis.com")) {
+          const payload = JSON.parse(options.body || "{}");
+          assert.match(payload.contents?.[0]?.parts?.[0]?.text || "", /path_d/);
+          return response({ candidates: [{ content: { parts: [{ text: JSON.stringify({ shots }) }] } }] });
+        }
+        throw new Error("Unexpected provider in Gemini scene-director fallback test: " + target);
+      };
+      const geminiFallback = mockResponse();
+      await directScenesHandler({ method: "POST", body: { topic: "Proceso de prueba", script: "Una narración breve.", story, retention_map: [] } }, geminiFallback);
+      assert.equal(geminiFallback.statusCode, 200, "Gemini fallback must produce a validated shot plan when Groq is unavailable for a non-quota reason");
+      assert.equal(geminiFallback.body.provider, "Gemini 3.8 Flash");
+      assert.equal(geminiFallback.body.shot_count, 20);
+      assert.deepEqual(providerCalls, [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent"
+      ]);
+    }
+
     const overlappingMotionPlan = res.body.shots.map((shot, index) => index === 0 ? ({
       ...shot,
       animation_steps: shot.animation_steps.map((step, stepIndex) => stepIndex === 0
