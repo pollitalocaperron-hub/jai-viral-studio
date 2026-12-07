@@ -16,6 +16,10 @@ assert.match(frontendSource, /motionEngine\.resolveLayerMotionChain\(layer,layer
 assert.match(frontendSource, /exportedParts\.has\(reusableKey\)/, "PNG export must deduplicate recurring character parts across shots.");
 assert.match(frontendSource, /canvas\.toDataURL\("image\/png"\)/, "Character layer export must encode transparent canvas output as PNG.");
 assert.match(frontendSource, /currentDurationValidation\?\.within_tolerance&&timelineState\.items\.length&&auditReady&&imagesReady&&hasVoice&&animationRendererReady\(\)/, "Final 2D export must require a validated timeline, approved visuals, narration, scene images and animation-ready vector layers.");
+assert.match(frontendSource, /function runLocalVisualPreflight\(auditUnits\)/, "A local structural preflight must be available when Gemini Vision is unavailable.");
+assert.match(frontendSource, /status:"revise",score:null,reason:"Revisión estructural local completada/, "Local preflight must never claim semantic approval or an AI pass.");
+assert.match(frontendSource, /Requiere inspección humana/, "Local preflight must explicitly require human review.");
+assert.match(frontendSource, /revisión estructural local de \+localResults\.length\+ " tomas/, "Provider failure must trigger local preflight without another provider call.");
 assert.match(frontendSource, /Ilustraciones 2D listas para animación/, "The UI must identify generated vector scenes as 2D animation assets.");
 assert.match(frontendSource, /recordLocalNarration/, "A local microphone recording fallback must be available when Gemini TTS is unavailable.");
 assert.match(frontendSource, /getUserMedia\(\{audio:/, "Local narration must be captured directly from the device microphone.");
