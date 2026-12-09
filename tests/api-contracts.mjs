@@ -629,7 +629,7 @@ try {
     assert.equal(res.body.provider, "Groq GPT-OSS 120B");
     assert.equal(res.body.fallback_mode, false);
     assert.equal(res.body.shot_count, 8);
-    assert.ok(res.body.shots[1].visual_prompt_en.split(/\\s+/).length >= 25, "Short prompts are enriched with the actual subject and action without weakening the validator.");
+    assert.ok(res.body.shots[1].visual_prompt_en.split(/\s+/).length >= 25, "Short prompts are enriched with the actual subject and action without weakening the validator.");
     if (originalVercelEnv === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = originalVercelEnv;
   }
 
