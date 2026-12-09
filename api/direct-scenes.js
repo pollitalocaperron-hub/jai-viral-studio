@@ -283,6 +283,76 @@ function buildLocalFallbackShots(topic, script, story) {
   return shots;
 }
 
+const directorLayerSchema = roles => ({
+  type: "object",
+  properties: {
+    description: { type: "string" }, role: { type: "string", enum: roles },
+    path_d: { type: "string" }, fill: { type: "string" }, stroke: { type: "string" },
+    stroke_width: { type: "number" }, pivot_x: { type: "number" }, pivot_y: { type: "number" },
+    character_id: { type: ["string", "null"] }, part_id: { type: ["string", "null"] }, parent_part_id: { type: ["string", "null"] }
+  },
+  required: ["description", "role", "path_d", "fill", "stroke", "stroke_width", "pivot_x", "pivot_y", "character_id", "part_id", "parent_part_id"],
+  additionalProperties: false
+});
+const directorTransformSchema = {
+  type: "object",
+  properties: { x: { type: "number" }, y: { type: "number" }, rotation: { type: "number" }, scale: { type: "number" }, opacity: { type: "number" } },
+  required: ["x", "y", "rotation", "scale", "opacity"],
+  additionalProperties: false
+};
+const DIRECTOR_RESPONSE_FORMAT = {
+  type: "json_schema",
+  json_schema: {
+    name: "jai_scene_director",
+    strict: true,
+    schema: {
+      type: "object",
+      properties: {
+        shots: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              scene_index: { type: "integer" }, start_seconds: { type: "number" }, end_seconds: { type: "number" },
+              narration_segment: { type: "string" }, subtitle: { type: "string" }, subject: { type: "string" },
+              visual_state: { type: "string" }, visual_action: { type: "string" }, visual_prompt_en: { type: "string" },
+              continuity_anchor: { type: "string" }, background_color: { type: "string" },
+              layers: {
+                type: "object",
+                properties: {
+                  subject: directorLayerSchema(["subject", "main_subject", "primary_subject"]),
+                  context: directorLayerSchema(["environment", "context", "background"]),
+                  detail: directorLayerSchema(["detail", "evidence"])
+                },
+                required: ["subject", "context", "detail"],
+                additionalProperties: false
+              },
+              animation_steps: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    target_id: { type: "string", enum: ["subject", "context", "detail"] },
+                    action: { type: "string" }, from_state: { type: "string" }, to_state: { type: "string" },
+                    start_progress: { type: "number" }, end_progress: { type: "number" },
+                    from_transform: directorTransformSchema, to_transform: directorTransformSchema
+                  },
+                  required: ["target_id", "action", "from_state", "to_state", "start_progress", "end_progress", "from_transform", "to_transform"],
+                  additionalProperties: false
+                }
+              }
+            },
+            required: ["scene_index", "start_seconds", "end_seconds", "narration_segment", "subtitle", "subject", "visual_state", "visual_action", "visual_prompt_en", "continuity_anchor", "background_color", "layers", "animation_steps"],
+            additionalProperties: false
+          }
+        }
+      },
+      required: ["shots"],
+      additionalProperties: false
+    }
+  }
+};
+
 export default async function handler(req, res) {
   if (!applyApiCors(req, res)) return res.status(403).json({ error: "Origen no autorizado." });
   if (req.method === "OPTIONS") return res.status(204).end();
@@ -313,13 +383,11 @@ export default async function handler(req, res) {
     "Eres el director visual 2D de J.A.I. Convierte el storyboard existente en tomas vectoriales listas para animación. Devuelve SOLO JSON con la propiedad shots.",
     "No reescribas el guion, no crees escenas conceptuales, no generes personajes por defecto ni repitas la investigación. Ejecuta visualmente cada escena entregada.",
     "Crea 2 tomas por escena y usa una tercera solo cuando exista un cambio didáctico real que no quepa en dos. Cada escena debe quedar cubierta exactamente, sin huecos ni solapamientos.",
-    "Cada toma: scene_index, start_seconds, end_seconds, narration_segment (extracto literal breve del guion, nunca una paráfrasis), subtitle, subject, visual_state, visual_action, visual_prompt_en (25–35 palabras concretas), continuity_anchor, background_color hexadecimal, layers (exactamente 3 siluetas vectoriales independientes) y animation_steps (exactamente 2 acciones sobre capas reales).",
-    "Cada layer necesita id, description, role, path_d SVG cerrado, fill, stroke, stroke_width, pivot_x y pivot_y; character_id/part_id solo si realmente es una parte de personaje. Si una parte pertenece a otra, incluye parent_part_id con el part_id exacto del padre; no inventes padres ni character_bible.",
-    "CALIDAD DE ILUSTRACIÓN OBLIGATORIA: dibuja el sujeto específico del tema con siluetas reconocibles y anatomía/estructura coherente; descompón objetos en componentes funcionales reales (por ejemplo recipiente, contenido, herramienta, fuente de calor y detalles pertinentes), no en formas geométricas decorativas.",
+    "Cada toma: scene_index, start_seconds, end_seconds, narration_segment (extracto literal breve del guion, nunca una paráfrasis), subtitle, subject, visual_state, visual_action, visual_prompt_en (25–35 palabras concretas), continuity_anchor, background_color hexadecimal, layers y animation_steps (exactamente 2 acciones).",
+    "CONTRATO DE CAPAS: layers NO es un array; es un objeto con exactamente tres claves: subject, context y detail. Cada clave contiene description, role, path_d SVG cerrado, fill, stroke, stroke_width, pivot_x, pivot_y, character_id, part_id y parent_part_id. En campos de personaje usa null cuando no corresponda. La clave determina el id: no añadas id dentro del objeto. Usa role subject/main_subject/primary_subject en layers.subject, environment/context/background en layers.context y detail/evidence en layers.detail.",    "CALIDAD DE ILUSTRACIÓN OBLIGATORIA: dibuja el sujeto específico del tema con siluetas reconocibles y anatomía/estructura coherente; descompón objetos en componentes funcionales reales (por ejemplo recipiente, contenido, herramienta, fuente de calor y detalles pertinentes), no en formas geométricas decorativas.",
     "No uses un rectángulo, círculo, cápsula o polígono genérico como sustituto del objeto principal. No permitas que una capa de entorno cubra al sujeto. Cada capa debe aportar una pieza visual distinta y legible; usa curvas y contornos detallados, escala protagonista y composición vertical equilibrada.",
     "Cada toma debe ser visualmente distinta según el avance narrativo: cambia estado, acción, encuadre o evidencia del proceso; conserva la identidad del objeto entre tomas. Evita fondos vacíos, sujetos diminutos, composiciones repetidas y texto dentro del dibujo.",
-    "CONTRATO DE ANIMACIÓN ESTRICTO: cada animation_step.target_id debe copiar literalmente y sin cambios el id de UNA capa incluida en layers de ESA MISMA TOMA. No uses role, description, subject ni ids de otra toma como target_id. Respeta mayúsculas/minúsculas y no inventes identificadores. Cada toma debe tener exactamente 3 capas y exactamente 2 animation_steps. Cada paso requiere action, from_state, to_state, start_progress y end_progress numéricos (0 <= start < end <= 1), y from_transform/to_transform completos con x,y,rotation,scale,opacity numéricos dentro de los límites: x/y entre -300 y 300, rotation entre -360 y 360, scale entre 0.2 y 3, opacity entre 0 y 1. Copia un id real, por ejemplo si layers contiene {id:\"water\"}, target_id debe ser exactamente \"water\".",
-    "Mantén identidad, geometría, escala, orientación y paleta entre tomas. Lienzo 720x1280. Sin texto incrustado, interfaz social, marcas de agua ni elementos ajenos.",
+    "CONTRATO DE ANIMACIÓN ESTRICTO: target_id solo puede ser exactamente subject, context o detail y debe referirse a la clave correspondiente de layers de ESA MISMA TOMA. No inventes ids ni uses role/description. Cada toma debe tener exactamente 2 animation_steps. Cada paso requiere action, from_state, to_state, start_progress y end_progress (0 <= start < end <= 1), y from_transform/to_transform completos con x,y,rotation,scale,opacity numéricos dentro de límites: x/y entre -300 y 300, rotation entre -360 y 360, scale entre 0.2 y 3, opacity entre 0 y 1.",    "Mantén identidad, geometría, escala, orientación y paleta entre tomas. Lienzo 720x1280. Sin texto incrustado, interfaz social, marcas de agua ni elementos ajenos.",
     "ESTILO FIJO J.A.I.: " + styleProfile.label + ". " + styleProfile.prompt + " Paleta: " + styleProfile.palette + ". Movimiento: " + styleProfile.motion,
     "Escenas editoriales ya aprobadas (no modificar): " + JSON.stringify(directorStoryboard),
     "Guion fuente para extraer literalmente fragmentos de narración: " + script.slice(0, 2600),
@@ -334,7 +402,7 @@ export default async function handler(req, res) {
       const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
         headers: { Authorization: "Bearer " + process.env.GROQ_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "openai/gpt-oss-120b", messages: [{ role: "system", content: "Devuelve exclusivamente JSON válido." }, { role: "user", content: prompt }], response_format: { type: "json_object" }, temperature: 0.35, max_completion_tokens: 9000 }),
+        body: JSON.stringify({ model: "openai/gpt-oss-120b", messages: [{ role: "system", content: "Devuelve exclusivamente JSON válido." }, { role: "user", content: prompt }], response_format: DIRECTOR_RESPONSE_FORMAT, temperature: 0.25, max_completion_tokens: 9000 }),
         signal: AbortSignal.timeout(24000)
       });
       const raw = await response.text();
@@ -418,63 +486,22 @@ export default async function handler(req, res) {
     }
   }
   const parseDirectorOutput = value => {
-    try { return JSON.parse(String(value || "").replace(/^\s*```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "").trim()); }
-    catch { return null; }
-  };
-  let parsed = parseDirectorOutput(output), validationError = parsed ? validateShots(parsed?.shots, story) : "El director no devolvió JSON válido.";
-  // The isolated Groq test may ask Groq itself for one schema repair. It never
-  // invokes Gemini, so provider attribution remains honest and quotas stay separate.
-  if ((!parsed || validationError) && provider.startsWith("Groq") && isolatedGroqPreviewTest && process.env.GROQ_API_KEY) {
     try {
-      const repairResponse = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-        method: "POST",
-        headers: { Authorization: "Bearer " + process.env.GROQ_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: "openai/gpt-oss-120b",
-          messages: [
-            { role: "system", content: "Devuelve exclusivamente JSON válido con la propiedad shots. No inventes capas ni identificadores." },
-            { role: "user", content: prompt + "\\n\\nREPARACIÓN DE CONTRATO: el plan anterior falló esta validación: " + validationError + ". Corrige únicamente el JSON anterior, mantén el storyboard, tiempos y calidad visual. Cada target_id debe coincidir exactamente con el id de una capa de su misma toma; copia el id literal. Todos los transforms deben incluir x,y,rotation,scale,opacity numéricos dentro de límites. Devuelve exactamente 2 tomas por escena y conserva los campos obligatorios. JSON anterior: " + String(output).slice(0, 14000) }
-          ],
-          response_format: { type: "json_object" },
-          temperature: 0.1,
-          max_completion_tokens: 9000
-        }),
-        signal: AbortSignal.timeout(24000)
-      });
-      const repairRaw = await repairResponse.text();
-      let repairData;
-      try { repairData = JSON.parse(repairRaw); } catch { throw new Error("Groq devolvió una reparación no JSON (HTTP " + repairResponse.status + ")."); }
-      if (!repairResponse.ok) {
-        const error = new Error(repairData?.error?.message || "Groq repair HTTP " + repairResponse.status);
-        error.status = repairResponse.status;
-        error.retryAfterSeconds = getRetryAfterSeconds(repairResponse, error.message);
-        throw error;
-      }
-      const repairedOutput = repairData.choices?.[0]?.message?.content || "";
-      const repairedParsed = parseDirectorOutput(repairedOutput);
-      const repairedValidationError = repairedParsed ? validateShots(repairedParsed?.shots, story) : "Groq no devolvió JSON válido en la reparación.";
-      if (!repairedValidationError) {
-        output = repairedOutput;
-        parsed = repairedParsed;
-        validationError = null;
-        console.info("[JAI][Scene Director] Groq reparó su propio plan y superó el contrato estricto.");
-      } else {
-        validationError = repairedValidationError;
-        console.warn("[JAI][Scene Director] La reparación de Groq sigue sin superar el contrato:", repairedValidationError);
-      }
-    } catch (error) {
-      const status = Number(error?.status || 0);
-      if (status === 429) {
-        return res.status(429).json({
-          error: "Groq alcanzó su cuota gratuita durante el único intento de reparación. No se llamará a Gemini ni se realizará ningún cobro.",
-          diagnosticCode: "FREE_QUOTA_EXHAUSTED",
-          retryAfterSeconds: Number(error?.retryAfterSeconds) || null,
-          checkpointPreserved: true
+      const parsed = JSON.parse(String(value || "").replace(/^\\s*```(?:json)?\\s*/i, "").replace(/\\s*```\\s*$/, "").trim());
+      if (Array.isArray(parsed?.shots)) {
+        parsed.shots = parsed.shots.map(shot => {
+          if (!Array.isArray(shot?.layers) && shot?.layers && typeof shot.layers === "object") {
+            const layers = ["subject", "context", "detail"].map(id => ({ id, ...(shot.layers[id] && typeof shot.layers[id] === "object" ? shot.layers[id] : {}) }));
+            return { ...shot, layers };
+          }
+          return shot;
         });
       }
-      console.warn("[JAI][Scene Director] La reparación de Groq no estuvo disponible:", String(error?.message || error).slice(0, 220));
-    }
-  }
+      return parsed;
+    } catch { return null; }
+  };
+  let parsed = parseDirectorOutput(output), validationError = parsed ? validateShots(parsed?.shots, story) : "El director no devolvió JSON válido.";
+  // Strict structured output fixes the cross-layer target contract before application validation.
   if ((!parsed || validationError) && provider.startsWith("Groq") && process.env.GEMINI_API_KEY && !isolatedGroqPreviewTest) {
     try {
       const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent", {
