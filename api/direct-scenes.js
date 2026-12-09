@@ -423,12 +423,17 @@ export default async function handler(req, res) {
       });
     }
   }
-  const fitVectorPathToPortrait = path => {
+  const fitVectorPathToPortrait = (path, options = {}) => {
     const bounds = getVectorPathBounds(path);
     if (!bounds || bounds.width <= 0 || bounds.height <= 0) return path;
-    if (bounds.areaRatio >= 0.06 && bounds.areaRatio <= 0.78) return path;
-    let scale = Math.sqrt(0.22 / bounds.areaRatio);
-    scale = Math.min(scale, 640 / bounds.width, 1080 / bounds.height);
+    const targetAreaRatio = options.targetAreaRatio ?? 0.22;
+    const minAreaRatio = options.minAreaRatio ?? 0.06, maxAreaRatio = options.maxAreaRatio ?? 0.78;
+    const maxWidth = options.maxWidth ?? 640, maxHeight = options.maxHeight ?? 1080;
+    const targetCenterX = options.centerX ?? 360, targetCenterY = options.centerY ?? 640;
+    const minWidth = options.minWidth ?? 12, minHeight = options.minHeight ?? 12;
+    if (bounds.width >= minWidth && bounds.height >= minHeight && bounds.areaRatio >= minAreaRatio && bounds.areaRatio <= maxAreaRatio) return path;
+    let scale = Math.sqrt(targetAreaRatio / Math.max(bounds.areaRatio, 0.00001));
+    scale = Math.min(scale, maxWidth / bounds.width, maxHeight / bounds.height);
     if (!Number.isFinite(scale) || scale <= 0) return path;
     const centerX = (bounds.minX + bounds.maxX) / 2, centerY = (bounds.minY + bounds.maxY) / 2;
     const tokens = String(path).match(/[a-zA-Z]|[-+]?(?:\d*\.)?\d+(?:e[-+]?\d+)?/gi) || [];
@@ -436,8 +441,8 @@ export default async function handler(req, res) {
     const out = [];
     let index = 0, command = "", firstMove = true;
     const fmt = value => String(Number(value.toFixed(2)));
-    const absoluteX = value => 360 + (value - centerX) * scale;
-    const absoluteY = value => 640 + (value - centerY) * scale;
+    const absoluteX = value => targetCenterX + (value - centerX) * scale;
+    const absoluteY = value => targetCenterY + (value - centerY) * scale;
     while (index < tokens.length) {
       if (/^[a-z]$/i.test(tokens[index])) {
         command = tokens[index++];
@@ -467,7 +472,7 @@ export default async function handler(req, res) {
     }
     const fitted = out.join(" ");
     const fittedBounds = getVectorPathBounds(fitted);
-    return fittedBounds && fittedBounds.areaRatio >= 0.06 && fittedBounds.areaRatio <= 0.78 ? fitted : path;
+    return fittedBounds && fittedBounds.width >= minWidth && fittedBounds.height >= minHeight && fittedBounds.areaRatio >= minAreaRatio && fittedBounds.areaRatio <= maxAreaRatio ? fitted : path;
   };
   const parseDirectorOutput = (value, story) => {
     const raw = String(value || "").trim();
@@ -560,12 +565,20 @@ export default async function handler(req, res) {
                 layer.path_d = vectorPath + " Z";
               }
             }
-            const subjectLayer = normalized.layers?.find(layer => layer.id === "subject" || ["subject", "main_subject", "primary_subject"].includes(String(layer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_")));
-            if (subjectLayer) {
-              if (!["subject", "main_subject", "primary_subject"].includes(String(subjectLayer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_"))) subjectLayer.role = "subject";
-              subjectLayer.path_d = fitVectorPathToPortrait(subjectLayer.path_d);
-              const fittedSubjectBounds = getVectorPathBounds(subjectLayer.path_d);
-              if (fittedSubjectBounds) { subjectLayer.pivot_x = (fittedSubjectBounds.minX + fittedSubjectBounds.maxX) / 2; subjectLayer.pivot_y = (fittedSubjectBounds.minY + fittedSubjectBounds.maxY) / 2; }
+            const layerProfiles = {
+              subject: { role: "subject", options: {} },
+              context: { role: "environment", options: { targetAreaRatio: 0.04, minAreaRatio: 0.001, maxAreaRatio: 0.78, maxWidth: 600, maxHeight: 400, centerX: 360, centerY: 1000 } },
+              detail: { role: "detail", options: { targetAreaRatio: 0.012, minAreaRatio: 0.001, maxAreaRatio: 0.08, maxWidth: 180, maxHeight: 180, centerX: 520, centerY: 430 } }
+            };
+            for (const layer of normalized.layers || []) {
+              const profile = layerProfiles[layer.id];
+              if (!profile) continue;
+              const role = String(layer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+              const accepted = layer.id === "subject" ? ["subject", "main_subject", "primary_subject"] : layer.id === "context" ? ["environment", "context", "background"] : ["detail", "evidence"];
+              if (!accepted.includes(role)) layer.role = profile.role;
+              layer.path_d = fitVectorPathToPortrait(layer.path_d, profile.options);
+              const fittedBounds = getVectorPathBounds(layer.path_d);
+              if (fittedBounds) { layer.pivot_x = (fittedBounds.minX + fittedBounds.maxX) / 2; layer.pivot_y = (fittedBounds.minY + fittedBounds.maxY) / 2; }
             }
             const promptText = clean(normalized?.visual_prompt_en, 1800);
             if (promptText.split(/\\s+/).filter(Boolean).length < 25) {
