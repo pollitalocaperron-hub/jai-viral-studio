@@ -222,7 +222,8 @@ function validateShots(shots, story) {
   }
   for (let sceneIndex = 0; sceneIndex < story.length; sceneIndex++) {
     const range = parseRange(story[sceneIndex]?.time), list = (byScene.get(sceneIndex) || []).sort((a, b) => a.start - b.start);
-    if (!range || list.length < 2 || list.length > 5) return "La escena conceptual " + (sceneIndex + 1) + " debe tener entre 2 y 5 tomas.";
+    if (!range) return "La escena conceptual " + (sceneIndex + 1) + " tiene un intervalo temporal inválido.";
+    if (list.length < 2 || list.length > 5) return "La escena conceptual " + (sceneIndex + 1) + " recibió " + list.length + " tomas; se requieren entre 2 y 5.";
     let cursor = range.start;
     for (const shot of list) {
       if (Math.abs(shot.start - cursor) > 0.05) return "Las tomas de la escena " + (sceneIndex + 1) + " tienen huecos o solapamientos.";
@@ -327,6 +328,7 @@ export default async function handler(req, res) {
   ].join("\n\n");
 
   let output = reusableShotPlan ? JSON.stringify({ shots: reusableShotPlan }) : "", provider = reusableShotPlan ? "Plan recuperado (sin IA)" : "", groqFailure = null, geminiFailure = null, fallbackMode = false, fallbackReason = null;
+  let groqResponseMeta = null;
   let geminiResponseMeta = null;
   // Groq es el motor primario; Gemini es respaldo solo ante fallos que no sean de cuota.
   // Ante HTTP 429 se pausa para no gastar una segunda cuota gratuita.
@@ -347,6 +349,7 @@ export default async function handler(req, res) {
         error.retryAfterSeconds = getRetryAfterSeconds(response, error.message);
         throw error;
       }
+      groqResponseMeta = { finishReason: data.choices?.[0]?.finish_reason || null, promptTokens: data.usage?.prompt_tokens ?? null, completionTokens: data.usage?.completion_tokens ?? null, totalTokens: data.usage?.total_tokens ?? null };
       output = data.choices?.[0]?.message?.content || "";
       if (!output) throw new Error("Groq respondió sin contenido.");
       provider = "Groq GPT-OSS 120B";
@@ -418,6 +421,52 @@ export default async function handler(req, res) {
       });
     }
   }
+  const fitVectorPathToPortrait = path => {
+    const bounds = getVectorPathBounds(path);
+    if (!bounds || bounds.width <= 0 || bounds.height <= 0) return path;
+    if (bounds.areaRatio >= 0.06 && bounds.areaRatio <= 0.78) return path;
+    let scale = Math.sqrt(0.22 / bounds.areaRatio);
+    scale = Math.min(scale, 640 / bounds.width, 1080 / bounds.height);
+    if (!Number.isFinite(scale) || scale <= 0) return path;
+    const centerX = (bounds.minX + bounds.maxX) / 2, centerY = (bounds.minY + bounds.maxY) / 2;
+    const tokens = String(path).match(/[a-zA-Z]|[-+]?(?:\\d*\\.)?\\d+(?:e[-+]?\\d+)?/gi) || [];
+    const arity = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, T: 2, A: 7 };
+    const out = [];
+    let index = 0, command = "", firstMove = true;
+    const fmt = value => String(Number(value.toFixed(2)));
+    const absoluteX = value => 360 + (value - centerX) * scale;
+    const absoluteY = value => 640 + (value - centerY) * scale;
+    while (index < tokens.length) {
+      if (/^[a-z]$/i.test(tokens[index])) {
+        command = tokens[index++];
+        if (command.toUpperCase() === "Z") { out.push(command); command = ""; continue; }
+      } else if (!command) return path;
+      const upper = command.toUpperCase(), relative = command !== upper, count = arity[upper];
+      if (!count || index + count > tokens.length || tokens.slice(index, index + count).some(token => /^[a-z]$/i.test(token))) return path;
+      const values = tokens.slice(index, index + count).map(Number);
+      index += count;
+      const scaled = values.slice();
+      const pair = (xIndex, yIndex, initial = false) => {
+        if (relative && !initial) { scaled[xIndex] = values[xIndex] * scale; scaled[yIndex] = values[yIndex] * scale; }
+        else { scaled[xIndex] = absoluteX(values[xIndex]); scaled[yIndex] = absoluteY(values[yIndex]); }
+      };
+      if (upper === "M" || upper === "L" || upper === "T") {
+        pair(0, 1, upper === "M" && firstMove);
+        if (upper === "M") { firstMove = false; command = relative ? "l" : "L"; }
+      } else if (upper === "H") scaled[0] = relative ? values[0] * scale : absoluteX(values[0]);
+      else if (upper === "V") scaled[0] = relative ? values[0] * scale : absoluteY(values[0]);
+      else if (upper === "C") { pair(0, 1); pair(2, 3); pair(4, 5); }
+      else if (upper === "S" || upper === "Q") { pair(0, 1); pair(2, 3); }
+      else if (upper === "A") {
+        scaled[0] = values[0] * scale; scaled[1] = values[1] * scale;
+        pair(5, 6);
+      }
+      out.push(command + " " + scaled.map(fmt).join(" "));
+    }
+    const fitted = out.join(" ");
+    const fittedBounds = getVectorPathBounds(fitted);
+    return fittedBounds && fittedBounds.areaRatio >= 0.06 && fittedBounds.areaRatio <= 0.78 ? fitted : path;
+  };
   const parseDirectorOutput = (value, story) => {
     const raw = String(value || "").trim();
     const candidates = [raw.replace(/^\\x60\\x60\\x60(?:json)?\\s*/i, "").replace(/\\s*\\x60\\x60\\x60\\s*$/, "").trim()];
@@ -457,6 +506,11 @@ export default async function handler(req, res) {
             if (!Array.isArray(normalized?.layers) && normalized?.layers && typeof normalized.layers === "object") {
               const layers = ["subject", "context", "detail"].map(id => ({ id, ...(normalized.layers[id] && typeof normalized.layers[id] === "object" ? normalized.layers[id] : {}) }));
               normalized = { ...normalized, layers };
+            }
+            const subjectLayer = normalized?.layers?.find(layer => layer.id === "subject" || ["subject", "main_subject", "primary_subject"].includes(String(layer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_")));
+            if (subjectLayer) {
+              if (!["subject", "main_subject", "primary_subject"].includes(String(subjectLayer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_"))) subjectLayer.role = "subject";
+              subjectLayer.path_d = fitVectorPathToPortrait(subjectLayer.path_d);
             }
             if (!Array.isArray(normalized?.animation_steps) && normalized?.animation_steps && typeof normalized.animation_steps === "object") {
               normalized = { ...normalized, animation_steps: ["step_1", "step_2"].map(key => normalized.animation_steps[key]).filter(Boolean) };
