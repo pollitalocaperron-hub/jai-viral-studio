@@ -316,7 +316,7 @@ const DIRECTOR_RESPONSE_FORMAT = {
               scene_index: { type: "integer" }, start_seconds: { type: "number" }, end_seconds: { type: "number" },
               narration_segment: { type: "string" }, subtitle: { type: "string" }, subject: { type: "string" },
               visual_state: { type: "string" }, visual_action: { type: "string" }, visual_prompt_en: { type: "string" },
-              continuity_anchor: { type: "string" }, background_color: { type: "string" },
+              continuity_anchor: { type: "string" }, background_color: { type: "string" }, shot_id: { type: "string" },
               layers: {
                 type: "object",
                 properties: {
@@ -342,7 +342,7 @@ const DIRECTOR_RESPONSE_FORMAT = {
                 }
               }
             },
-            required: ["scene_index", "start_seconds", "end_seconds", "narration_segment", "subtitle", "subject", "visual_state", "visual_action", "visual_prompt_en", "continuity_anchor", "background_color", "layers", "animation_steps"],
+            required: ["scene_index", "start_seconds", "end_seconds", "narration_segment", "subtitle", "subject", "visual_state", "visual_action", "visual_prompt_en", "continuity_anchor", "background_color", "shot_id", "layers", "animation_steps"],
             additionalProperties: false
           }
         }
@@ -487,7 +487,7 @@ export default async function handler(req, res) {
   }
   const parseDirectorOutput = value => {
     try {
-      const parsed = JSON.parse(String(value || "").replace(/^\\s*```(?:json)?\\s*/i, "").replace(/\\s*```\\s*$/, "").trim());
+      const parsed = JSON.parse(String(value || "").replace(/^\s*```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "").trim());
       if (Array.isArray(parsed?.shots)) {
         parsed.shots = parsed.shots.map(shot => {
           if (!Array.isArray(shot?.layers) && shot?.layers && typeof shot.layers === "object") {
