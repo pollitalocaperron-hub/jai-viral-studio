@@ -526,7 +526,7 @@ try {
     await directScenesHandler({ method: "POST", body: { topic: "Proceso de prueba", script: "Una narración breve.", story, retention_map: [] } }, res);
     assert.equal(res.statusCode, 502);
     assert.equal(res.body.diagnosticCode, "SCENE_DIRECTOR_INVALID_SHOTS");
-    assert.match(res.body.error, /no apunta a una capa válida/);
+    assert.match(res.body.error, /no coincide exactamente con ninguna capa/);
   }
 
   // If Groq's shot plan is invalid and Gemini repair is quota-limited, report the real free-quota failure.
