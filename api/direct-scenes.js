@@ -59,6 +59,7 @@ function getVectorPathBounds(path) {
           continue;
         }
       } else if (!command) return null;
+      const outputCommand = command;
       const upper = command.toUpperCase(), relative = command !== upper, count = arity[upper];
       if (!count) return null;
       if (i + count > tokens.length || tokens.slice(i, i + count).some(token => /^[a-z]$/i.test(token))) return null;
@@ -468,7 +469,7 @@ export default async function handler(req, res) {
         scaled[0] = values[0] * scale; scaled[1] = values[1] * scale;
         pair(5, 6);
       }
-      out.push(command + " " + scaled.map(fmt).join(" "));
+      out.push(outputCommand + " " + scaled.map(fmt).join(" "));
     }
     const fitted = out.join(" ");
     const fittedBounds = getVectorPathBounds(fitted);
