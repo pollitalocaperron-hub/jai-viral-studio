@@ -502,6 +502,22 @@ export default async function handler(req, res) {
           }
           parsed.shots = shots;
         }
+        const normalizeTransform = value => {
+          if (!value || (typeof value !== "object")) return value;
+          const read = (key, index, fallback) => {
+            const raw = Array.isArray(value) ? value[index] : value[key];
+            const numeric = Number(raw);
+            return Number.isFinite(numeric) ? numeric : fallback;
+          };
+          const clamp = (number, min, max) => Math.min(max, Math.max(min, number));
+          return {
+            x: clamp(read("x", 0, 0), -300, 300),
+            y: clamp(read("y", 1, 0), -300, 300),
+            rotation: clamp(read("rotation", 2, 0), -360, 360),
+            scale: clamp(read("scale", 3, 1), 0.2, 3),
+            opacity: clamp(read("opacity", 4, 1), 0, 1)
+          };
+        };
         if (Array.isArray(parsed?.shots)) {
           parsed.shots = parsed.shots.map((shot, shotIndex) => {
             let normalized = { ...shot };
@@ -529,13 +545,14 @@ export default async function handler(req, res) {
                 target_id: step.target_id ?? step.i, action: step.action ?? step.a,
                 from_state: step.from_state ?? step.f, to_state: step.to_state ?? step.t,
                 start_progress: step.start_progress ?? step.s, end_progress: step.end_progress ?? step.e,
-                from_transform: Array.isArray(step.from) ? { x: step.from[0], y: step.from[1], rotation: step.from[2], scale: step.from[3], opacity: step.from[4] } : step.from_transform,
-                to_transform: Array.isArray(step.to) ? { x: step.to[0], y: step.to[1], rotation: step.to[2], scale: step.to[3], opacity: step.to[4] } : step.to_transform
+                from_transform: normalizeTransform(step.from ?? step.from_transform),
+                to_transform: normalizeTransform(step.to ?? step.to_transform)
               }));
             }
             if (!Array.isArray(normalized.animation_steps) && normalized.animation_steps && typeof normalized.animation_steps === "object") {
               normalized.animation_steps = ["step_1", "step_2"].map(key => normalized.animation_steps[key]).filter(Boolean);
             }
+            if (Array.isArray(normalized.animation_steps)) normalized.animation_steps = normalized.animation_steps.map(step => ({ ...step, from_transform: normalizeTransform(step.from_transform ?? step.from), to_transform: normalizeTransform(step.to_transform ?? step.to) }));
             if (!normalized.shot_id) normalized.shot_id = "scene-" + String(normalized.scene_index ?? 0) + "-shot-" + (shotIndex + 1);
             for (const layer of normalized.layers || []) {
               const vectorPath = typeof layer.path_d === "string" ? layer.path_d.trim() : "";
