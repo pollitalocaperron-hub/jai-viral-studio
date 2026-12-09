@@ -492,7 +492,6 @@ try {
     assert.equal(res.body.fallback_reason, "free_provider_quota");
     assert.equal(res.body.provider, "Director vectorial local (sin IA)");
     assert.equal(res.body.shot_count, 8);
-    assert.ok(res.body.shots[1].visual_prompt_en.split(/\\s+/).length >= 25, "Short prompts are enriched with the actual subject and action without weakening the validator.");
     assert.equal(res.body.animation_plan_validated, true);
     assert.equal(res.body.vector_preview_ready, true);
     assert.equal(res.body.animation_ready, false);
@@ -617,6 +616,7 @@ try {
     assert.equal(res.body.provider, "Groq GPT-OSS 120B");
     assert.equal(res.body.fallback_mode, false);
     assert.equal(res.body.shot_count, 8);
+    assert.ok(res.body.shots[1].visual_prompt_en.split(/\s+/).length >= 25, "Short prompts are enriched with the actual subject and action without weakening the validator.");
     if (originalVercelEnv === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = originalVercelEnv;
   }
 
