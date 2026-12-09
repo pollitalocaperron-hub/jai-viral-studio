@@ -189,7 +189,7 @@ function validateShots(shots, story) {
       if (!Number.isFinite(strokeWidth) || strokeWidth < 0 || strokeWidth > 24 || !Number.isFinite(pivotX) || pivotX < 0 || pivotX > 720 || !Number.isFinite(pivotY) || pivotY < 0 || pivotY > 1280) return "La capa " + id + " tiene grosor o punto de pivote fuera del lienzo.";
       const normalizedPath = path.replace(/\s+/g, " ").trim();
       const bounds = getVectorPathBounds(path);
-      if (!bounds || bounds.width < 12 || bounds.height < 12 || bounds.areaRatio < 0.001) return "La capa " + id + " no contiene geometría vectorial visible suficiente.";
+      if (!bounds || bounds.width < 12 || bounds.height < 12 || bounds.areaRatio < 0.001) return "La capa " + id + " no contiene geometría vectorial visible suficiente (w=" + (bounds?.width ?? "n/a") + ", h=" + (bounds?.height ?? "n/a") + ", area=" + (bounds?.areaRatio ?? "n/a") + ", path=" + path.slice(0, 90) + ").";
       if (bounds.minX < -72 || bounds.maxX > 792 || bounds.minY < -128 || bounds.maxY > 1408) return "La capa " + id + " de la toma " + (index + 1) + " queda fuera del lienzo vertical 720x1280 y podría no aparecer en el render.";
       if (layerPaths.has(normalizedPath)) return "La toma " + (index + 1) + " repite una ruta vectorial: sus capas no son ilustraciones independientes.";
       const descriptionKey = clean(layer.description, 260).toLowerCase();
