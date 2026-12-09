@@ -579,7 +579,7 @@ try {
     if (originalVercelEnv === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = originalVercelEnv;
   }
 
-  // Strict Groq structured output requires two shots and two animation steps per scene.
+  // Groq JSON mode uses a compact keyed contract; the application validator still enforces every shot and target.
   {
     const story = makeValidPlan().story;
     const rawShots = makeValidDirectorShots(story).map((shot, shotIndex) => {
@@ -607,16 +607,10 @@ try {
       assert.ok(String(url).includes("api.groq.com"));
       calls++;
       const request = JSON.parse(options.body);
-      assert.equal(request.response_format.type, "json_schema");
-      assert.equal(request.response_format.json_schema.strict, true);
-      const schema = request.response_format.json_schema.schema;
-      const sceneKeys = Object.keys(schema.properties.scenes.properties).sort();
-      assert.deepEqual(sceneKeys, story.map((_, index) => "scene_" + index).sort());
-      assert.equal(schema.properties.scenes.properties.scene_0.properties.shot_1.$ref, "#/$defs/shot");
-      const shotSchema = schema.$defs.shot;
-      assert.deepEqual(Object.keys(shotSchema.properties.layers.properties).sort(), ["context", "detail", "subject"]);
-      assert.deepEqual(Object.keys(shotSchema.properties.animation_steps.properties).sort(), ["step_1", "step_2"]);
-      assert.deepEqual(schema.$defs.animationStep.properties.target_id.enum, ["subject", "context", "detail"]);
+      assert.equal(request.response_format.type, "json_object");
+      assert.ok(request.messages[1].content.includes("scene_0") && request.messages[1].content.includes("shot_1") && request.messages[1].content.includes("step_1"));
+      assert.ok(request.messages[1].content.includes("target_id solo puede ser exactamente subject, context o detail"));
+      assert.ok(request.max_completion_tokens <= 5500, "Groq request stays within the free TPM budget.");
       return response({ choices: [{ message: { content: JSON.stringify({ scenes }) } }] });
     };
     const res = mockResponse();
