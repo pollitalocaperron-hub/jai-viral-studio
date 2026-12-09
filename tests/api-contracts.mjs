@@ -332,11 +332,11 @@ try {
       const geminiFallback = mockResponse();
       await directScenesHandler({ method: "POST", body: { topic: "Proceso de prueba", script: "Una narración breve.", story, retention_map: [] } }, geminiFallback);
       assert.equal(geminiFallback.statusCode, 200, "Gemini fallback must produce a validated shot plan when Groq is unavailable for a non-quota reason");
-      assert.equal(geminiFallback.body.provider, "Gemini 3.1 Flash-Lite");
+      assert.equal(geminiFallback.body.provider, "Gemini 3.5 Flash-Lite");
       assert.equal(geminiFallback.body.shot_count, 20);
       assert.deepEqual(providerCalls, [
         "https://api.groq.com/openai/v1/chat/completions",
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent"
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"
       ]);
     }
 
@@ -553,7 +553,7 @@ try {
     }, res);
     assert.equal(calls, 2, "Gemini gets only one bounded retry after a timeout");
     assert.equal(res.statusCode, 200);
-    assert.equal(res.body.provider, "Gemini 3.1 Flash-Lite");
+    assert.equal(res.body.provider, "Gemini 3.5 Flash-Lite");
     assert.equal(res.body.fallback_mode, false);
     if (originalVercelEnv === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = originalVercelEnv;
   }
