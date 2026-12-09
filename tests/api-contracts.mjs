@@ -578,17 +578,30 @@ try {
     if (originalVercelEnv === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = originalVercelEnv;
   }
 
-  // Isolated Groq may repair its own malformed plan once without crossing into Gemini.
+  // Strict Groq structured output fixes layer keys and animation targets before application validation.
   {
     const story = makeValidPlan().story;
-    const shots = makeValidDirectorShots(story);
+    const shots = makeValidDirectorShots(story).map(shot => {
+      const { layers, ...rest } = shot;
+      const keyedLayers = Object.fromEntries(layers.map(layer => {
+        const { id, ...fields } = layer;
+        return [id, { ...fields, character_id: null, part_id: null, parent_part_id: null }];
+      }));
+      return { ...rest, layers: keyedLayers };
+    });
     const originalVercelEnv = process.env.VERCEL_ENV;
     process.env.VERCEL_ENV = "preview";
     let calls = 0;
-    globalThis.fetch = async url => {
+    globalThis.fetch = async (url, options) => {
       assert.ok(String(url).includes("api.groq.com"));
       calls++;
-      return response({ choices: [{ message: { content: JSON.stringify(calls === 1 ? { shots: [{ scene_index: 0 }] } : { shots }) } }] });
+      const request = JSON.parse(options.body);
+      assert.equal(request.response_format.type, "json_schema");
+      assert.equal(request.response_format.json_schema.strict, true);
+      const schema = request.response_format.json_schema.schema;
+      assert.deepEqual(Object.keys(schema.properties.shots.items.properties.layers.properties).sort(), ["context", "detail", "subject"]);
+      assert.deepEqual(schema.properties.shots.items.properties.animation_steps.items.properties.target_id.enum, ["subject", "context", "detail"]);
+      return response({ choices: [{ message: { content: JSON.stringify({ shots }) } }] });
     };
     const res = mockResponse();
     await directScenesHandler({
@@ -596,10 +609,11 @@ try {
       headers: { "x-vercel-protection-bypass": "test-bypass" },
       body: { topic: "Proceso de prueba", script: "Una explicación breve del proceso.", story, preview_provider_test: "groq" }
     }, res);
-    assert.equal(calls, 2, "Groq gets one self-repair attempt and never calls Gemini");
+    assert.equal(calls, 1, "Strict Groq structured output must avoid a quota-consuming repair request");
     assert.equal(res.statusCode, 200);
     assert.equal(res.body.provider, "Groq GPT-OSS 120B");
     assert.equal(res.body.fallback_mode, false);
+    assert.equal(res.body.shot_count, 8);
     if (originalVercelEnv === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = originalVercelEnv;
   }
 
