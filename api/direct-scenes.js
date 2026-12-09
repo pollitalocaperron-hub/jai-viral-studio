@@ -283,17 +283,17 @@ function buildLocalFallbackShots(topic, script, story) {
   return shots;
 }
 
-const directorLayerSchema = roles => ({
+const directorLayerSchema = {
   type: "object",
   properties: {
-    description: { type: "string" }, role: { type: "string", enum: roles },
-    path_d: { type: "string" }, fill: { type: "string" }, stroke: { type: "string" },
-    stroke_width: { type: "number" }, pivot_x: { type: "number" }, pivot_y: { type: "number" },
+    description: { type: "string" }, role: { type: "string" }, path_d: { type: "string" },
+    fill: { type: "string" }, stroke: { type: "string" }, stroke_width: { type: "number" },
+    pivot_x: { type: "number" }, pivot_y: { type: "number" },
     character_id: { type: ["string", "null"] }, part_id: { type: ["string", "null"] }, parent_part_id: { type: ["string", "null"] }
   },
   required: ["description", "role", "path_d", "fill", "stroke", "stroke_width", "pivot_x", "pivot_y", "character_id", "part_id", "parent_part_id"],
   additionalProperties: false
-});
+};
 const directorTransformSchema = {
   type: "object",
   properties: { x: { type: "number" }, y: { type: "number" }, rotation: { type: "number" }, scale: { type: "number" }, opacity: { type: "number" } },
@@ -306,7 +306,7 @@ const directorAnimationStepSchema = {
     target_id: { type: "string", enum: ["subject", "context", "detail"] },
     action: { type: "string" }, from_state: { type: "string" }, to_state: { type: "string" },
     start_progress: { type: "number" }, end_progress: { type: "number" },
-    from_transform: directorTransformSchema, to_transform: directorTransformSchema
+    from_transform: { $ref: "#/$defs/transform" }, to_transform: { $ref: "#/$defs/transform" }
   },
   required: ["target_id", "action", "from_state", "to_state", "start_progress", "end_progress", "from_transform", "to_transform"],
   additionalProperties: false
@@ -321,16 +321,16 @@ const directorShotSchema = {
     layers: {
       type: "object",
       properties: {
-        subject: directorLayerSchema(["subject", "main_subject", "primary_subject"]),
-        context: directorLayerSchema(["environment", "context", "background"]),
-        detail: directorLayerSchema(["detail", "evidence"])
+        subject: { $ref: "#/$defs/layer" },
+        context: { $ref: "#/$defs/layer" },
+        detail: { $ref: "#/$defs/layer" }
       },
       required: ["subject", "context", "detail"],
       additionalProperties: false
     },
     animation_steps: {
       type: "object",
-      properties: { step_1: directorAnimationStepSchema, step_2: directorAnimationStepSchema },
+      properties: { step_1: { $ref: "#/$defs/animationStep" }, step_2: { $ref: "#/$defs/animationStep" } },
       required: ["step_1", "step_2"],
       additionalProperties: false
     }
@@ -352,7 +352,7 @@ const directorResponseFormatFor = story => {
             type: "object",
             properties: Object.fromEntries(sceneKeys.map(key => [key, {
               type: "object",
-              properties: { shot_1: directorShotSchema, shot_2: directorShotSchema },
+              properties: { shot_1: { $ref: "#/$defs/shot" }, shot_2: { $ref: "#/$defs/shot" } },
               required: ["shot_1", "shot_2"],
               additionalProperties: false
             }])),
@@ -361,7 +361,13 @@ const directorResponseFormatFor = story => {
           }
         },
         required: ["scenes"],
-        additionalProperties: false
+        additionalProperties: false,
+        $defs: {
+          layer: directorLayerSchema,
+          transform: directorTransformSchema,
+          animationStep: directorAnimationStepSchema,
+          shot: directorShotSchema
+        }
       }
     }
   };
