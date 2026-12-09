@@ -300,57 +300,71 @@ const directorTransformSchema = {
   required: ["x", "y", "rotation", "scale", "opacity"],
   additionalProperties: false
 };
-const DIRECTOR_RESPONSE_FORMAT = {
-  type: "json_schema",
-  json_schema: {
-    name: "jai_scene_director",
-    strict: true,
-    schema: {
+const directorAnimationStepSchema = {
+  type: "object",
+  properties: {
+    target_id: { type: "string", enum: ["subject", "context", "detail"] },
+    action: { type: "string" }, from_state: { type: "string" }, to_state: { type: "string" },
+    start_progress: { type: "number" }, end_progress: { type: "number" },
+    from_transform: directorTransformSchema, to_transform: directorTransformSchema
+  },
+  required: ["target_id", "action", "from_state", "to_state", "start_progress", "end_progress", "from_transform", "to_transform"],
+  additionalProperties: false
+};
+const directorShotSchema = {
+  type: "object",
+  properties: {
+    shot_id: { type: "string" }, start_seconds: { type: "number" }, end_seconds: { type: "number" },
+    narration_segment: { type: "string" }, subtitle: { type: "string" }, subject: { type: "string" },
+    visual_state: { type: "string" }, visual_action: { type: "string" }, visual_prompt_en: { type: "string" },
+    continuity_anchor: { type: "string" }, background_color: { type: "string" },
+    layers: {
       type: "object",
       properties: {
-        shots: {
-          type: "array",
-          items: {
-            type: "object",
-            properties: {
-              scene_index: { type: "integer" }, start_seconds: { type: "number" }, end_seconds: { type: "number" },
-              narration_segment: { type: "string" }, subtitle: { type: "string" }, subject: { type: "string" },
-              visual_state: { type: "string" }, visual_action: { type: "string" }, visual_prompt_en: { type: "string" },
-              continuity_anchor: { type: "string" }, background_color: { type: "string" }, shot_id: { type: "string" },
-              layers: {
-                type: "object",
-                properties: {
-                  subject: directorLayerSchema(["subject", "main_subject", "primary_subject"]),
-                  context: directorLayerSchema(["environment", "context", "background"]),
-                  detail: directorLayerSchema(["detail", "evidence"])
-                },
-                required: ["subject", "context", "detail"],
-                additionalProperties: false
-              },
-              animation_steps: {
-                type: "array",
-                items: {
-                  type: "object",
-                  properties: {
-                    target_id: { type: "string", enum: ["subject", "context", "detail"] },
-                    action: { type: "string" }, from_state: { type: "string" }, to_state: { type: "string" },
-                    start_progress: { type: "number" }, end_progress: { type: "number" },
-                    from_transform: directorTransformSchema, to_transform: directorTransformSchema
-                  },
-                  required: ["target_id", "action", "from_state", "to_state", "start_progress", "end_progress", "from_transform", "to_transform"],
-                  additionalProperties: false
-                }
-              }
-            },
-            required: ["scene_index", "start_seconds", "end_seconds", "narration_segment", "subtitle", "subject", "visual_state", "visual_action", "visual_prompt_en", "continuity_anchor", "background_color", "shot_id", "layers", "animation_steps"],
-            additionalProperties: false
-          }
-        }
+        subject: directorLayerSchema(["subject", "main_subject", "primary_subject"]),
+        context: directorLayerSchema(["environment", "context", "background"]),
+        detail: directorLayerSchema(["detail", "evidence"])
       },
-      required: ["shots"],
+      required: ["subject", "context", "detail"],
+      additionalProperties: false
+    },
+    animation_steps: {
+      type: "object",
+      properties: { step_1: directorAnimationStepSchema, step_2: directorAnimationStepSchema },
+      required: ["step_1", "step_2"],
       additionalProperties: false
     }
-  }
+  },
+  required: ["shot_id", "start_seconds", "end_seconds", "narration_segment", "subtitle", "subject", "visual_state", "visual_action", "visual_prompt_en", "continuity_anchor", "background_color", "layers", "animation_steps"],
+  additionalProperties: false
+};
+const directorResponseFormatFor = story => {
+  const sceneKeys = story.map((_, index) => "scene_" + index);
+  return {
+    type: "json_schema",
+    json_schema: {
+      name: "jai_scene_director",
+      strict: true,
+      schema: {
+        type: "object",
+        properties: {
+          scenes: {
+            type: "object",
+            properties: Object.fromEntries(sceneKeys.map(key => [key, {
+              type: "object",
+              properties: { shot_1: directorShotSchema, shot_2: directorShotSchema },
+              required: ["shot_1", "shot_2"],
+              additionalProperties: false
+            }])),
+            required: sceneKeys,
+            additionalProperties: false
+          }
+        },
+        required: ["scenes"],
+        additionalProperties: false
+      }
+    }
+  };
 };
 
 export default async function handler(req, res) {
@@ -380,15 +394,15 @@ export default async function handler(req, res) {
   const directorStoryboard = story.map((scene, index) => ({ scene_index: index, time: scene.time, objective: clean(scene.objective, 180), teaching_point: clean(scene.teaching_point, 220), visual_proof: clean(scene.visual_proof, 180), visual_subject: clean(scene.visual_subject || scene.visual, 140), visual_state: clean(scene.visual_state, 140), visual_action: clean(scene.visual_action || scene.animation, 160), visual_composition: clean(scene.visual_composition, 120), continuity_anchor: clean(scene.continuity_anchor, 140) }));
 
   const prompt = [
-    "Eres el director visual 2D de J.A.I. Convierte el storyboard existente en tomas vectoriales listas para animación. Devuelve SOLO JSON con la propiedad shots.",
+    "Eres el director visual 2D de J.A.I. Convierte el storyboard existente en tomas vectoriales listas para animación. Devuelve SOLO JSON con la propiedad scenes.",
     "No reescribas el guion, no crees escenas conceptuales, no generes personajes por defecto ni repitas la investigación. Ejecuta visualmente cada escena entregada.",
-    "Crea exactamente 2 tomas por escena. Cada escena debe quedar cubierta exactamente, sin huecos ni solapamientos.",
+    "El objeto scenes debe contener exactamente scene_0 hasta scene_" + (story.length - 1) + "; cada escena contiene exactamente shot_1 y shot_2. Crea 2 tomas por escena, sin huecos ni solapamientos. No incluyas scene_index: se deduce de la clave scene_N.",
     "Cada toma: scene_index, start_seconds, end_seconds, narration_segment (extracto literal breve del guion, nunca una paráfrasis), subtitle, subject, visual_state, visual_action, visual_prompt_en (25–35 palabras concretas), continuity_anchor, background_color hexadecimal, shot_id único, layers y animation_steps (exactamente 2 acciones).",
     "CONTRATO DE CAPAS: layers NO es un array; es un objeto con exactamente tres claves: subject, context y detail. Cada clave contiene description, role, path_d SVG cerrado, fill, stroke, stroke_width, pivot_x, pivot_y, character_id, part_id y parent_part_id. En campos de personaje usa null cuando no corresponda. La clave determina el id: no añadas id dentro del objeto. Usa role subject/main_subject/primary_subject en layers.subject, environment/context/background en layers.context y detail/evidence en layers.detail. shot_id debe ser único y estable, por ejemplo scene-0-shot-0.",
     "CALIDAD DE ILUSTRACIÓN OBLIGATORIA: dibuja el sujeto específico del tema con siluetas reconocibles y anatomía/estructura coherente; descompón objetos en componentes funcionales reales (por ejemplo recipiente, contenido, herramienta, fuente de calor y detalles pertinentes), no en formas geométricas decorativas.",
     "No uses un rectángulo, círculo, cápsula o polígono genérico como sustituto del objeto principal. No permitas que una capa de entorno cubra al sujeto. Cada capa debe aportar una pieza visual distinta y legible; usa curvas y contornos detallados, escala protagonista y composición vertical equilibrada.",
     "Cada toma debe ser visualmente distinta según el avance narrativo: cambia estado, acción, encuadre o evidencia del proceso; conserva la identidad del objeto entre tomas. Evita fondos vacíos, sujetos diminutos, composiciones repetidas y texto dentro del dibujo.",
-    "CONTRATO DE ANIMACIÓN ESTRICTO: target_id solo puede ser exactamente subject, context o detail y debe referirse a la clave correspondiente de layers de ESA MISMA TOMA. No inventes ids ni uses role/description. Cada toma debe tener exactamente 2 animation_steps. Cada paso requiere action, from_state, to_state, start_progress y end_progress (0 <= start < end <= 1), y from_transform/to_transform completos con x,y,rotation,scale,opacity numéricos dentro de límites: x/y entre -300 y 300, rotation entre -360 y 360, scale entre 0.2 y 3, opacity entre 0 y 1.",
+    "CONTRATO DE ANIMACIÓN ESTRICTO: animation_steps.step_1 y step_2 son objetos completos. target_id solo puede ser exactamente subject, context o detail y debe referirse a la clave correspondiente de layers de ESA MISMA TOMA. No inventes ids ni uses role/description. Cada toma debe tener exactamente 2 animation_steps. Cada paso requiere action, from_state, to_state, start_progress y end_progress (0 <= start < end <= 1), y from_transform/to_transform completos con x,y,rotation,scale,opacity numéricos dentro de límites: x/y entre -300 y 300, rotation entre -360 y 360, scale entre 0.2 y 3, opacity entre 0 y 1.",
     "Mantén identidad, geometría, escala, orientación y paleta entre tomas. Lienzo 720x1280. Sin texto incrustado, interfaz social, marcas de agua ni elementos ajenos.",
     "ESTILO FIJO J.A.I.: " + styleProfile.label + ". " + styleProfile.prompt + " Paleta: " + styleProfile.palette + ". Movimiento: " + styleProfile.motion,
     "Escenas editoriales ya aprobadas (no modificar): " + JSON.stringify(directorStoryboard),
@@ -405,7 +419,7 @@ export default async function handler(req, res) {
       const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
         headers: { Authorization: "Bearer " + process.env.GROQ_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "openai/gpt-oss-120b", messages: [{ role: "system", content: "Devuelve exclusivamente JSON válido." }, { role: "user", content: prompt }], response_format: DIRECTOR_RESPONSE_FORMAT, temperature: 0.25, reasoning_effort: "low", max_completion_tokens: 5000 }),
+        body: JSON.stringify({ model: "openai/gpt-oss-120b", messages: [{ role: "system", content: "Devuelve exclusivamente JSON válido." }, { role: "user", content: prompt }], response_format: directorResponseFormatFor(story), temperature: 0.25, reasoning_effort: "low", max_completion_tokens: 5000 }),
         signal: AbortSignal.timeout(24000)
       });
       const raw = await response.text();
@@ -488,9 +502,25 @@ export default async function handler(req, res) {
       });
     }
   }
-  const parseDirectorOutput = value => {
+  const parseDirectorOutput = (value, story) => {
     const raw = String(value || "").trim();
     const candidates = [raw.replace(/^\x60\x60\x60(?:json)?\s*/i, "").replace(/\s*\x60\x60\x60\s*$/, "").trim()];
+      if (!Array.isArray(parsed?.shots) && parsed?.scenes && typeof parsed.scenes === "object") {
+        const shots = [];
+        for (let sceneIndex = 0; sceneIndex < story.length; sceneIndex++) {
+          const scene = parsed.scenes["scene_" + sceneIndex];
+          for (const shotKey of ["shot_1", "shot_2"]) {
+            if (scene?.[shotKey] && typeof scene[shotKey] === "object") {
+              const shot = { ...scene[shotKey], scene_index: sceneIndex };
+              if (!Array.isArray(shot.animation_steps) && shot.animation_steps && typeof shot.animation_steps === "object") {
+                shot.animation_steps = ["step_1", "step_2"].map(key => shot.animation_steps[key]).filter(Boolean);
+              }
+              shots.push(shot);
+            }
+          }
+        }
+        parsed.shots = shots;
+      }
     const objectStart = raw.indexOf("{");
     if (objectStart >= 0) {
       let depth = 0, inString = false, escaped = false;
@@ -535,7 +565,7 @@ export default async function handler(req, res) {
     }
     return null;
   };
-  let parsed = parseDirectorOutput(output), validationError = parsed ? validateShots(parsed?.shots, story) : "El director no devolvió JSON válido. Metadatos Gemini: " + JSON.stringify(geminiResponseMeta);
+  let parsed = parseDirectorOutput(output, story), validationError = parsed ? validateShots(parsed?.shots, story) : "El director no devolvió JSON válido. Metadatos Gemini: " + JSON.stringify(geminiResponseMeta);
   // Strict structured output fixes the cross-layer target contract before application validation.
   if ((!parsed || validationError) && provider.startsWith("Groq") && process.env.GEMINI_API_KEY && !isolatedGroqPreviewTest) {
     try {
