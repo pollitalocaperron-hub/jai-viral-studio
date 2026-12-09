@@ -392,7 +392,7 @@ export default async function handler(req, res) {
     "Mantén identidad, geometría, escala, orientación y paleta entre tomas. Lienzo 720x1280. Sin texto incrustado, interfaz social, marcas de agua ni elementos ajenos.",
     "ESTILO FIJO J.A.I.: " + styleProfile.label + ". " + styleProfile.prompt + " Paleta: " + styleProfile.palette + ". Movimiento: " + styleProfile.motion,
     "Escenas editoriales ya aprobadas (no modificar): " + JSON.stringify(directorStoryboard),
-    "Guion fuente para extraer literalmente fragmentos de narración: " + script.slice(0, 2600),
+    "Guion fuente para extraer literalmente fragmentos de narración: " + script.slice(0, 1800),
     "Tema: " + topic.trim()
   ].join("\n\n");
 
@@ -405,7 +405,7 @@ export default async function handler(req, res) {
       const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
         headers: { Authorization: "Bearer " + process.env.GROQ_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "openai/gpt-oss-120b", messages: [{ role: "system", content: "Devuelve exclusivamente JSON válido." }, { role: "user", content: prompt }], response_format: DIRECTOR_RESPONSE_FORMAT, temperature: 0.25, max_completion_tokens: 9000 }),
+        body: JSON.stringify({ model: "openai/gpt-oss-120b", messages: [{ role: "system", content: "Devuelve exclusivamente JSON válido." }, { role: "user", content: prompt }], response_format: DIRECTOR_RESPONSE_FORMAT, temperature: 0.25, reasoning_effort: "low", max_completion_tokens: 5000 }),
         signal: AbortSignal.timeout(24000)
       });
       const raw = await response.text();
