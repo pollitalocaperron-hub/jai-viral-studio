@@ -492,6 +492,7 @@ try {
     assert.equal(res.body.fallback_reason, "free_provider_quota");
     assert.equal(res.body.provider, "Director vectorial local (sin IA)");
     assert.equal(res.body.shot_count, 8);
+    assert.ok(res.body.shots[1].visual_prompt_en.split(/\\s+/).length >= 25, "Short prompts are enriched with the actual subject and action without weakening the validator.");
     assert.equal(res.body.animation_plan_validated, true);
     assert.equal(res.body.vector_preview_ready, true);
     assert.equal(res.body.animation_ready, false);
@@ -532,7 +533,7 @@ try {
     if (savedGemini === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = savedGemini;
   }
 
-  // Isolated Gemini retries one bounded timeout, but never retries HTTP 429.
+  // Isolated Gemini retries one immediate transient 503, but never retries HTTP 429.
   {
     const story = makeValidPlan().story;
     const shots = makeValidDirectorShots(story);
@@ -542,8 +543,8 @@ try {
     globalThis.fetch = async url => {
       assert.ok(String(url).includes("generativelanguage.googleapis.com"));
       calls++;
-      if (calls === 1) throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
-      return response({ candidates: [{ content: { parts: [{ text: JSON.stringify({ shots }) }] } }] });
+      if (calls === 1) return response({ error: { message: "Temporarily overloaded" } }, 503);
+      return response({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: "JSON response:\\n" + JSON.stringify({ shots }) + "\\nEnd of response." }] } }], usageMetadata: { promptTokenCount: 300, candidatesTokenCount: 2400, totalTokenCount: 2700 } });
     };
     const res = mockResponse();
     await directScenesHandler({
@@ -551,7 +552,7 @@ try {
       headers: { "x-vercel-protection-bypass": "test-bypass" },
       body: { topic: "Proceso de prueba", script: "Una explicación breve del proceso.", story, preview_provider_test: "gemini" }
     }, res);
-    assert.equal(calls, 2, "Gemini gets only one bounded retry after a timeout");
+    assert.equal(calls, 2, "Gemini gets one bounded retry after an immediate transient 503");
     assert.equal(res.statusCode, 200);
     assert.equal(res.body.provider, "Gemini 3.5 Flash-Lite");
     assert.equal(res.body.fallback_mode, false);
@@ -582,7 +583,8 @@ try {
   // Strict Groq structured output fixes layer keys and animation targets before application validation.
   {
     const story = makeValidPlan().story;
-    const shots = makeValidDirectorShots(story).map(shot => {
+    const shots = makeValidDirectorShots(story).map((shot, shotIndex) => {
+      if (shotIndex === 1) shot.visual_prompt_en = "A short visual prompt.";
       const { layers, ...rest } = shot;
       const keyedLayers = Object.fromEntries(layers.map(layer => {
         const { id, ...fields } = layer;
