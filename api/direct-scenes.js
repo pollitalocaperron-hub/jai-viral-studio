@@ -504,23 +504,7 @@ export default async function handler(req, res) {
   }
   const parseDirectorOutput = (value, story) => {
     const raw = String(value || "").trim();
-    const candidates = [raw.replace(/^\x60\x60\x60(?:json)?\s*/i, "").replace(/\s*\x60\x60\x60\s*$/, "").trim()];
-      if (!Array.isArray(parsed?.shots) && parsed?.scenes && typeof parsed.scenes === "object") {
-        const shots = [];
-        for (let sceneIndex = 0; sceneIndex < story.length; sceneIndex++) {
-          const scene = parsed.scenes["scene_" + sceneIndex];
-          for (const shotKey of ["shot_1", "shot_2"]) {
-            if (scene?.[shotKey] && typeof scene[shotKey] === "object") {
-              const shot = { ...scene[shotKey], scene_index: sceneIndex };
-              if (!Array.isArray(shot.animation_steps) && shot.animation_steps && typeof shot.animation_steps === "object") {
-                shot.animation_steps = ["step_1", "step_2"].map(key => shot.animation_steps[key]).filter(Boolean);
-              }
-              shots.push(shot);
-            }
-          }
-        }
-        parsed.shots = shots;
-      }
+    const candidates = [raw.replace(/^\\x60\\x60\\x60(?:json)?\\s*/i, "").replace(/\\s*\\x60\\x60\\x60\\s*$/, "").trim()];
     const objectStart = raw.indexOf("{");
     if (objectStart >= 0) {
       let depth = 0, inString = false, escaped = false;
@@ -541,15 +525,28 @@ export default async function handler(req, res) {
     for (const candidate of candidates) {
       try {
         const parsed = JSON.parse(candidate);
+        if (!Array.isArray(parsed?.shots) && parsed?.scenes && typeof parsed.scenes === "object") {
+          const shots = [];
+          for (let sceneIndex = 0; sceneIndex < story.length; sceneIndex++) {
+            const scene = parsed.scenes["scene_" + sceneIndex];
+            for (const shotKey of ["shot_1", "shot_2"]) {
+              if (scene?.[shotKey] && typeof scene[shotKey] === "object") shots.push({ ...scene[shotKey], scene_index: sceneIndex });
+            }
+          }
+          parsed.shots = shots;
+        }
         if (Array.isArray(parsed?.shots)) {
           parsed.shots = parsed.shots.map(shot => {
             let normalized = shot;
-            if (!Array.isArray(shot?.layers) && shot?.layers && typeof shot.layers === "object") {
-              const layers = ["subject", "context", "detail"].map(id => ({ id, ...(shot.layers[id] && typeof shot.layers[id] === "object" ? shot.layers[id] : {}) }));
+            if (!Array.isArray(normalized?.layers) && normalized?.layers && typeof normalized.layers === "object") {
+              const layers = ["subject", "context", "detail"].map(id => ({ id, ...(normalized.layers[id] && typeof normalized.layers[id] === "object" ? normalized.layers[id] : {}) }));
               normalized = { ...normalized, layers };
             }
+            if (!Array.isArray(normalized?.animation_steps) && normalized?.animation_steps && typeof normalized.animation_steps === "object") {
+              normalized = { ...normalized, animation_steps: ["step_1", "step_2"].map(key => normalized.animation_steps[key]).filter(Boolean) };
+            }
             const promptText = clean(normalized?.visual_prompt_en, 1800);
-            if (promptText.split(/\s+/).filter(Boolean).length < 25) {
+            if (promptText.split(/\\s+/).filter(Boolean).length < 25) {
               const subjectText = clean(normalized?.subject, 140) || "the main subject";
               const actionText = clean(normalized?.visual_action, 180) || "the described process";
               normalized = {
