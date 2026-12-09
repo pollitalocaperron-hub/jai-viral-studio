@@ -621,7 +621,7 @@ try {
       body: { topic: "Proceso de prueba", script: "Una explicación breve del proceso.", story, preview_provider_test: "groq" }
     }, res);
     assert.equal(calls, 1, "Strict Groq structured output must avoid a quota-consuming repair request");
-    assert.equal(res.statusCode, 200);
+    assert.equal(res.statusCode, 200, JSON.stringify(res.body));
     assert.equal(res.body.provider, "Groq GPT-OSS 120B");
     assert.equal(res.body.fallback_mode, false);
     assert.equal(res.body.shot_count, 8);
