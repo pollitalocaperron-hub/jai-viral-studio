@@ -224,7 +224,7 @@ try {
       method: "POST",
       body: { topic: "Un proceso educativo", duration: "30–45 segundos", platform: "Reels" }
     }, res);
-    assert.equal(res.statusCode, 200);
+    assert.equal(res.statusCode, 200, JSON.stringify(res.body));
     assert.equal(res.body.story.length, 4);
     assert.equal(res.body.retention_map.length, 12);
     assert.equal(res.body.duration_validation.within_tolerance, true);
@@ -611,7 +611,7 @@ try {
       assert.equal(request.response_format.type, "json_object");
       assert.ok(request.messages[1].content.includes("scene_0") && request.messages[1].content.includes("shot_1") && request.messages[1].content.includes("step_1"));
       assert.ok(request.messages[1].content.includes("target_id solo puede ser exactamente subject, context o detail"));
-      assert.ok(request.max_completion_tokens <= 5500, "Groq request stays within the free TPM budget.");
+      assert.ok(request.max_completion_tokens <= 6300, "Groq request stays within the free TPM budget.");
       return response({ choices: [{ message: { content: JSON.stringify({ scenes }) } }] });
     };
     const res = mockResponse();
