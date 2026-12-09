@@ -593,7 +593,9 @@ export default async function handler(req, res) {
           });
         }
         return parsed;
-      } catch {}
+      } catch (error) {
+        console.warn("[JAI][Scene Director] JSON parse/normalization failed: " + String(error?.message || error));
+      }
     }
     return null;
   };
