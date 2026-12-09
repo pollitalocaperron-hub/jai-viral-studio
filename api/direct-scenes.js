@@ -503,30 +503,52 @@ export default async function handler(req, res) {
           parsed.shots = shots;
         }
         if (Array.isArray(parsed?.shots)) {
-          parsed.shots = parsed.shots.map(shot => {
-            let normalized = shot;
-            if (!Array.isArray(normalized?.layers) && normalized?.layers && typeof normalized.layers === "object") {
-              const layers = ["subject", "context", "detail"].map(id => ({ id, ...(normalized.layers[id] && typeof normalized.layers[id] === "object" ? normalized.layers[id] : {}) }));
-              normalized = { ...normalized, layers };
+          parsed.shots = parsed.shots.map((shot, shotIndex) => {
+            let normalized = { ...shot };
+            const aliases = {
+              shot_id: "id", start_seconds: "a", end_seconds: "b", narration_segment: "n",
+              subtitle: "sub", subject: "u", visual_state: "v", visual_action: "x",
+              visual_prompt_en: "p", continuity_anchor: "c", background_color: "bg"
+            };
+            for (const [field, compact] of Object.entries(aliases)) {
+              if (normalized[field] == null && normalized[compact] != null) normalized[field] = normalized[compact];
             }
-            const subjectLayer = normalized?.layers?.find(layer => layer.id === "subject" || ["subject", "main_subject", "primary_subject"].includes(String(layer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_")));
+            if (!Array.isArray(normalized.layers) && Array.isArray(normalized.l)) {
+              normalized.layers = normalized.l.map(layer => ({
+                id: layer.id ?? layer.i, description: layer.description ?? layer.d, role: layer.role ?? layer.r,
+                path_d: layer.path_d ?? layer.p, fill: layer.fill ?? layer.f, stroke: layer.stroke ?? layer.s,
+                stroke_width: layer.stroke_width ?? layer.w, pivot_x: layer.pivot_x ?? layer.x, pivot_y: layer.pivot_y ?? layer.y,
+                character_id: layer.character_id ?? null, part_id: layer.part_id ?? null, parent_part_id: layer.parent_part_id ?? null
+              }));
+            }
+            if (!Array.isArray(normalized?.layers) && normalized?.layers && typeof normalized.layers === "object") {
+              normalized.layers = ["subject", "context", "detail"].map(id => ({ id, ...(normalized.layers[id] && typeof normalized.layers[id] === "object" ? normalized.layers[id] : {}) }));
+            }
+            if (!Array.isArray(normalized.animation_steps) && Array.isArray(normalized.m)) {
+              normalized.animation_steps = normalized.m.map(step => ({
+                target_id: step.target_id ?? step.i, action: step.action ?? step.a,
+                from_state: step.from_state ?? step.f, to_state: step.to_state ?? step.t,
+                start_progress: step.start_progress ?? step.s, end_progress: step.end_progress ?? step.e,
+                from_transform: Array.isArray(step.from) ? { x: step.from[0], y: step.from[1], rotation: step.from[2], scale: step.from[3], opacity: step.from[4] } : step.from_transform,
+                to_transform: Array.isArray(step.to) ? { x: step.to[0], y: step.to[1], rotation: step.to[2], scale: step.to[3], opacity: step.to[4] } : step.to_transform
+              }));
+            }
+            if (!Array.isArray(normalized.animation_steps) && normalized.animation_steps && typeof normalized.animation_steps === "object") {
+              normalized.animation_steps = ["step_1", "step_2"].map(key => normalized.animation_steps[key]).filter(Boolean);
+            }
+            if (!normalized.shot_id) normalized.shot_id = "scene-" + String(normalized.scene_index ?? 0) + "-shot-" + (shotIndex + 1);
+            const subjectLayer = normalized.layers?.find(layer => layer.id === "subject" || ["subject", "main_subject", "primary_subject"].includes(String(layer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_")));
             if (subjectLayer) {
               if (!["subject", "main_subject", "primary_subject"].includes(String(subjectLayer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_"))) subjectLayer.role = "subject";
               subjectLayer.path_d = fitVectorPathToPortrait(subjectLayer.path_d);
               const fittedSubjectBounds = getVectorPathBounds(subjectLayer.path_d);
               if (fittedSubjectBounds) { subjectLayer.pivot_x = (fittedSubjectBounds.minX + fittedSubjectBounds.maxX) / 2; subjectLayer.pivot_y = (fittedSubjectBounds.minY + fittedSubjectBounds.maxY) / 2; }
             }
-            if (!Array.isArray(normalized?.animation_steps) && normalized?.animation_steps && typeof normalized.animation_steps === "object") {
-              normalized = { ...normalized, animation_steps: ["step_1", "step_2"].map(key => normalized.animation_steps[key]).filter(Boolean) };
-            }
             const promptText = clean(normalized?.visual_prompt_en, 1800);
             if (promptText.split(/\\s+/).filter(Boolean).length < 25) {
               const subjectText = clean(normalized?.subject, 140) || "the main subject";
               const actionText = clean(normalized?.visual_action, 180) || "the described process";
-              normalized = {
-                ...normalized,
-                visual_prompt_en: (promptText + " Show " + subjectText + " clearly in portrait framing, depicting " + actionText + ", with distinct functional parts, readable contours, coherent scale, balanced lighting, and a visible teaching result.").trim()
-              };
+              normalized.visual_prompt_en = (promptText + " Show " + subjectText + " clearly in portrait framing, depicting " + actionText + ", with distinct functional parts, readable contours, coherent scale, balanced lighting, and a visible teaching result.").trim();
             }
             return normalized;
           });
