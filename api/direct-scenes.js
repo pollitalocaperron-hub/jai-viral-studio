@@ -426,7 +426,7 @@ export default async function handler(req, res) {
   }
   if (!output && groqFailure?.status !== 429 && process.env.GEMINI_API_KEY && !isolatedGroqPreviewTest) {
     try {
-      const requestGemini = () => fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent", {
+      const requestGemini = () => fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
         method: "POST",
         headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
         body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 6000, thinkingConfig: { thinkingLevel: "MINIMAL" } } }),
@@ -460,7 +460,7 @@ export default async function handler(req, res) {
       }
       output = data.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "";
       if (!output) throw new Error("Gemini respondió sin contenido.");
-      provider = "Gemini 3.1 Flash-Lite";
+      provider = "Gemini 3.5 Flash-Lite";
     } catch (error) {
       geminiFailure = { status: Number(error?.status || 0), message: String(error?.message || "Error de Gemini").slice(0, 260), retryAfterSeconds: Number(error?.retryAfterSeconds) || null };
       console.error("[JAI][Scene Director] El respaldo gratuito tampoco está disponible:", geminiFailure.message);
@@ -506,7 +506,7 @@ export default async function handler(req, res) {
   // Strict structured output fixes the cross-layer target contract before application validation.
   if ((!parsed || validationError) && provider.startsWith("Groq") && process.env.GEMINI_API_KEY && !isolatedGroqPreviewTest) {
     try {
-      const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent", {
+      const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
         method: "POST",
         headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
         body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt + "\\n\\nREPARACIÓN OBLIGATORIA: el plan anterior incumplió esta validación: " + validationError + ". Repara el JSON anterior, no empieces de cero. Debes entregar exactamente 2 tomas completas para CADA escena conceptual (total: " + (story.length * 2) + " tomas), con scene_index correcto, cobertura temporal continua y todos los campos/capas/acciones requeridos. Conserva las partes válidas del plan y corrige las faltantes. JSON anterior a reparar: " + String(output).slice(0, 18000) }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 12000 } }),
@@ -524,7 +524,7 @@ export default async function handler(req, res) {
       output = data.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "";
       parsed = parseDirectorOutput(output);
       validationError = parsed ? validateShots(parsed?.shots, story) : "Gemini no devolvió JSON válido.";
-      provider = "Gemini 3.1 Flash-Lite (respaldo por validación)";
+      provider = "Gemini 3.5 Flash-Lite (respaldo por validación)";
     } catch (error) {
       const fallbackStatus = Number(error?.status || 0);
       const fallbackMessage = String(error?.message || "Error del respaldo Gemini").slice(0, 240);
