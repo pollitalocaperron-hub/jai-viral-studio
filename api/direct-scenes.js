@@ -159,7 +159,7 @@ function buildNarrationSync(shot) {
 }
 function validateShots(shots, story) {
   if (!Array.isArray(shots) || shots.length < story.length * 2 || shots.length > story.length * 5) {
-    return "El director debe entregar entre 2 y 5 tomas visuales por cada escena conceptual.";
+    return "El director debe entregar entre 2 y 5 tomas visuales por cada escena conceptual; llegaron " + (Array.isArray(shots) ? shots.length : "un formato inválido") + ".";
   }
   const byScene = new Map();
   for (const [index, shot] of shots.entries()) {
@@ -283,96 +283,6 @@ function buildLocalFallbackShots(topic, script, story) {
   return shots;
 }
 
-const directorLayerSchema = {
-  type: "object",
-  properties: {
-    description: { type: "string" }, role: { type: "string" }, path_d: { type: "string" },
-    fill: { type: "string" }, stroke: { type: "string" }, stroke_width: { type: "number" },
-    pivot_x: { type: "number" }, pivot_y: { type: "number" },
-    character_id: { type: ["string", "null"] }, part_id: { type: ["string", "null"] }, parent_part_id: { type: ["string", "null"] }
-  },
-  required: ["description", "role", "path_d", "fill", "stroke", "stroke_width", "pivot_x", "pivot_y", "character_id", "part_id", "parent_part_id"],
-  additionalProperties: false
-};
-const directorTransformSchema = {
-  type: "object",
-  properties: { x: { type: "number" }, y: { type: "number" }, rotation: { type: "number" }, scale: { type: "number" }, opacity: { type: "number" } },
-  required: ["x", "y", "rotation", "scale", "opacity"],
-  additionalProperties: false
-};
-const directorAnimationStepSchema = {
-  type: "object",
-  properties: {
-    target_id: { type: "string", enum: ["subject", "context", "detail"] },
-    action: { type: "string" }, from_state: { type: "string" }, to_state: { type: "string" },
-    start_progress: { type: "number" }, end_progress: { type: "number" },
-    from_transform: { $ref: "#/$defs/transform" }, to_transform: { $ref: "#/$defs/transform" }
-  },
-  required: ["target_id", "action", "from_state", "to_state", "start_progress", "end_progress", "from_transform", "to_transform"],
-  additionalProperties: false
-};
-const directorShotSchema = {
-  type: "object",
-  properties: {
-    shot_id: { type: "string" }, start_seconds: { type: "number" }, end_seconds: { type: "number" },
-    narration_segment: { type: "string" }, subtitle: { type: "string" }, subject: { type: "string" },
-    visual_state: { type: "string" }, visual_action: { type: "string" }, visual_prompt_en: { type: "string" },
-    continuity_anchor: { type: "string" }, background_color: { type: "string" },
-    layers: {
-      type: "object",
-      properties: {
-        subject: { $ref: "#/$defs/layer" },
-        context: { $ref: "#/$defs/layer" },
-        detail: { $ref: "#/$defs/layer" }
-      },
-      required: ["subject", "context", "detail"],
-      additionalProperties: false
-    },
-    animation_steps: {
-      type: "object",
-      properties: { step_1: { $ref: "#/$defs/animationStep" }, step_2: { $ref: "#/$defs/animationStep" } },
-      required: ["step_1", "step_2"],
-      additionalProperties: false
-    }
-  },
-  required: ["shot_id", "start_seconds", "end_seconds", "narration_segment", "subtitle", "subject", "visual_state", "visual_action", "visual_prompt_en", "continuity_anchor", "background_color", "layers", "animation_steps"],
-  additionalProperties: false
-};
-const directorResponseFormatFor = story => {
-  const sceneKeys = story.map((_, index) => "scene_" + index);
-  return {
-    type: "json_schema",
-    json_schema: {
-      name: "jai_scene_director",
-      strict: true,
-      schema: {
-        type: "object",
-        properties: {
-          scenes: {
-            type: "object",
-            properties: Object.fromEntries(sceneKeys.map(key => [key, {
-              type: "object",
-              properties: { shot_1: { $ref: "#/$defs/shot" }, shot_2: { $ref: "#/$defs/shot" } },
-              required: ["shot_1", "shot_2"],
-              additionalProperties: false
-            }])),
-            required: sceneKeys,
-            additionalProperties: false
-          }
-        },
-        required: ["scenes"],
-        additionalProperties: false,
-        $defs: {
-          layer: directorLayerSchema,
-          transform: directorTransformSchema,
-          animationStep: directorAnimationStepSchema,
-          shot: directorShotSchema
-        }
-      }
-    }
-  };
-};
-
 export default async function handler(req, res) {
   if (!applyApiCors(req, res)) return res.status(403).json({ error: "Origen no autorizado." });
   if (req.method === "OPTIONS") return res.status(204).end();
@@ -412,7 +322,7 @@ export default async function handler(req, res) {
     "Mantén identidad, geometría, escala, orientación y paleta entre tomas. Lienzo 720x1280. Sin texto incrustado, interfaz social, marcas de agua ni elementos ajenos.",
     "ESTILO FIJO J.A.I.: " + styleProfile.label + ". " + styleProfile.prompt + " Paleta: " + styleProfile.palette + ". Movimiento: " + styleProfile.motion,
     "Escenas editoriales ya aprobadas (no modificar): " + JSON.stringify(directorStoryboard),
-    "Guion fuente para extraer literalmente fragmentos de narración: " + script.slice(0, 1800),
+    "Guion fuente para extraer literalmente fragmentos de narración: " + script.slice(0, 1200),
     "Tema: " + topic.trim()
   ].join("\n\n");
 
@@ -425,7 +335,7 @@ export default async function handler(req, res) {
       const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
         headers: { Authorization: "Bearer " + process.env.GROQ_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "openai/gpt-oss-120b", messages: [{ role: "system", content: "Devuelve exclusivamente JSON válido." }, { role: "user", content: prompt }], response_format: directorResponseFormatFor(story), temperature: 0.25, reasoning_effort: "low", max_completion_tokens: 5000 }),
+        body: JSON.stringify({ model: "openai/gpt-oss-120b", messages: [{ role: "system", content: "Devuelve exclusivamente JSON válido." }, { role: "user", content: prompt }], response_format: { type: "json_object" }, temperature: 0.25, reasoning_effort: "low", max_completion_tokens: 5500 }),
         signal: AbortSignal.timeout(24000)
       });
       const raw = await response.text();
