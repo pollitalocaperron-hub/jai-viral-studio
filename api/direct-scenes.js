@@ -558,6 +558,8 @@ export default async function handler(req, res) {
               normalized.animation_steps = ["step_1", "step_2"].map(key => normalized.animation_steps[key]).filter(Boolean);
             }
             if (Array.isArray(normalized.animation_steps)) normalized.animation_steps = normalized.animation_steps.map(step => ({ ...step, from_transform: normalizeTransform(step.from_transform ?? step.from), to_transform: normalizeTransform(step.to_transform ?? step.to) }));
+            for (const layer of normalized.layers || []) { if (layer.id === "evidence") layer.id = "detail"; if (layer.role === "evidence") layer.role = "detail"; }
+            for (const step of normalized.animation_steps || []) if (step.target_id === "evidence") step.target_id = "detail";
             if (!normalized.shot_id) normalized.shot_id = "scene-" + String(normalized.scene_index ?? 0) + "-shot-" + (shotIndex + 1);
             for (const layer of normalized.layers || []) {
               const vectorPath = typeof layer.path_d === "string" ? layer.path_d.trim() : "";
