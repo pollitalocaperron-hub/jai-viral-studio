@@ -612,10 +612,11 @@ try {
       const schema = request.response_format.json_schema.schema;
       const sceneKeys = Object.keys(schema.properties.scenes.properties).sort();
       assert.deepEqual(sceneKeys, story.map((_, index) => "scene_" + index).sort());
-      const shotSchema = schema.properties.scenes.properties.scene_0.properties.shot_1;
+      assert.equal(schema.properties.scenes.properties.scene_0.properties.shot_1.$ref, "#/$defs/shot");
+      const shotSchema = schema.$defs.shot;
       assert.deepEqual(Object.keys(shotSchema.properties.layers.properties).sort(), ["context", "detail", "subject"]);
       assert.deepEqual(Object.keys(shotSchema.properties.animation_steps.properties).sort(), ["step_1", "step_2"]);
-      assert.deepEqual(shotSchema.properties.animation_steps.properties.step_1.properties.target_id.enum, ["subject", "context", "detail"]);
+      assert.deepEqual(schema.$defs.animationStep.properties.target_id.enum, ["subject", "context", "detail"]);
       return response({ choices: [{ message: { content: JSON.stringify({ scenes }) } }] });
     };
     const res = mockResponse();
