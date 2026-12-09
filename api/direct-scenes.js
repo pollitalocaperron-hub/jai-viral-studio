@@ -511,6 +511,8 @@ export default async function handler(req, res) {
             if (subjectLayer) {
               if (!["subject", "main_subject", "primary_subject"].includes(String(subjectLayer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_"))) subjectLayer.role = "subject";
               subjectLayer.path_d = fitVectorPathToPortrait(subjectLayer.path_d);
+              const fittedSubjectBounds = getVectorPathBounds(subjectLayer.path_d);
+              if (fittedSubjectBounds) { subjectLayer.pivot_x = (fittedSubjectBounds.minX + fittedSubjectBounds.maxX) / 2; subjectLayer.pivot_y = (fittedSubjectBounds.minY + fittedSubjectBounds.maxY) / 2; }
             }
             if (!Array.isArray(normalized?.animation_steps) && normalized?.animation_steps && typeof normalized.animation_steps === "object") {
               normalized = { ...normalized, animation_steps: ["step_1", "step_2"].map(key => normalized.animation_steps[key]).filter(Boolean) };
@@ -539,7 +541,7 @@ export default async function handler(req, res) {
       const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
         method: "POST",
         headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt + "\\n\\nREPARACIÓN OBLIGATORIA: el plan anterior incumplió esta validación: " + validationError + ". Repara el JSON anterior, no empieces de cero. Debes entregar exactamente 2 tomas completas para CADA escena conceptual (total: " + (story.length * 2) + " tomas), con scene_index correcto, cobertura temporal continua y todos los campos/capas/acciones requeridos. Conserva las partes válidas del plan y corrige las faltantes. JSON anterior a reparar: " + String(output).slice(0, 18000) }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 12000 } }),
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt + "\\n\\nREPARACIÓN OBLIGATORIA: el plan anterior incumplió esta validación: " + validationError + ". Repara el JSON anterior, no empieces de cero. Debes devolver scenes con las claves scene_0 hasta scene_" + (story.length - 1) + "; cada escena contiene exactamente shot_1 y shot_2. No incluyas scene_index. Cada toma usa layers como objeto subject/context/detail y animation_steps como objeto step_1/step_2, con cobertura temporal continua y todos los campos/capas/acciones requeridos. Conserva las partes válidas del plan y corrige las faltantes. JSON anterior a reparar: " + String(output).slice(0, 18000) }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 12000 } }),
         signal: AbortSignal.timeout(45000)
       });
       const raw = await response.text();
