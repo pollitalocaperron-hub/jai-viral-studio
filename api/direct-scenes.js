@@ -429,7 +429,7 @@ export default async function handler(req, res) {
     scale = Math.min(scale, 640 / bounds.width, 1080 / bounds.height);
     if (!Number.isFinite(scale) || scale <= 0) return path;
     const centerX = (bounds.minX + bounds.maxX) / 2, centerY = (bounds.minY + bounds.maxY) / 2;
-    const tokens = String(path).match(/[a-zA-Z]|[-+]?(?:\\d*\\.)?\\d+(?:e[-+]?\\d+)?/gi) || [];
+    const tokens = String(path).match(/[a-zA-Z]|[-+]?(?:\d*\.)?\d+(?:e[-+]?\d+)?/gi) || [];
     const arity = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, T: 2, A: 7 };
     const out = [];
     let index = 0, command = "", firstMove = true;
