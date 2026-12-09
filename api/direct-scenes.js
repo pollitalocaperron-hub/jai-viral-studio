@@ -210,10 +210,10 @@ function validateShots(shots, story) {
     for (const [stepIndex, step] of shot.animation_steps.entries()) {
       const target = clean(step?.target_id, 60), action = clean(step?.action, 180);
       const from = Number(step?.start_progress), to = Number(step?.end_progress);
-      if (!layerIds.has(target) || !action || !Number.isFinite(from) || !Number.isFinite(to) || from < 0 || to > 1 || to <= from ||
-          !validTransform(step?.from_transform) || !validTransform(step?.to_transform)) {
-        return "La acción " + (stepIndex + 1) + " de la toma " + (index + 1) + " no apunta a una capa válida o tiene una transformación/progresión incorrecta.";
-      }
+      if (!layerIds.has(target)) return "La acción " + (stepIndex + 1) + " de la toma " + (index + 1) + " apunta a target_id=\"" + target + "\", que no coincide exactamente con ninguna capa. IDs válidos: " + [...layerIds].join(", ") + ".";
+      if (!action) return "La acción " + (stepIndex + 1) + " de la toma " + (index + 1) + " no incluye una descripción de acción.";
+      if (!Number.isFinite(from) || !Number.isFinite(to) || from < 0 || to > 1 || to <= from) return "La acción " + (stepIndex + 1) + " de la toma " + (index + 1) + " tiene una progresión inválida: start_progress y end_progress deben estar entre 0 y 1 y aumentar.";
+      if (!validTransform(step?.from_transform) || !validTransform(step?.to_transform)) return "La acción " + (stepIndex + 1) + " de la toma " + (index + 1) + " tiene transformaciones inválidas: x, y, rotation, scale y opacity deben ser numéricos y estar dentro de los límites.";
     }
     const motionContinuityError = validateMotionStepContinuity([shot]);
     if (motionContinuityError) return motionContinuityError;
@@ -313,12 +313,12 @@ export default async function handler(req, res) {
     "Eres el director visual 2D de J.A.I. Convierte el storyboard existente en tomas vectoriales listas para animación. Devuelve SOLO JSON con la propiedad shots.",
     "No reescribas el guion, no crees escenas conceptuales, no generes personajes por defecto ni repitas la investigación. Ejecuta visualmente cada escena entregada.",
     "Crea 2 tomas por escena y usa una tercera solo cuando exista un cambio didáctico real que no quepa en dos. Cada escena debe quedar cubierta exactamente, sin huecos ni solapamientos.",
-    "Cada toma: scene_index, start_seconds, end_seconds, narration_segment (extracto literal breve del guion, nunca una paráfrasis), subtitle, subject, visual_state, visual_action, visual_prompt_en (25–55 palabras concretas), continuity_anchor, background_color hexadecimal, layers (3–6 siluetas vectoriales independientes) y animation_steps (2–3 acciones sobre capas reales).",
+    "Cada toma: scene_index, start_seconds, end_seconds, narration_segment (extracto literal breve del guion, nunca una paráfrasis), subtitle, subject, visual_state, visual_action, visual_prompt_en (25–35 palabras concretas), continuity_anchor, background_color hexadecimal, layers (exactamente 3 siluetas vectoriales independientes) y animation_steps (exactamente 2 acciones sobre capas reales).",
     "Cada layer necesita id, description, role, path_d SVG cerrado, fill, stroke, stroke_width, pivot_x y pivot_y; character_id/part_id solo si realmente es una parte de personaje. Si una parte pertenece a otra, incluye parent_part_id con el part_id exacto del padre; no inventes padres ni character_bible.",
     "CALIDAD DE ILUSTRACIÓN OBLIGATORIA: dibuja el sujeto específico del tema con siluetas reconocibles y anatomía/estructura coherente; descompón objetos en componentes funcionales reales (por ejemplo recipiente, contenido, herramienta, fuente de calor y detalles pertinentes), no en formas geométricas decorativas.",
     "No uses un rectángulo, círculo, cápsula o polígono genérico como sustituto del objeto principal. No permitas que una capa de entorno cubra al sujeto. Cada capa debe aportar una pieza visual distinta y legible; usa curvas y contornos detallados, escala protagonista y composición vertical equilibrada.",
     "Cada toma debe ser visualmente distinta según el avance narrativo: cambia estado, acción, encuadre o evidencia del proceso; conserva la identidad del objeto entre tomas. Evita fondos vacíos, sujetos diminutos, composiciones repetidas y texto dentro del dibujo.",
-    "Cada animation_step requiere target_id existente, action, from_state, to_state, start_progress, end_progress y from_transform/to_transform con x,y,rotation,scale,opacity. Movimiento pequeño, físicamente coherente y ligado a la explicación.",
+    "CONTRATO DE ANIMACIÓN ESTRICTO: cada animation_step.target_id debe copiar literalmente y sin cambios el id de UNA capa incluida en layers de ESA MISMA TOMA. No uses role, description, subject ni ids de otra toma como target_id. Respeta mayúsculas/minúsculas y no inventes identificadores. Cada toma debe tener exactamente 3 capas y exactamente 2 animation_steps. Cada paso requiere action, from_state, to_state, start_progress y end_progress numéricos (0 <= start < end <= 1), y from_transform/to_transform completos con x,y,rotation,scale,opacity numéricos dentro de los límites: x/y entre -300 y 300, rotation entre -360 y 360, scale entre 0.2 y 3, opacity entre 0 y 1. Copia un id real, por ejemplo si layers contiene {id:\"water\"}, target_id debe ser exactamente \"water\".",
     "Mantén identidad, geometría, escala, orientación y paleta entre tomas. Lienzo 720x1280. Sin texto incrustado, interfaz social, marcas de agua ni elementos ajenos.",
     "ESTILO FIJO J.A.I.: " + styleProfile.label + ". " + styleProfile.prompt + " Paleta: " + styleProfile.palette + ". Movimiento: " + styleProfile.motion,
     "Escenas editoriales ya aprobadas (no modificar): " + JSON.stringify(directorStoryboard),
@@ -359,14 +359,25 @@ export default async function handler(req, res) {
       const requestGemini = () => fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent", {
         method: "POST",
         headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.35, maxOutputTokens: 10000 } }),
-        signal: AbortSignal.timeout(45000)
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.25, maxOutputTokens: 6500 } }),
+        signal: AbortSignal.timeout(24000)
       });
-      let response = await requestGemini();
-      // Un 503 suele ser saturación temporal; se permite un único reintento.
-      if (response.status === 503) {
-        await new Promise(resolve => setTimeout(resolve, 900));
-        response = await requestGemini();
+      let response;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          response = await requestGemini();
+        } catch (error) {
+          const timedOut = error?.name === "TimeoutError" || error?.name === "AbortError" || /timeout|aborted/i.test(String(error?.message || ""));
+          if (attempt === 0 && timedOut) {
+            console.warn("[JAI][Scene Director] Gemini agotó el primer plazo de 24 s; se permite un único reintento acotado sin alterar cuotas.");
+            await new Promise(resolve => setTimeout(resolve, 750));
+            continue;
+          }
+          throw error;
+        }
+        if (response.ok || response.status === 429 || attempt === 1 || ![500, 502, 503, 504].includes(response.status)) break;
+        console.warn("[JAI][Scene Director] Gemini HTTP " + response.status + "; se permite un único reintento de disponibilidad.");
+        await new Promise(resolve => setTimeout(resolve, 750));
       }
       const raw = await response.text();
       let data;
@@ -411,6 +422,59 @@ export default async function handler(req, res) {
     catch { return null; }
   };
   let parsed = parseDirectorOutput(output), validationError = parsed ? validateShots(parsed?.shots, story) : "El director no devolvió JSON válido.";
+  // The isolated Groq test may ask Groq itself for one schema repair. It never
+  // invokes Gemini, so provider attribution remains honest and quotas stay separate.
+  if ((!parsed || validationError) && provider.startsWith("Groq") && isolatedGroqPreviewTest && process.env.GROQ_API_KEY) {
+    try {
+      const repairResponse = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + process.env.GROQ_API_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: "openai/gpt-oss-120b",
+          messages: [
+            { role: "system", content: "Devuelve exclusivamente JSON válido con la propiedad shots. No inventes capas ni identificadores." },
+            { role: "user", content: prompt + "\\n\\nREPARACIÓN DE CONTRATO: el plan anterior falló esta validación: " + validationError + ". Corrige únicamente el JSON anterior, mantén el storyboard, tiempos y calidad visual. Cada target_id debe coincidir exactamente con el id de una capa de su misma toma; copia el id literal. Todos los transforms deben incluir x,y,rotation,scale,opacity numéricos dentro de límites. Devuelve exactamente 2 tomas por escena y conserva los campos obligatorios. JSON anterior: " + String(output).slice(0, 14000) }
+          ],
+          response_format: { type: "json_object" },
+          temperature: 0.1,
+          max_completion_tokens: 9000
+        }),
+        signal: AbortSignal.timeout(35000)
+      });
+      const repairRaw = await repairResponse.text();
+      let repairData;
+      try { repairData = JSON.parse(repairRaw); } catch { throw new Error("Groq devolvió una reparación no JSON (HTTP " + repairResponse.status + ")."); }
+      if (!repairResponse.ok) {
+        const error = new Error(repairData?.error?.message || "Groq repair HTTP " + repairResponse.status);
+        error.status = repairResponse.status;
+        error.retryAfterSeconds = getRetryAfterSeconds(repairResponse, error.message);
+        throw error;
+      }
+      const repairedOutput = repairData.choices?.[0]?.message?.content || "";
+      const repairedParsed = parseDirectorOutput(repairedOutput);
+      const repairedValidationError = repairedParsed ? validateShots(repairedParsed?.shots, story) : "Groq no devolvió JSON válido en la reparación.";
+      if (!repairedValidationError) {
+        output = repairedOutput;
+        parsed = repairedParsed;
+        validationError = null;
+        console.info("[JAI][Scene Director] Groq reparó su propio plan y superó el contrato estricto.");
+      } else {
+        validationError = repairedValidationError;
+        console.warn("[JAI][Scene Director] La reparación de Groq sigue sin superar el contrato:", repairedValidationError);
+      }
+    } catch (error) {
+      const status = Number(error?.status || 0);
+      if (status === 429) {
+        return res.status(429).json({
+          error: "Groq alcanzó su cuota gratuita durante el único intento de reparación. No se llamará a Gemini ni se realizará ningún cobro.",
+          diagnosticCode: "FREE_QUOTA_EXHAUSTED",
+          retryAfterSeconds: Number(error?.retryAfterSeconds) || null,
+          checkpointPreserved: true
+        });
+      }
+      console.warn("[JAI][Scene Director] La reparación de Groq no estuvo disponible:", String(error?.message || error).slice(0, 220));
+    }
+  }
   if ((!parsed || validationError) && provider.startsWith("Groq") && process.env.GEMINI_API_KEY && !isolatedGroqPreviewTest) {
     try {
       const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent", {
