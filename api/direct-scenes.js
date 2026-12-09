@@ -335,7 +335,7 @@ export default async function handler(req, res) {
         method: "POST",
         headers: { Authorization: "Bearer " + process.env.GROQ_API_KEY, "Content-Type": "application/json" },
         body: JSON.stringify({ model: "openai/gpt-oss-120b", messages: [{ role: "system", content: "Devuelve exclusivamente JSON válido." }, { role: "user", content: prompt }], response_format: { type: "json_object" }, temperature: 0.35, max_completion_tokens: 9000 }),
-        signal: AbortSignal.timeout(45000)
+        signal: AbortSignal.timeout(24000)
       });
       const raw = await response.text();
       let data;
@@ -439,7 +439,7 @@ export default async function handler(req, res) {
           temperature: 0.1,
           max_completion_tokens: 9000
         }),
-        signal: AbortSignal.timeout(35000)
+        signal: AbortSignal.timeout(24000)
       });
       const repairRaw = await repairResponse.text();
       let repairData;
