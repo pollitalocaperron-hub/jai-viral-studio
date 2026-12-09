@@ -579,18 +579,27 @@ try {
     if (originalVercelEnv === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = originalVercelEnv;
   }
 
-  // Strict Groq structured output fixes layer keys and animation targets before application validation.
+  // Strict Groq structured output requires two shots and two animation steps per scene.
   {
     const story = makeValidPlan().story;
-    const shots = makeValidDirectorShots(story).map((shot, shotIndex) => {
+    const rawShots = makeValidDirectorShots(story).map((shot, shotIndex) => {
       if (shotIndex === 1) shot.visual_prompt_en = "A short visual prompt.";
-      const { layers, ...rest } = shot;
+      return shot;
+    });
+    const toKeyedShot = shot => {
+      const { scene_index, layers, animation_steps, ...rest } = shot;
       const keyedLayers = Object.fromEntries(layers.map(layer => {
         const { id, ...fields } = layer;
         return [id, { ...fields, character_id: null, part_id: null, parent_part_id: null }];
       }));
-      return { ...rest, layers: keyedLayers };
-    });
+      const keyedSteps = Object.fromEntries(animation_steps.map((step, index) => ["step_" + (index + 1), step]));
+      return { ...rest, layers: keyedLayers, animation_steps: keyedSteps };
+    };
+    const scenes = {};
+    for (let sceneIndex = 0; sceneIndex < story.length; sceneIndex++) {
+      const sceneShots = rawShots.filter(shot => shot.scene_index === sceneIndex);
+      scenes["scene_" + sceneIndex] = { shot_1: toKeyedShot(sceneShots[0]), shot_2: toKeyedShot(sceneShots[1]) };
+    }
     const originalVercelEnv = process.env.VERCEL_ENV;
     process.env.VERCEL_ENV = "preview";
     let calls = 0;
@@ -601,9 +610,13 @@ try {
       assert.equal(request.response_format.type, "json_schema");
       assert.equal(request.response_format.json_schema.strict, true);
       const schema = request.response_format.json_schema.schema;
-      assert.deepEqual(Object.keys(schema.properties.shots.items.properties.layers.properties).sort(), ["context", "detail", "subject"]);
-      assert.deepEqual(schema.properties.shots.items.properties.animation_steps.items.properties.target_id.enum, ["subject", "context", "detail"]);
-      return response({ choices: [{ message: { content: JSON.stringify({ shots }) } }] });
+      const sceneKeys = Object.keys(schema.properties.scenes.properties).sort();
+      assert.deepEqual(sceneKeys, story.map((_, index) => "scene_" + index).sort());
+      const shotSchema = schema.properties.scenes.properties.scene_0.properties.shot_1;
+      assert.deepEqual(Object.keys(shotSchema.properties.layers.properties).sort(), ["context", "detail", "subject"]);
+      assert.deepEqual(Object.keys(shotSchema.properties.animation_steps.properties).sort(), ["step_1", "step_2"]);
+      assert.deepEqual(shotSchema.properties.animation_steps.properties.step_1.properties.target_id.enum, ["subject", "context", "detail"]);
+      return response({ choices: [{ message: { content: JSON.stringify({ scenes }) } }] });
     };
     const res = mockResponse();
     await directScenesHandler({
@@ -616,7 +629,7 @@ try {
     assert.equal(res.body.provider, "Groq GPT-OSS 120B");
     assert.equal(res.body.fallback_mode, false);
     assert.equal(res.body.shot_count, 8);
-    assert.ok(res.body.shots[1].visual_prompt_en.split(/\s+/).length >= 25, "Short prompts are enriched with the actual subject and action without weakening the validator.");
+    assert.ok(res.body.shots[1].visual_prompt_en.split(/\\s+/).length >= 25, "Short prompts are enriched with the actual subject and action without weakening the validator.");
     if (originalVercelEnv === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = originalVercelEnv;
   }
 
