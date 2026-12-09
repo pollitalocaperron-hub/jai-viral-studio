@@ -64,6 +64,7 @@ function makeValidDirectorShots(story) {
     for (let part = 0; part < 2; part++) {
       const shotStart = start + part * 4.5;
       shots.push({
+        shot_id: "scene-" + sceneIndex + "-shot-" + part,
         scene_index: sceneIndex,
         start_seconds: shotStart,
         end_seconds: shotStart + 4.5,
