@@ -24,7 +24,7 @@ if (!response.ok) {
   if (response.status === 429 || data.diagnosticCode === "GEMINI_SCENE_QUOTA") throw new Error("STOP: Gemini free quota limit HTTP " + response.status + ": " + message);
   throw new Error("Gemini isolated scene direction failed HTTP " + response.status + ": " + message);
 }
-if (data.fallback_mode || !String(data.provider || "").startsWith("Gemini 3.8 Flash")) {
+if (data.fallback_mode || !String(data.provider || "").startsWith("Gemini 3.1 Flash-Lite")) {
   throw new Error("GEMINI SCENE DIRECTION NOT VALIDATED: isolated Gemini provider was required; provider=" + (data.provider || "unknown") + ", fallback=" + Boolean(data.fallback_mode) + ", reason=" + (data.fallback_reason || "none") + ", provider_failures=" + JSON.stringify(data.provider_failures || []));
 }
 if (data.vector_preview_ready !== true || !Array.isArray(data.shots) || data.shots.length < story.length * 2) {
