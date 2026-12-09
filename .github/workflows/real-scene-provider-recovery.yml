@@ -1,6 +1,9 @@
 name: Autonomous real scene-provider recovery (Preview only)
 
 on:
+  push:
+    branches:
+      - jai/build-production-checkpoint-recovery
   schedule:
     - cron: '17 */6 * * *'
   workflow_dispatch:
