@@ -537,6 +537,12 @@ export default async function handler(req, res) {
               normalized.animation_steps = ["step_1", "step_2"].map(key => normalized.animation_steps[key]).filter(Boolean);
             }
             if (!normalized.shot_id) normalized.shot_id = "scene-" + String(normalized.scene_index ?? 0) + "-shot-" + (shotIndex + 1);
+            for (const layer of normalized.layers || []) {
+              const vectorPath = typeof layer.path_d === "string" ? layer.path_d.trim() : "";
+              if (vectorPath.length >= 10 && vectorPath.length <= 1600 && /^[MmLlHhVvCcSsQqTtAaZz0-9.,+\\-\\s]+$/.test(vectorPath) && !/[Zz]/.test(vectorPath)) {
+                layer.path_d = vectorPath + " Z";
+              }
+            }
             const subjectLayer = normalized.layers?.find(layer => layer.id === "subject" || ["subject", "main_subject", "primary_subject"].includes(String(layer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_")));
             if (subjectLayer) {
               if (!["subject", "main_subject", "primary_subject"].includes(String(subjectLayer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_"))) subjectLayer.role = "subject";
