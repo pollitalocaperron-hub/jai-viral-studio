@@ -14,7 +14,7 @@ permissions:
 
 concurrency:
   group: jai-real-scene-provider-recovery
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   inspect-provider-state:
