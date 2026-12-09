@@ -427,17 +427,19 @@ export default async function handler(req, res) {
   }
   if (!output && groqFailure?.status !== 429 && process.env.GEMINI_API_KEY && !isolatedGroqPreviewTest) {
     try {
-      const requestGemini = () => fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
+      const requestGemini = timeoutMs => fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
         method: "POST",
         headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
         body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 10000, thinkingConfig: { thinkingLevel: "MINIMAL" } } }),
-        signal: AbortSignal.timeout(50000)
+        signal: AbortSignal.timeout(timeoutMs)
       });
       let response;
       const geminiDeadline = Date.now() + 54000;
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
-          response = await requestGemini();
+          const remainingMs = geminiDeadline - Date.now();
+          if (remainingMs < 2000) break;
+          response = await requestGemini(Math.min(50000, remainingMs - 1000));
         } catch (error) {
           throw error;
         }
@@ -487,7 +489,7 @@ export default async function handler(req, res) {
   }
   const parseDirectorOutput = value => {
     const raw = String(value || "").trim();
-    const candidates = [raw.replace(/^\\x60\\x60\\x60(?:json)?\\s*/i, "").replace(/\\s*\\x60\\x60\\x60\\s*$/, "").trim()];
+    const candidates = [raw.replace(/^\x60\x60\x60(?:json)?\s*/i, "").replace(/\s*\x60\x60\x60\s*$/, "").trim()];
     const objectStart = raw.indexOf("{");
     if (objectStart >= 0) {
       let depth = 0, inString = false, escaped = false;
@@ -516,7 +518,7 @@ export default async function handler(req, res) {
               normalized = { ...normalized, layers };
             }
             const promptText = clean(normalized?.visual_prompt_en, 1800);
-            if (promptText.split(/\\s+/).filter(Boolean).length < 25) {
+            if (promptText.split(/\s+/).filter(Boolean).length < 25) {
               const subjectText = clean(normalized?.subject, 140) || "the main subject";
               const actionText = clean(normalized?.visual_action, 180) || "the described process";
               normalized = {
@@ -532,7 +534,7 @@ export default async function handler(req, res) {
     }
     return null;
   };
-  let parsed = parseDirectorOutput(output), validationError = parsed ? validateShots(parsed?.shots, story) : "El director no devolvió JSON válido.";
+  let parsed = parseDirectorOutput(output), validationError = parsed ? validateShots(parsed?.shots, story) : "El director no devolvió JSON válido. Metadatos Gemini: " + JSON.stringify(geminiResponseMeta);
   // Strict structured output fixes the cross-layer target contract before application validation.
   if ((!parsed || validationError) && provider.startsWith("Groq") && process.env.GEMINI_API_KEY && !isolatedGroqPreviewTest) {
     try {
