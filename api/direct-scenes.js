@@ -382,7 +382,7 @@ export default async function handler(req, res) {
   const prompt = [
     "Eres el director visual 2D de J.A.I. Convierte el storyboard existente en tomas vectoriales listas para animación. Devuelve SOLO JSON con la propiedad shots.",
     "No reescribas el guion, no crees escenas conceptuales, no generes personajes por defecto ni repitas la investigación. Ejecuta visualmente cada escena entregada.",
-    "Crea 2 tomas por escena y usa una tercera solo cuando exista un cambio didáctico real que no quepa en dos. Cada escena debe quedar cubierta exactamente, sin huecos ni solapamientos.",
+    "Crea exactamente 2 tomas por escena. Cada escena debe quedar cubierta exactamente, sin huecos ni solapamientos.",
     "Cada toma: scene_index, start_seconds, end_seconds, narration_segment (extracto literal breve del guion, nunca una paráfrasis), subtitle, subject, visual_state, visual_action, visual_prompt_en (25–35 palabras concretas), continuity_anchor, background_color hexadecimal, shot_id único, layers y animation_steps (exactamente 2 acciones).",
     "CONTRATO DE CAPAS: layers NO es un array; es un objeto con exactamente tres claves: subject, context y detail. Cada clave contiene description, role, path_d SVG cerrado, fill, stroke, stroke_width, pivot_x, pivot_y, character_id, part_id y parent_part_id. En campos de personaje usa null cuando no corresponda. La clave determina el id: no añadas id dentro del objeto. Usa role subject/main_subject/primary_subject en layers.subject, environment/context/background en layers.context y detail/evidence en layers.detail. shot_id debe ser único y estable, por ejemplo scene-0-shot-0.",
     "CALIDAD DE ILUSTRACIÓN OBLIGATORIA: dibuja el sujeto específico del tema con siluetas reconocibles y anatomía/estructura coherente; descompón objetos en componentes funcionales reales (por ejemplo recipiente, contenido, herramienta, fuente de calor y detalles pertinentes), no en formas geométricas decorativas.",
@@ -397,6 +397,7 @@ export default async function handler(req, res) {
   ].join("\n\n");
 
   let output = reusableShotPlan ? JSON.stringify({ shots: reusableShotPlan }) : "", provider = reusableShotPlan ? "Plan recuperado (sin IA)" : "", groqFailure = null, geminiFailure = null, fallbackMode = false, fallbackReason = null;
+  let geminiResponseMeta = null;
   // Groq es el motor primario; Gemini es respaldo solo ante fallos que no sean de cuota.
   // Ante HTTP 429 se pausa para no gastar una segunda cuota gratuita.
   if (!output && process.env.GROQ_API_KEY && !isolatedGeminiPreviewTest) {
@@ -429,24 +430,20 @@ export default async function handler(req, res) {
       const requestGemini = () => fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
         method: "POST",
         headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 6000, thinkingConfig: { thinkingLevel: "MINIMAL" } } }),
-        signal: AbortSignal.timeout(24000)
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 10000, thinkingConfig: { thinkingLevel: "MINIMAL" } } }),
+        signal: AbortSignal.timeout(50000)
       });
       let response;
+      const geminiDeadline = Date.now() + 54000;
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
           response = await requestGemini();
         } catch (error) {
-          const timedOut = error?.name === "TimeoutError" || error?.name === "AbortError" || /timeout|aborted/i.test(String(error?.message || ""));
-          if (attempt === 0 && timedOut) {
-            console.warn("[JAI][Scene Director] Gemini agotó el primer plazo de 24 s; se permite un único reintento acotado sin alterar cuotas.");
-            await new Promise(resolve => setTimeout(resolve, 750));
-            continue;
-          }
           throw error;
         }
         if (response.ok || response.status === 429 || attempt === 1 || ![500, 502, 503, 504].includes(response.status)) break;
-        console.warn("[JAI][Scene Director] Gemini HTTP " + response.status + "; se permite un único reintento de disponibilidad.");
+        if (geminiDeadline - Date.now() < 5000) break;
+        console.warn("[JAI][Scene Director] Gemini HTTP " + response.status + "; se permite un único reintento dentro del presupuesto de ejecución.");
         await new Promise(resolve => setTimeout(resolve, 750));
       }
       const raw = await response.text();
@@ -458,6 +455,7 @@ export default async function handler(req, res) {
         error.retryAfterSeconds = getRetryAfterSeconds(response, error.message);
         throw error;
       }
+      geminiResponseMeta = { finishReason: data.candidates?.[0]?.finishReason || null, promptTokenCount: data.usageMetadata?.promptTokenCount ?? null, candidatesTokenCount: data.usageMetadata?.candidatesTokenCount ?? null, totalTokenCount: data.usageMetadata?.totalTokenCount ?? null };
       output = data.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "";
       if (!output) throw new Error("Gemini respondió sin contenido.");
       provider = "Gemini 3.5 Flash-Lite";
@@ -488,19 +486,51 @@ export default async function handler(req, res) {
     }
   }
   const parseDirectorOutput = value => {
-    try {
-      const parsed = JSON.parse(String(value || "").replace(/^\s*```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "").trim());
-      if (Array.isArray(parsed?.shots)) {
-        parsed.shots = parsed.shots.map(shot => {
-          if (!Array.isArray(shot?.layers) && shot?.layers && typeof shot.layers === "object") {
-            const layers = ["subject", "context", "detail"].map(id => ({ id, ...(shot.layers[id] && typeof shot.layers[id] === "object" ? shot.layers[id] : {}) }));
-            return { ...shot, layers };
-          }
-          return shot;
-        });
+    const raw = String(value || "").trim();
+    const candidates = [raw.replace(/^\\x60\\x60\\x60(?:json)?\\s*/i, "").replace(/\\s*\\x60\\x60\\x60\\s*$/, "").trim()];
+    const objectStart = raw.indexOf("{");
+    if (objectStart >= 0) {
+      let depth = 0, inString = false, escaped = false;
+      for (let index = objectStart; index < raw.length; index++) {
+        const char = raw[index];
+        if (inString) {
+          if (escaped) escaped = false;
+          else if (char === "\\\\") escaped = true;
+          else if (char === '"') inString = false;
+        } else if (char === '"') inString = true;
+        else if (char === "{") depth++;
+        else if (char === "}" && --depth === 0) {
+          candidates.push(raw.slice(objectStart, index + 1));
+          break;
+        }
       }
-      return parsed;
-    } catch { return null; }
+    }
+    for (const candidate of candidates) {
+      try {
+        const parsed = JSON.parse(candidate);
+        if (Array.isArray(parsed?.shots)) {
+          parsed.shots = parsed.shots.map(shot => {
+            let normalized = shot;
+            if (!Array.isArray(shot?.layers) && shot?.layers && typeof shot.layers === "object") {
+              const layers = ["subject", "context", "detail"].map(id => ({ id, ...(shot.layers[id] && typeof shot.layers[id] === "object" ? shot.layers[id] : {}) }));
+              normalized = { ...normalized, layers };
+            }
+            const promptText = clean(normalized?.visual_prompt_en, 1800);
+            if (promptText.split(/\\s+/).filter(Boolean).length < 25) {
+              const subjectText = clean(normalized?.subject, 140) || "the main subject";
+              const actionText = clean(normalized?.visual_action, 180) || "the described process";
+              normalized = {
+                ...normalized,
+                visual_prompt_en: (promptText + " Show " + subjectText + " clearly while depicting " + actionText + " in a large portrait composition, with distinct functional parts, readable contours, coherent scale, balanced lighting, and a visible teaching result.").trim()
+              };
+            }
+            return normalized;
+          });
+        }
+        return parsed;
+      } catch {}
+    }
+    return null;
   };
   let parsed = parseDirectorOutput(output), validationError = parsed ? validateShots(parsed?.shots, story) : "El director no devolvió JSON válido.";
   // Strict structured output fixes the cross-layer target contract before application validation.
