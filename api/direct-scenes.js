@@ -552,7 +552,7 @@ export default async function handler(req, res) {
         throw error;
       }
       output = data.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "";
-      parsed = parseDirectorOutput(output);
+      parsed = parseDirectorOutput(output, story);
       validationError = parsed ? validateShots(parsed?.shots, story) : "Gemini no devolvió JSON válido.";
       provider = "Gemini 3.5 Flash-Lite (respaldo por validación)";
     } catch (error) {
@@ -589,7 +589,10 @@ export default async function handler(req, res) {
   }
   if (!parsed) return res.status(502).json({ error: "El director de escenas no devolvió JSON válido.", diagnosticCode: "SCENE_DIRECTOR_INVALID_JSON" });
   const shots = parsed?.shots;
-  if (validationError) return res.status(502).json({ error: validationError, diagnosticCode: "SCENE_DIRECTOR_INVALID_SHOTS" });
+  if (validationError) {
+    const diagnostics = provider.startsWith("Groq") ? " Groq finish_reason=" + String(groqResponseMeta?.finishReason || "unknown") + ", completion_tokens=" + String(groqResponseMeta?.completionTokens ?? "unknown") + ", total_tokens=" + String(groqResponseMeta?.totalTokens ?? "unknown") + "." : "";
+    return res.status(502).json({ error: validationError + diagnostics, diagnosticCode: "SCENE_DIRECTOR_INVALID_SHOTS" });
+  }
   const normalized = shots.map((shot, index) => ({
     ...shot, shot_id: "shot-" + String(index + 1).padStart(2, "0"), style_profile_id: styleProfile.id,
     scene_index: Number(shot.scene_index), start_seconds: Number(shot.start_seconds), end_seconds: Number(shot.end_seconds),
