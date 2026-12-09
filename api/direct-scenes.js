@@ -448,6 +448,7 @@ export default async function handler(req, res) {
         console.warn("[JAI][Scene Director] Gemini HTTP " + response.status + "; se permite un único reintento dentro del presupuesto de ejecución.");
         await new Promise(resolve => setTimeout(resolve, 750));
       }
+      if (!response) throw new Error("Se agotó el presupuesto de ejecución antes de completar la solicitud a Gemini.");
       const raw = await response.text();
       let data;
       try { data = JSON.parse(raw); } catch { throw new Error("Gemini devolvió una respuesta ilegible (HTTP " + response.status + ")."); }
