@@ -56,6 +56,40 @@ function mockResponse() {
   };
 }
 
+function makeValidDirectorShots(story) {
+  const neutral = { x: 0, y: 0, rotation: 0, scale: 1, opacity: 1 };
+  const shots = [];
+  story.forEach((scene, sceneIndex) => {
+    const start = sceneIndex * 9;
+    for (let part = 0; part < 2; part++) {
+      const shotStart = start + part * 4.5;
+      shots.push({
+        scene_index: sceneIndex,
+        start_seconds: shotStart,
+        end_seconds: shotStart + 4.5,
+        narration_segment: "El proceso cambia de un estado inicial a un resultado observable.",
+        subtitle: "Cambio observable",
+        subject: "Componente principal del proceso",
+        visual_state: "Estado inicial y resultado visibles",
+        visual_action: "El componente cambia durante la explicación",
+        visual_prompt_en: "A detailed educational vector illustration of the exact process component, with three independent readable layers, coherent portrait framing, balanced palette, and a visible change that supports the narration.",
+        continuity_anchor: "Conservar identidad, proporciones y paleta del mismo componente.",
+        background_color: "#F2EEE4",
+        layers: [
+          { id: "subject", description: "Silueta principal del componente", role: "subject", path_d: "M 200 300 L 520 300 L 520 850 L 200 850 Z", fill: "#E7A65A", stroke: "#25364A", stroke_width: 8, pivot_x: 360, pivot_y: 575 },
+          { id: "context", description: "Base contextual separada", role: "environment", path_d: "M 100 950 L 620 950 L 620 1100 L 100 1100 Z", fill: "#D8E1E8", stroke: "#25364A", stroke_width: 6, pivot_x: 360, pivot_y: 1025 },
+          { id: "detail", description: "Detalle funcional independiente", role: "detail", path_d: "M 250 500 L 350 500 L 350 600 L 250 600 Z", fill: "#E9D16C", stroke: "#25364A", stroke_width: 5, pivot_x: 300, pivot_y: 550 }
+        ],
+        animation_steps: [
+          { target_id: "subject", action: "Presentar el componente", from_state: "Inicial", to_state: "Destacado", start_progress: 0, end_progress: 0.5, from_transform: neutral, to_transform: { x: 0, y: -10, rotation: 0, scale: 1.04, opacity: 1 } },
+          { target_id: "detail", action: "Revelar el detalle", from_state: "Discreto", to_state: "Visible", start_progress: 0.5, end_progress: 1, from_transform: { x: 0, y: 8, rotation: 0, scale: 0.9, opacity: 0.7 }, to_transform: neutral }
+        ]
+      });
+    }
+  });
+  return shots;
+}
+
 function makeValidPlan() {
   const story = Array.from({ length: 4 }, (_, index) => {
     const start = index * 9;
@@ -495,6 +529,78 @@ try {
     assert.equal(res.body.shot_count, 8);
     if (savedGroq === undefined) delete process.env.GROQ_API_KEY; else process.env.GROQ_API_KEY = savedGroq;
     if (savedGemini === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = savedGemini;
+  }
+
+  // Isolated Gemini retries one bounded timeout, but never retries HTTP 429.
+  {
+    const story = makeValidPlan().story;
+    const shots = makeValidDirectorShots(story);
+    const originalVercelEnv = process.env.VERCEL_ENV;
+    process.env.VERCEL_ENV = "preview";
+    let calls = 0;
+    globalThis.fetch = async url => {
+      assert.ok(String(url).includes("generativelanguage.googleapis.com"));
+      calls++;
+      if (calls === 1) throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
+      return response({ candidates: [{ content: { parts: [{ text: JSON.stringify({ shots }) }] } }] });
+    };
+    const res = mockResponse();
+    await directScenesHandler({
+      method: "POST",
+      headers: { "x-vercel-protection-bypass": "test-bypass" },
+      body: { topic: "Proceso de prueba", script: "Una explicación breve del proceso.", story, preview_provider_test: "gemini" }
+    }, res);
+    assert.equal(calls, 2, "Gemini gets only one bounded retry after a timeout");
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.provider, "Gemini 3.8 Flash");
+    assert.equal(res.body.fallback_mode, false);
+    if (originalVercelEnv === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = originalVercelEnv;
+  }
+  {
+    const story = makeValidPlan().story;
+    let calls = 0;
+    const originalVercelEnv = process.env.VERCEL_ENV;
+    process.env.VERCEL_ENV = "preview";
+    globalThis.fetch = async () => {
+      calls++;
+      return response({ error: { message: "Free quota exhausted" } }, 429);
+    };
+    const res = mockResponse();
+    await directScenesHandler({
+      method: "POST",
+      headers: { "x-vercel-protection-bypass": "test-bypass" },
+      body: { topic: "Proceso de prueba", script: "Una explicación breve del proceso.", story, preview_provider_test: "gemini" }
+    }, res);
+    assert.equal(calls, 1, "Gemini HTTP 429 must never be retried");
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.fallback_mode, true);
+    assert.equal(res.body.provider_failures[0].status, 429);
+    if (originalVercelEnv === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = originalVercelEnv;
+  }
+
+  // Isolated Groq may repair its own malformed plan once without crossing into Gemini.
+  {
+    const story = makeValidPlan().story;
+    const shots = makeValidDirectorShots(story);
+    const originalVercelEnv = process.env.VERCEL_ENV;
+    process.env.VERCEL_ENV = "preview";
+    let calls = 0;
+    globalThis.fetch = async url => {
+      assert.ok(String(url).includes("api.groq.com"));
+      calls++;
+      return response({ choices: [{ message: { content: JSON.stringify(calls === 1 ? { shots: [{ scene_index: 0 }] } : { shots }) } }] });
+    };
+    const res = mockResponse();
+    await directScenesHandler({
+      method: "POST",
+      headers: { "x-vercel-protection-bypass": "test-bypass" },
+      body: { topic: "Proceso de prueba", script: "Una explicación breve del proceso.", story, preview_provider_test: "groq" }
+    }, res);
+    assert.equal(calls, 2, "Groq gets one self-repair attempt and never calls Gemini");
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.provider, "Groq GPT-OSS 120B");
+    assert.equal(res.body.fallback_mode, false);
+    if (originalVercelEnv === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = originalVercelEnv;
   }
 
   // Animation actions must target an existing layer and use a valid time interval.
