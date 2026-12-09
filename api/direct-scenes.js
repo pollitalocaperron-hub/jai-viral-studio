@@ -580,7 +580,7 @@ export default async function handler(req, res) {
         });
       }
       output = JSON.stringify({ shots: localShots });
-      parsed = parseDirectorOutput(output);
+      parsed = parseDirectorOutput(output, story);
       validationError = validateShots(parsed?.shots, story);
       provider = "Director vectorial local (sin IA)";
       fallbackMode = true;
