@@ -579,7 +579,7 @@ try {
     if (originalVercelEnv === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = originalVercelEnv;
   }
 
-  // Groq JSON mode uses a compact keyed contract; the application validator still enforces every shot and target.
+  // Groq compact JSON mode is expanded and fully validated by the application.
   {
     const story = makeValidPlan().story;
     const rawShots = makeValidDirectorShots(story).map((shot, shotIndex) => {
@@ -587,19 +587,21 @@ try {
       if (shotIndex === 1) shot.visual_prompt_en = "A short visual prompt.";
       return shot;
     });
-    const toKeyedShot = shot => {
-      const { scene_index, layers, animation_steps, ...rest } = shot;
-      const keyedLayers = Object.fromEntries(layers.map(layer => {
-        const { id, ...fields } = layer;
-        return [id, { ...fields, character_id: null, part_id: null, parent_part_id: null }];
-      }));
-      const keyedSteps = Object.fromEntries(animation_steps.map((step, index) => ["step_" + (index + 1), step]));
-      return { ...rest, layers: keyedLayers, animation_steps: keyedSteps };
-    };
+    const toCompactShot = shot => ({
+      id: shot.shot_id, a: shot.start_seconds, b: shot.end_seconds, n: shot.narration_segment,
+      sub: shot.subtitle, u: shot.subject, v: shot.visual_state, x: shot.visual_action,
+      p: shot.visual_prompt_en, c: shot.continuity_anchor, bg: shot.background_color,
+      l: shot.layers.map(layer => ({ i: layer.id, d: layer.description, r: layer.role, p: layer.path_d, f: layer.fill, s: layer.stroke, w: layer.stroke_width, x: layer.pivot_x, y: layer.pivot_y })),
+      m: shot.animation_steps.map(step => ({
+        i: step.target_id, a: step.action, f: step.from_state, t: step.to_state, s: step.start_progress, e: step.end_progress,
+        from: [step.from_transform.x, step.from_transform.y, step.from_transform.rotation, step.from_transform.scale, step.from_transform.opacity],
+        to: [step.to_transform.x, step.to_transform.y, step.to_transform.rotation, step.to_transform.scale, step.to_transform.opacity]
+      }))
+    });
     const scenes = {};
     for (let sceneIndex = 0; sceneIndex < story.length; sceneIndex++) {
       const sceneShots = rawShots.filter(shot => shot.scene_index === sceneIndex);
-      scenes["scene_" + sceneIndex] = { shot_1: toKeyedShot(sceneShots[0]), shot_2: toKeyedShot(sceneShots[1]) };
+      scenes["scene_" + sceneIndex] = { shot_1: toCompactShot(sceneShots[0]), shot_2: toCompactShot(sceneShots[1]) };
     }
     const originalVercelEnv = process.env.VERCEL_ENV;
     process.env.VERCEL_ENV = "preview";
@@ -609,9 +611,9 @@ try {
       calls++;
       const request = JSON.parse(options.body);
       assert.equal(request.response_format.type, "json_object");
-      assert.ok(request.messages[1].content.includes("scene_0") && request.messages[1].content.includes("shot_1") && request.messages[1].content.includes("step_1"));
-      assert.ok(request.messages[1].content.includes("target_id solo puede ser exactamente subject, context o detail"));
-      assert.ok(request.max_completion_tokens <= 6300, "Groq request stays within the free TPM budget.");
+      assert.ok(request.messages[1].content.includes("scene_0") && request.messages[1].content.includes("shot_1"));
+      assert.ok(request.messages[1].content.includes("l es un array") && request.messages[1].content.includes("m es un array"));
+      assert.ok(request.max_completion_tokens <= 6000, "Groq request stays within the free TPM budget.");
       return response({ choices: [{ message: { content: JSON.stringify({ scenes }) } }] });
     };
     const res = mockResponse();
@@ -620,12 +622,12 @@ try {
       headers: { "x-vercel-protection-bypass": "test-bypass" },
       body: { topic: "Proceso de prueba", script: "Una explicación breve del proceso.", story, preview_provider_test: "groq" }
     }, res);
-    assert.equal(calls, 1, "Strict Groq structured output must avoid a quota-consuming repair request");
+    assert.equal(calls, 1, "Compact Groq output must avoid a quota-consuming repair request");
     assert.equal(res.statusCode, 200, JSON.stringify(res.body));
     assert.equal(res.body.provider, "Groq GPT-OSS 120B");
     assert.equal(res.body.fallback_mode, false);
     assert.equal(res.body.shot_count, 8);
-    assert.ok(res.body.shots[1].visual_prompt_en.split(/\s+/).length >= 25, "Short prompts are enriched with the actual subject and action without weakening the validator.");
+    assert.ok(res.body.shots[1].visual_prompt_en.split(/\\s+/).length >= 25, "Short prompts are enriched with the actual subject and action without weakening the validator.");
     assert.notEqual(res.body.shots[0].layers[0].path_d, "M 350 620 L 370 620 L 370 660 L 350 660 Z", "Undersized subject paths are scaled into a readable portrait area.");
     if (originalVercelEnv === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = originalVercelEnv;
   }
