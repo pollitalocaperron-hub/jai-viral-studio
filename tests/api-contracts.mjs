@@ -584,6 +584,7 @@ try {
     const story = makeValidPlan().story;
     const rawShots = makeValidDirectorShots(story).map((shot, shotIndex) => {
       if (shotIndex === 0) shot.layers[0].path_d = "M 350 620 L 370 620 L 370 660 L 350 660 Z";
+      if (shotIndex === 0) shot.layers[2].path_d = "M 500 400 L 540 440 L 500 480";
       if (shotIndex === 1) shot.visual_prompt_en = "A short visual prompt.";
       return shot;
     });
@@ -629,6 +630,7 @@ try {
     assert.equal(res.body.shot_count, 8);
     assert.ok(res.body.shots[1].visual_prompt_en.split(/\s+/).length >= 25, "Short prompts are enriched with the actual subject and action without weakening the validator.");
     assert.notEqual(res.body.shots[0].layers[0].path_d, "M 350 620 L 370 620 L 370 660 L 350 660 Z", "Undersized subject paths are scaled into a readable portrait area.");
+    assert.ok(res.body.shots[0].layers[2].path_d.endsWith("Z"), "Safe open detail paths are closed before geometry validation.");
     if (originalVercelEnv === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = originalVercelEnv;
   }
 
