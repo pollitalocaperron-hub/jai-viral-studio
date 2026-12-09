@@ -525,7 +525,7 @@ export default async function handler(req, res) {
               const actionText = clean(normalized?.visual_action, 180) || "the described process";
               normalized = {
                 ...normalized,
-                visual_prompt_en: (promptText + " Show " + subjectText + " in portrait framing with distinct parts, readable contours, balanced lighting, coherent scale, and visible change.").trim()
+                visual_prompt_en: (promptText + " Show " + subjectText + " clearly in portrait framing, depicting " + actionText + ", with distinct functional parts, readable contours, coherent scale, balanced lighting, and a visible teaching result.").trim()
               };
             }
             return normalized;
