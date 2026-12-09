@@ -308,22 +308,22 @@ export default async function handler(req, res) {
   const reusableShotPlan = Array.isArray(shot_plan) ? shot_plan : null;
   const savedPlanValidationError = reusableShotPlan ? validateShots(reusableShotPlan, story) : null;
   if (savedPlanValidationError) return res.status(400).json({ error: "El plan de tomas guardado no supera la validación: " + savedPlanValidationError + " No se volverá a generar automáticamente.", diagnosticCode: "SAVED_SHOT_PLAN_INVALID" });
-  const directorStoryboard = story.map((scene, index) => ({ scene_index: index, time: scene.time, objective: clean(scene.objective, 180), teaching_point: clean(scene.teaching_point, 220), visual_proof: clean(scene.visual_proof, 180), visual_subject: clean(scene.visual_subject || scene.visual, 140), visual_state: clean(scene.visual_state, 140), visual_action: clean(scene.visual_action || scene.animation, 160), visual_composition: clean(scene.visual_composition, 120), continuity_anchor: clean(scene.continuity_anchor, 140) }));
+  const directorStoryboard = story.map((scene, index) => ({ scene_index: index, time: scene.time, objective: clean(scene.objective, 100), teaching_point: clean(scene.teaching_point, 120), visual_proof: clean(scene.visual_proof, 100), visual_subject: clean(scene.visual_subject || scene.visual, 100), visual_state: clean(scene.visual_state, 100), visual_action: clean(scene.visual_action || scene.animation, 120), visual_composition: clean(scene.visual_composition, 80), continuity_anchor: clean(scene.continuity_anchor, 100) }));
 
   const prompt = [
     "Eres el director visual 2D de J.A.I. Convierte el storyboard existente en tomas vectoriales listas para animación. Devuelve SOLO JSON con la propiedad scenes.",
     "No reescribas el guion, no crees escenas conceptuales, no generes personajes por defecto ni repitas la investigación. Ejecuta visualmente cada escena entregada.",
     "El objeto scenes debe contener exactamente scene_0 hasta scene_" + (story.length - 1) + "; cada escena contiene exactamente shot_1 y shot_2. Crea 2 tomas por escena, sin huecos ni solapamientos. No incluyas scene_index: se deduce de la clave scene_N.",
-    "Cada toma: shot_id único, start_seconds, end_seconds, narration_segment (extracto literal breve del guion, nunca una paráfrasis), subtitle, subject, visual_state, visual_action, visual_prompt_en (25–35 palabras concretas), continuity_anchor, background_color hexadecimal, layers y animation_steps (objeto con exactamente step_1 y step_2).",
+    "Cada toma: shot_id único, start_seconds, end_seconds, narration_segment (extracto literal breve del guion, nunca una paráfrasis), subtitle, subject, visual_state, visual_action, visual_prompt_en (exactamente 25 palabras concretas), continuity_anchor, background_color hexadecimal, layers y animation_steps (objeto con exactamente step_1 y step_2).",
     "CONTRATO DE CAPAS: layers NO es un array; es un objeto con exactamente tres claves: subject, context y detail. Cada clave contiene description, role, path_d SVG cerrado, fill, stroke, stroke_width, pivot_x, pivot_y, character_id, part_id y parent_part_id. En campos de personaje usa null cuando no corresponda. La clave determina el id: no añadas id dentro del objeto. Usa role subject/main_subject/primary_subject en layers.subject, environment/context/background en layers.context y detail/evidence en layers.detail. shot_id debe ser único y estable, por ejemplo scene-0-shot-0.",
     "CALIDAD DE ILUSTRACIÓN OBLIGATORIA: dibuja el sujeto específico del tema con siluetas reconocibles y anatomía/estructura coherente; descompón objetos en componentes funcionales reales (por ejemplo recipiente, contenido, herramienta, fuente de calor y detalles pertinentes), no en formas geométricas decorativas.",
     "No uses un rectángulo, círculo, cápsula o polígono genérico como sustituto del objeto principal. No permitas que una capa de entorno cubra al sujeto. Cada capa debe aportar una pieza visual distinta y legible; usa curvas y contornos detallados, escala protagonista y composición vertical equilibrada.",
     "Cada toma debe ser visualmente distinta según el avance narrativo: cambia estado, acción, encuadre o evidencia del proceso; conserva la identidad del objeto entre tomas. Evita fondos vacíos, sujetos diminutos, composiciones repetidas y texto dentro del dibujo.",
-    "CONTRATO DE ANIMACIÓN ESTRICTO: animation_steps es un objeto con las claves step_1 y step_2, ambas obligatorias. Cada paso es un objeto completo. target_id solo puede ser exactamente subject, context o detail y debe referirse a la clave correspondiente de layers de ESA MISMA TOMA. No inventes ids ni uses role/description. Cada toma debe tener exactamente 2 animation_steps. Cada paso requiere action, from_state, to_state, start_progress y end_progress (0 <= start < end <= 1), y from_transform/to_transform completos con x,y,rotation,scale,opacity numéricos dentro de límites: x/y entre -300 y 300, rotation entre -360 y 360, scale entre 0.2 y 3, opacity entre 0 y 1.",
+    "CONTRATO DE ANIMACIÓN ESTRICTO: animation_steps es un objeto con las claves step_1 y step_2, ambas obligatorias. Cada paso es un objeto completo. target_id solo puede ser exactamente subject, context o detail y debe referirse a la clave correspondiente de layers de ESA MISMA TOMA. No inventes ids ni uses role/description. Cada toma debe tener exactamente 2 animation_steps. Cada paso requiere action (4–8 palabras), from_state, to_state, start_progress y end_progress (0 <= start < end <= 1), y from_transform/to_transform completos con x,y,rotation,scale,opacity numéricos dentro de límites: x/y entre -300 y 300, rotation entre -360 y 360, scale entre 0.2 y 3, opacity entre 0 y 1.",
     "Mantén identidad, geometría, escala, orientación y paleta entre tomas. Lienzo 720x1280. Sin texto incrustado, interfaz social, marcas de agua ni elementos ajenos.",
     "ESTILO FIJO J.A.I.: " + styleProfile.label + ". " + styleProfile.prompt + " Paleta: " + styleProfile.palette + ". Movimiento: " + styleProfile.motion,
     "Escenas editoriales ya aprobadas (no modificar): " + JSON.stringify(directorStoryboard),
-    "Guion fuente para extraer literalmente fragmentos de narración: " + script.slice(0, 1200),
+    "Guion fuente para extraer literalmente fragmentos de narración: " + script.slice(0, 800),
     "Tema: " + topic.trim()
   ].join("\n\n");
 
@@ -337,7 +337,7 @@ export default async function handler(req, res) {
       const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
         headers: { Authorization: "Bearer " + process.env.GROQ_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "openai/gpt-oss-120b", messages: [{ role: "system", content: "Devuelve exclusivamente JSON válido." }, { role: "user", content: prompt }], response_format: { type: "json_object" }, temperature: 0.25, reasoning_effort: "low", max_completion_tokens: 5500 }),
+        body: JSON.stringify({ model: "openai/gpt-oss-120b", messages: [{ role: "system", content: "Devuelve exclusivamente JSON válido." }, { role: "user", content: prompt }], response_format: { type: "json_object" }, temperature: 0.25, reasoning_effort: "low", max_completion_tokens: 6300 }),
         signal: AbortSignal.timeout(24000)
       });
       const raw = await response.text();
@@ -523,7 +523,7 @@ export default async function handler(req, res) {
               const actionText = clean(normalized?.visual_action, 180) || "the described process";
               normalized = {
                 ...normalized,
-                visual_prompt_en: (promptText + " Show " + subjectText + " clearly while depicting " + actionText + " in a large portrait composition, with distinct functional parts, readable contours, coherent scale, balanced lighting, and a visible teaching result.").trim()
+                visual_prompt_en: (promptText + " Show " + subjectText + " in portrait framing with distinct parts, readable contours, balanced lighting, coherent scale, and visible change.").trim()
               };
             }
             return normalized;
