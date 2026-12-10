@@ -1,4 +1,5 @@
 import { applyApiCors } from "../cors.js";
+import { fetchGeminiWithRetry } from "./gemini-request.js";
 import { resolveVisualStyleProfile } from "./visual-style-profiles.js";
 import { normalizeLegacyShot, getSceneReadiness } from "./jai-scene-contract.js";
 import { validateCharacterRigContinuity, validateMotionStepContinuity } from "../jai-2d-motion-engine.js";
@@ -369,39 +370,10 @@ export default async function handler(req, res) {
         body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 10000, thinkingConfig: { thinkingLevel: "MINIMAL" } } }),
         signal: AbortSignal.timeout(timeoutMs)
       });
-      let response = null;
-      let deferredRetryAfterSeconds = null;
-      const geminiDeadline = Date.now() + 54000;
-      const retryableGeminiStatuses = new Set([500, 502, 503, 504]);
-      for (let attempt = 0; attempt < 4; attempt++) {
-        const remainingMs = geminiDeadline - Date.now();
-        if (remainingMs < 2000) break;
-        try {
-          response = await requestGemini(Math.min(50000, remainingMs - 1000));
-        } catch (error) {
-          const retryableNetworkError = error?.name === "AbortError" || error?.name === "TimeoutError" ||
-            (error instanceof TypeError && /fetch|network|connection/i.test(String(error.message || "")));
-          if (!retryableNetworkError || attempt === 3 || geminiDeadline - Date.now() < 2500) throw error;
-          const backoffMs = Math.min(6000, 750 * (2 ** attempt));
-          const delayMs = Math.ceil(backoffMs * (0.8 + Math.random() * 0.4));
-          if (delayMs + 1500 >= geminiDeadline - Date.now()) throw error;
-          console.warn("[JAI][Scene Director] Gemini connection timeout/network error; retry " + (attempt + 2) + "/4 within the execution budget.");
-          await new Promise(resolve => setTimeout(resolve, delayMs));
-          continue;
-        }
-        if (response.ok || response.status === 429 || !retryableGeminiStatuses.has(response.status) || attempt === 3) break;
-        const retryAfterSeconds = getRetryAfterSeconds(response);
-        const backoffMs = Math.min(6000, 750 * (2 ** attempt));
-        const delayMs = retryAfterSeconds ? retryAfterSeconds * 1000 : Math.ceil(backoffMs * (0.8 + Math.random() * 0.4));
-        const remainingAfterResponse = geminiDeadline - Date.now();
-        if (delayMs + 1500 >= remainingAfterResponse) {
-          deferredRetryAfterSeconds = retryAfterSeconds || Math.max(1, Math.ceil(delayMs / 1000));
-          break;
-        }
-        console.warn("[JAI][Scene Director] Gemini HTTP " + response.status + "; retry " + (attempt + 2) + "/4 after " + delayMs + "ms.");
-        await new Promise(resolve => setTimeout(resolve, delayMs));
-      }
-      if (!response) throw new Error("Se agotó el presupuesto de ejecución antes de completar la solicitud a Gemini.");
+      const { response, deferredRetryAfterSeconds } = await fetchGeminiWithRetry(
+        timeoutMs => requestGemini(timeoutMs),
+        { timeoutMs: 50000, budgetMs: 54000, maxAttempts: 4 }
+      );
       const raw = await response.text();
       let data;
       try { data = JSON.parse(raw); } catch {
