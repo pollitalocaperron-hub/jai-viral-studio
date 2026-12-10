@@ -355,6 +355,26 @@ try {
   }
   fs.writeFileSync(path.join(root,"artifacts","jai-production-export.json"),JSON.stringify({mime:exported.mime,size:exported.size,status:exported.status,ffprobe:probeData},null,2));
   // Exercise the app-integrated orchestrator and durable resume after a simulated QA rejection.
+  const autoScrollTransitions = await page.evaluate(() => {
+    const calls = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function(options) {
+      calls.push({ id: this.id || "", stage: this.dataset.pipeline || "", behavior: options?.behavior || "" });
+    };
+    try {
+      jaiProductionRunning = true;
+      setPipelineStage("plan", 10, "Validando navegación", "running");
+      setPipelineStage("director", 20, "Validando navegación", "running");
+      setPipelineStage("director", 25, "Actualizando progreso", "running");
+    } finally {
+      jaiProductionRunning = false;
+      Element.prototype.scrollIntoView = original;
+    }
+    return calls;
+  });
+  assert.equal(autoScrollTransitions.length, 2, "Automatic navigation must scroll once per stage transition, not on every progress update");
+  assert.ok(autoScrollTransitions.every(item => item.behavior === "smooth" || item.behavior === "auto"), "Automatic stage navigation must use supported scroll behavior");
+
   const providerCallsBeforeOrchestration = { ...counters };
   const immediateResetStatus = await page.evaluate(() => {
     // Dispatch both clicks in one browser task so the reset check observes the
