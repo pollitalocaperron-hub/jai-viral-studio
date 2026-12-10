@@ -2428,7 +2428,7 @@ restoreJaiRecovery();
     liveText.textContent=(labels[key]||"Producción")+" · "+(label||"En espera")+(state==="running"?" · J.A.I. está trabajando en esta etapa.":state==="done"?" · Etapa completada.":state==="error"?" · Producción pausada; se conserva el checkpoint.":"");
    }
    // Scroll only when the active stage changes, never on every progress tick.
-   if(window.jaiProductionRunning&&status==="running"&&lastFocusedStage!==key){
+   if(typeof jaiProductionRunning!=="undefined"&&jaiProductionRunning&&status==="running"&&lastFocusedStage!==key){
     lastFocusedStage=key;
     const target=detailTargets[key]||row;
     if(target){
