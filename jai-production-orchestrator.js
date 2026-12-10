@@ -63,7 +63,8 @@ export function createProductionOrchestrator({ stages, loadCheckpoint, saveCheck
       }
       if (!topicChanged && wasWaitingRetry && Number(previousError?.retryAtMs) > nowMs()) {
         const remaining = Math.ceil((Number(previousError.retryAtMs) - nowMs()) / 1000);
-        const error = Object.assign(new Error("El proveedor pidió esperar "+remaining+" segundos antes de reintentar. No se realizó ninguna llamada."), { status: 429, retryAfterSeconds: remaining });
+        const status = Number(previousError.status) || 429;
+        const error = Object.assign(new Error("El proveedor pidió esperar "+remaining+" segundos antes de reintentar. No se realizó ninguna llamada."), { status, retryAfterSeconds: remaining });
         return { ok: false, state: structuredClone(state), error };
       }
       state.status = "running";
@@ -86,13 +87,28 @@ export function createProductionOrchestrator({ stages, loadCheckpoint, saveCheck
           state.error = null;
           await persist(state);
         } catch (error) {
-          const rateLimited = error?.status === 429 || error?.statusCode === 429 || error?.code === 429;
-          state.status = rateLimited ? "waiting_retry" : "failed";
+          const status = Number(error?.status || error?.statusCode || error?.code) || 0;
+          const rateLimited = status === 429;
+          const transientHttp = [408, 500, 502, 503, 504].includes(status);
+          const transientNetwork = ["AbortError", "TimeoutError"].includes(error?.name) ||
+            (error?.name === "TypeError" && /fetch|network|connection/i.test(String(error?.message || "")));
+          const retryable = rateLimited || transientHttp || transientNetwork;
+          state.status = retryable ? "waiting_retry" : "failed";
           const requestedRetryAfter = Number(error?.retryAfterSeconds);
-          const retryAfterSeconds = rateLimited
-            ? (Number.isFinite(requestedRetryAfter) && requestedRetryAfter > 0 ? Math.ceil(requestedRetryAfter) : 30)
+          const retryAfterSeconds = retryable
+            ? (Number.isFinite(requestedRetryAfter) && requestedRetryAfter > 0
+              ? Math.ceil(requestedRetryAfter)
+              : rateLimited ? 30 : transientHttp ? 10 : 5)
             : null;
-          state.error = { stage: stage.name, code: error?.code || (rateLimited ? "HTTP_429" : "STAGE_FAILED"), message: String(error?.message || error), retryAfterSeconds, retryAtMs: rateLimited ? nowMs() + retryAfterSeconds * 1000 : null };
+          state.error = {
+            stage: stage.name,
+            code: error?.code || (status ? "HTTP_" + status : retryable ? "TRANSIENT_NETWORK_ERROR" : "STAGE_FAILED"),
+            status: status || null,
+            retryable,
+            message: String(error?.message || error),
+            retryAfterSeconds,
+            retryAtMs: retryable ? nowMs() + retryAfterSeconds * 1000 : null
+          };
           await persist(state);
           return { ok: false, state: structuredClone(state), error };
         }
