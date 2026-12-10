@@ -63,6 +63,30 @@ const build = (handlers, calls, store, options = {}) => createProductionOrchestr
   assert.equal(calls.director, 2);
 }
 
+// 4b. Transient 5xx failures are checkpointed with a retry window and resume only the failed stage.
+{
+  const calls = {}, store = memory();
+  let clock = 10000;
+  const options = { nowMs: () => clock };
+  const failed = await build({
+    director: () => { throw Object.assign(new Error("Gemini temporarily unavailable"), { status: 503, retryAfterSeconds: 20 }); }
+  }, calls, store, options).run({ resume: false });
+  assert.equal(failed.state.status, "waiting_retry");
+  assert.equal(failed.state.error.status, 503);
+  assert.equal(failed.state.error.retryAfterSeconds, 20);
+  assert.deepEqual(failed.state.completed, ["plan"]);
+  const early = await build({}, calls, store, options).run({ resume: true });
+  assert.equal(early.state.status, "waiting_retry");
+  assert.equal(early.error.status, 503);
+  assert.equal(calls.director, 1, "A 503 retry must not run before its persisted retryAt");
+  clock += 20000;
+  const resumed = await build({}, calls, store, options).run({ resume: true });
+  assert.equal(resumed.ok, true);
+  assert.equal(calls.plan, 1, "Completed stages must remain checkpointed during a 503 pause");
+  assert.equal(calls.director, 2);
+  assert.equal(resumed.state.status, "completed");
+}
+
 // 5. A checkpoint missing a completed stage output must rerun from that stage.
 {
   const calls = {}, store = memory();
@@ -159,4 +183,4 @@ const build = (handlers, calls, store, options = {}) => createProductionOrchestr
   assert.deepEqual(receivedContext, { topic: "Historia del océano", language: "es-MX", format: "vertical" });
 }
 
-console.log("Production orchestrator contract: 10 scenarios passed.");
+console.log("Production orchestrator contract: 11 scenarios passed.");
