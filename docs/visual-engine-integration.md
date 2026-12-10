@@ -94,3 +94,8 @@ The production orchestrator persists retryable 408/5xx and timeout/network failu
 When the app tab remains open, the UI may perform up to two automatic resumes for transient 5xx failures, respecting the persisted retry window. The production checkpoint itself is stored in browser IndexedDB; closing the browser stops in-tab timers. Therefore this implementation does not claim unattended server-side production resumption after the browser closes. That requires a server-accessible durable checkpoint store and an authorized background execution mechanism, neither of which is currently configured in this free-only, no-production-change scope.
 
 Mocked tests cover 503→503→200, persistent 503 attempt caps, Retry-After handling, transient network recovery, 429 no-retry behavior, and checkpoint resume without rerunning completed stages. A successful real Gemini Preview run remains a separate provider-availability check; local fallback output never counts as a Gemini pass.
+
+
+### Gemini endpoint inventory
+
+The shared retry helper is used by the main scene-direction, editorial-plan, TTS narration and semantic Vision inspection requests. The two repair-only Gemini calls (editorial storyboard repair and scene-plan repair) remain single-attempt and timeout-bounded so their worst-case execution cannot exceed the Vercel serverless budget; their failures are surfaced to the caller and do not count as successful provider output. Existing JSON/schema, geometry, semantic inspection and render gates remain unchanged.
