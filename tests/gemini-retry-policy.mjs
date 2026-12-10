@@ -34,6 +34,22 @@ const response = (status, headers = {}) => new Response(JSON.stringify({ ok: sta
   assert.equal(result.response.status, 503);
 }
 
+// Every supported transient 5xx class retries once and can recover.
+{
+  for (const status of [500, 502, 504]) {
+    let calls = 0, clock = 0;
+    const result = await fetchGeminiWithRetry(async () => {
+      calls++;
+      return calls === 1 ? response(status) : response(200);
+    }, {
+      timeoutMs: 10000, budgetMs: 20000, maxAttempts: 3, random: () => 0.5,
+      now: () => clock, sleep: async ms => { clock += ms; }
+    });
+    assert.equal(calls, 2, "HTTP " + status + " must be retried");
+    assert.equal(result.response.status, 200);
+  }
+}
+
 // 429 is never retried, even when Retry-After is present.
 {
   let calls = 0;
@@ -59,6 +75,13 @@ const response = (status, headers = {}) => new Response(JSON.stringify({ ok: sta
   assert.equal(result.response.status, 200);
 }
 
+// HTTP-date Retry-After values are interpreted as a bounded wait.
+{
+  const retryDate = new Date(Date.now() + 5000).toUTCString();
+  const parsed = parseGeminiRetryAfter(response(503, { "Retry-After": retryDate }));
+  assert.ok(parsed >= 4 && parsed <= 5, "HTTP-date Retry-After should be parsed to seconds");
+}
+
 // A Retry-After beyond the remaining request budget is returned, never slept through.
 {
   let calls = 0, clock = 0;
@@ -71,4 +94,4 @@ const response = (status, headers = {}) => new Response(JSON.stringify({ ok: sta
   assert.equal(parseGeminiRetryAfter(response(503, { "Retry-After": "3" })), 3);
 }
 
-console.log("Gemini retry policy: 5 scenarios passed.");
+console.log("Gemini retry policy: 7 scenarios passed.");
