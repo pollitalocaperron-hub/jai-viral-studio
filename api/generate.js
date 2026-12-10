@@ -1,4 +1,5 @@
 import { applyApiCors } from "../cors.js";
+import { fetchGeminiWithRetry, parseGeminiRetryAfter } from "./gemini-request.js";
 import { buildLocalEditorialPlan } from "./local-editorial-fallback.js";
 async function generatePlanHandler(req, res) {
   if (!applyApiCors(req, res)) {
@@ -168,7 +169,7 @@ async function generatePlanHandler(req, res) {
       const geminiModel = "gemini-3.8-flash";
       let geminiResponse;
       try {
-        const geminiRequest = () => fetch(
+        const geminiRequest = timeoutMs => fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent`,
           {
             method: "POST",
@@ -184,13 +185,17 @@ async function generatePlanHandler(req, res) {
                 maxOutputTokens: 6500
               }
             }),
-            signal: AbortSignal.timeout(15000)
+            signal: AbortSignal.timeout(timeoutMs)
           }
         );
-        geminiResponse = await geminiRequest();
-        // Do not retry HTTP 503: keep the complete provider + repair path within Vercel's 60s function budget.
+        const geminiAttempt = await fetchGeminiWithRetry(geminiRequest, { timeoutMs: 12000, budgetMs: 15000, maxAttempts: 2 });
+        geminiResponse = geminiAttempt.response;
+        var geminiDeferredRetryAfterSeconds = geminiAttempt.deferredRetryAfterSeconds;
       } catch (error) {
         console.error("[JAI][Gemini] Falló también el respaldo:", error?.name || "Error", error?.message || "");
+        const transient = ["AbortError", "TimeoutError"].includes(error?.name) ||
+          (error?.name === "TypeError" && /fetch|network|connection/i.test(String(error?.message || "")));
+        if (transient) return res.status(503).json({ error: "Gemini está temporalmente indisponible. El checkpoint editorial se conserva.", diagnosticCode: "GEMINI_EDITORIAL_TEMPORARILY_UNAVAILABLE", retryAfterSeconds: 10 });
         console.warn("[JAI] Gemini no disponible; editor local.");
         return res.status(200).json({ ...buildLocalEditorialPlan({ topic, duration, format_mode, cta_goal, cta_custom }), fallback_reason: "provider_unavailable" });
       }
@@ -211,10 +216,12 @@ async function generatePlanHandler(req, res) {
           console.warn("[JAI] Gemini agotó cuota; editor local.");
           return res.status(200).json({ ...buildLocalEditorialPlan({ topic, duration, format_mode, cta_goal, cta_custom }), fallback_reason: "gemini_free_quota" });
         }
-        return res.status(502).json({
+        const transient = [408, 500, 502, 503, 504].includes(geminiResponse.status);
+        return res.status(transient ? 503 : 502).json({
           error: "Fallaron los dos motores. Groq: " + groqDetail + " | Gemini HTTP " + geminiResponse.status + ": " + detail,
-          diagnosticCode: "ALL_AI_PROVIDERS_FAILED",
-          providerStatus: geminiResponse.status
+          diagnosticCode: transient ? "GEMINI_EDITORIAL_TEMPORARILY_UNAVAILABLE" : "ALL_AI_PROVIDERS_FAILED",
+          providerStatus: geminiResponse.status,
+          retryAfterSeconds: parseGeminiRetryAfter(geminiResponse, detail) || geminiDeferredRetryAfterSeconds || (transient ? 10 : null)
         });
       }
 
