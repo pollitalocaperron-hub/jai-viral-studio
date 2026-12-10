@@ -356,9 +356,14 @@ try {
   fs.writeFileSync(path.join(root,"artifacts","jai-production-export.json"),JSON.stringify({mime:exported.mime,size:exported.size,status:exported.status,ffprobe:probeData},null,2));
   // Exercise the app-integrated orchestrator and durable resume after a simulated QA rejection.
   const providerCallsBeforeOrchestration = { ...counters };
-  await page.locator("#runProduction").click();
-  await page.locator("#newProject").click();
-  assert.match(await page.locator("#status").innerText(), /Espera a que termine la tarea actual/i, "A project reset must be blocked while the orchestrator owns the active production");
+  const immediateResetStatus = await page.evaluate(() => {
+    // Dispatch both clicks in one browser task so the reset check observes the
+    // synchronous production lock, rather than racing a fast mocked provider.
+    document.querySelector("#runProduction").click();
+    document.querySelector("#newProject").click();
+    return document.querySelector("#status")?.textContent || "";
+  });
+  assert.match(immediateResetStatus, /Espera a que termine la tarea actual/i, "A project reset must be blocked while the orchestrator owns the active production");
   try {
     await page.waitForFunction(() => {
       const status = document.querySelector("#status")?.textContent || "";
