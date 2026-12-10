@@ -83,3 +83,14 @@ Official capability/pricing references:
 ## Release policy
 
 Do not merge this branch into `main` or deploy it as a completed product yet. The branch is a development candidate. It must pass local Node tests, Chromium tests, real asset-generation tests within approved quotas, full media decode, and audiovisual QC before it can be considered ready for the published page.
+
+
+## Gemini provider resilience and checkpoint retry policy
+
+The scene-director Gemini request is bounded by a 54-second request budget and a maximum of four attempts. HTTP 500, 502, 503 and 504 responses use capped exponential backoff with jitter; a valid upstream `Retry-After` value takes precedence. HTTP 429 is never retried. Transient fetch/network timeout failures may be retried only while the same request budget has sufficient headroom. If the upstream delay exceeds the remaining budget, the request stops and exposes the retry delay rather than sleeping past the serverless execution window.
+
+The production orchestrator persists retryable 408/5xx and timeout/network failures as `waiting_retry`, including the failed stage, HTTP status, retry delay and absolute `retryAtMs`. Completed stage outputs remain checkpointed, so a later resume starts at the failed stage. HTTP 429 remains a quota-protection pause and is not automatically retried.
+
+When the app tab remains open, the UI may perform up to two automatic resumes for transient 5xx failures, respecting the persisted retry window. The production checkpoint itself is stored in browser IndexedDB; closing the browser stops in-tab timers. Therefore this implementation does not claim unattended server-side production resumption after the browser closes. That requires a server-accessible durable checkpoint store and an authorized background execution mechanism, neither of which is currently configured in this free-only, no-production-change scope.
+
+Mocked tests cover 503→503→200, persistent 503 attempt caps, Retry-After handling, transient network recovery, 429 no-retry behavior, and checkpoint resume without rerunning completed stages. A successful real Gemini Preview run remains a separate provider-availability check; local fallback output never counts as a Gemini pass.
