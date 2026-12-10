@@ -2258,7 +2258,7 @@ async function runJaiProduction(){
  if(jaiAutoRetryTimer){clearTimeout(jaiAutoRetryTimer);jaiAutoRetryTimer=null;}
  if(!$("topic").value.trim()&&!currentPlanData){$("topic").focus();$("status").textContent="Escribe el tema antes de crear el vídeo.";return;}
  jaiProductionRunning=true;$("runProduction").disabled=true;$("create").disabled=true;
- let scheduledRetrySeconds=null;
+ let scheduledRetrySeconds=null,scheduledRetryTopic=null;
  try{const AudioCtx=window.AudioContext||window.webkitAudioContext;if(AudioCtx){kokoroAudioContext=kokoroAudioContext||new AudioCtx();const activation=kokoroAudioContext.resume();if(activation&&typeof activation.catch==="function")activation.catch(()=>{});}}catch{}
  $("status").textContent="Producción automática iniciada. J.A.I. guardará cada etapa y podrá reanudarla.";
  try{
@@ -2275,7 +2275,7 @@ async function runJaiProduction(){
    const retryLabel=retryStatus===429?"Producción pausada para proteger la cuota. ":transient?"Producción pausada por indisponibilidad temporal del proveedor. ":"Producción detenida y guardada. ";
    $("status").textContent=retryLabel+(result.error?.message||error?.message||"Error en "+error?.stage)+". El checkpoint está conservado.";
    const attempts=Number(result.state.attempts?.[error?.stage])||0;
-   if(transient&&retrySeconds>0&&attempts<=2)scheduledRetrySeconds=retrySeconds;
+   if(transient&&retrySeconds>0&&attempts<=2){scheduledRetrySeconds=retrySeconds;scheduledRetryTopic=$("topic").value.trim()||currentTopic;}
    else $("status").textContent+=" Pulsa «Crear vídeo automáticamente / Reanudar» para continuar cuando corresponda.";
   }
  }catch(error){$("status").textContent="No se pudo iniciar el orquestador: "+(error?.message||String(error));}
@@ -2283,7 +2283,7 @@ async function runJaiProduction(){
   jaiProductionRunning=false;$("runProduction").disabled=false;$("create").disabled=false;
   if(scheduledRetrySeconds>0){
    $("status").textContent+=" J.A.I. realizará un reintento automático en esta pestaña en "+scheduledRetrySeconds+" segundos.";
-   jaiAutoRetryTimer=setTimeout(()=>{jaiAutoRetryTimer=null;runJaiProduction();},scheduledRetrySeconds*1000);
+   jaiAutoRetryTimer=setTimeout(()=>{jaiAutoRetryTimer=null;if(($("topic").value.trim()||currentTopic)===scheduledRetryTopic)runJaiProduction();else $("status").textContent="El reintento automático se canceló porque cambió el tema del proyecto.";},scheduledRetrySeconds*1000);
   }
  }
 }
