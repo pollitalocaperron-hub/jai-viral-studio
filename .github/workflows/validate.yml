@@ -75,6 +75,8 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Test API contracts
         run: npm run test:api
+      - name: Test production orchestrator checkpoint and retry contracts
+        run: npm run test:orchestrator
       - name: Test scene contracts
         run: npm run test:scene-contract
       - name: Test locked visual style and asset library
