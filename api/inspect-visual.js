@@ -1,5 +1,6 @@
 import { applyApiCors } from "../cors.js";
 import { resolveVisualStyleProfile } from "./visual-style-profiles.js";
+import { fetchGeminiWithRetry, parseGeminiRetryAfter } from "./gemini-request.js";
 export default async function handler(req, res) {
   if (!applyApiCors(req, res)) {
     return res.status(403).json({ error: "Origen no autorizado." });
@@ -46,15 +47,15 @@ Aprueba solo si la imagen comunica correctamente la escena. Si falta evidencia o
   });
 
   try {
-    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
+    const { response, deferredRetryAfterSeconds } = await fetchGeminiWithRetry(timeoutMs => fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
       method: "POST",
       headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
       body: JSON.stringify({
         contents: [{ role: "user", parts }],
         generationConfig: { responseMimeType: "application/json", temperature: 0.1, maxOutputTokens: 1800 }
       }),
-      signal: AbortSignal.timeout(55000)
-    });
+      signal: AbortSignal.timeout(timeoutMs)
+    }), { timeoutMs: 48000, budgetMs: 54000, maxAttempts: 2 });
     const raw = await response.text();
     let data;
     try { data = JSON.parse(raw); } catch {
@@ -72,7 +73,8 @@ Aprueba solo si la imagen comunica correctamente la escena. Si falta evidencia o
             ? "Gemini Vision está temporalmente sobrecargado (HTTP 503). No se ha aprobado ningún fotograma."
             : "Gemini no pudo inspeccionar los fotogramas (HTTP " + response.status + ").",
         diagnosticCode: response.status === 429 ? "GEMINI_VISUAL_QUOTA" : response.status === 503 ? "GEMINI_VISUAL_UNAVAILABLE" : "GEMINI_VISUAL_PROVIDER_ERROR",
-        providerStatus: response.status
+        providerStatus: response.status,
+        retryAfterSeconds: parseGeminiRetryAfter(response, message) || deferredRetryAfterSeconds || (response.status === 503 ? 10 : null)
       });
     }
     const text = data?.candidates?.[0]?.content?.parts?.find(part => typeof part.text === "string")?.text || "";
@@ -116,6 +118,6 @@ Aprueba solo si la imagen comunica correctamente la escena. Si falta evidencia o
   } catch (error) {
     const timedOut = error?.name === "TimeoutError" || error?.name === "AbortError";
     console.error("[JAI][Visual QA] Error:", error?.name || "Error", error?.message || "");
-    return res.status(502).json({ error: timedOut ? "El inspector visual tardó demasiado. Inténtalo de nuevo." : "No se pudo conectar con el inspector visual de Gemini." });
+    return res.status(timedOut || error?.name === "TypeError" ? 503 : 502).json({ error: timedOut ? "El inspector visual tardó demasiado. Inténtalo de nuevo." : "No se pudo conectar con el inspector visual de Gemini.", diagnosticCode: timedOut || error?.name === "TypeError" ? "GEMINI_VISUAL_TEMPORARILY_UNAVAILABLE" : "GEMINI_VISUAL_FAILED", retryAfterSeconds: timedOut || error?.name === "TypeError" ? 10 : null });
   }
 }
