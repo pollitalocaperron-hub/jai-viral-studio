@@ -42,6 +42,17 @@ button{border:0;border-radius:12px;padding:13px 16px;font:700 14px system-ui;cur
 .jai-pipeline-row.error .jai-pipeline-fill{background:#e5a35b}
 @media(max-width:560px){.jai-pipeline-row{grid-template-columns:1fr;gap:5px}}
 </style>
+
+<style id="jai-live-stage-nav-style">
+/* JAI_LIVE_STAGE_NAV_V1 */
+.jai-pipeline-row{scroll-margin-top:22px;transition:border-color .2s ease,background .2s ease}
+.jai-pipeline-row.active{border:1px solid #4de0a1;border-radius:10px;background:rgba(52,191,166,.09);padding:7px}
+.jai-pipeline-live{display:flex;align-items:center;gap:9px;padding:10px 12px;margin:10px 0 4px;border:1px solid #36516c;border-radius:11px;background:#101f33;color:#d9e9f7;font-size:12px}
+.jai-pipeline-live-dot{width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:#75e7c9;box-shadow:0 0 0 4px rgba(117,231,201,.12)}
+.jai-pipeline-live[data-state="error"] .jai-pipeline-live-dot{background:#ffbd70}
+.jai-stage-focus{scroll-margin-top:18px;outline:1px solid rgba(117,231,201,.42);outline-offset:3px}
+@media(prefers-reduced-motion:reduce){.jai-pipeline-row,.jai-pipeline-fill{transition:none!important}}
+</style>
 </head>
 <body><div class="wrap">
 <header class="top"><div class="brand"><div class="logo">J</div><div><h1>J.A.I. Viral Studio</h1><div class="sub">Tu idea → una producción vertical</div></div></div><div class="pill">ESTUDIO EN DESARROLLO</div></header>
@@ -2362,4 +2373,102 @@ restoreJaiRecovery();
 ["audioTrackOffset","subtitleTrackOffset"].forEach(id=>$(id).addEventListener("change",()=>scheduleJaiAutosave()));
 
 </script><script type="module" src="./jai-openverse-asset-bridge.js"></script>
+
+<script id="jai-live-stage-nav">
+/* JAI_LIVE_STAGE_NAV_V1
+ * Keep the visual workflow in dependency order and follow the active stage
+ * during an automatic run. Navigation is observational: it never triggers
+ * provider calls or bypasses a quality gate.
+ */
+(()=>{
+ const output=document.getElementById("output");
+ const pipeline=document.getElementById("pipelineProgress");
+ if(!output||!pipeline)return;
+ const voice=document.getElementById("kokoroStudio");
+ const timeline=document.getElementById("timelineEditor");
+ const visual=document.getElementById("visualStudio");
+ // The storyboard is already before the visual director. Move narration after
+ // visual direction/inspection and before timeline assembly.
+ if(voice&&timeline&&voice.parentElement===output)output.insertBefore(voice,timeline);
+ const oldSummary=output.querySelector(".steps");
+ if(oldSummary)oldSummary.hidden=true;
+ const live=document.createElement("div");
+ live.className="jai-pipeline-live";
+ live.id="pipelineLiveStatus";
+ live.setAttribute("role","status");
+ live.setAttribute("aria-live","polite");
+ live.innerHTML='<span class="jai-pipeline-live-dot" aria-hidden="true"></span><span>Esperando que comience la producción automática.</span>';
+ const heading=pipeline.querySelector(".row");
+ if(heading)heading.insertAdjacentElement("afterend",live);
+ const detailTargets={
+  plan:output,
+  director:visual,
+  visual:visual,
+  audit:visual,
+  voice:voice,
+  timeline:timeline,
+  render:timeline
+ };
+ let lastFocusedStage=null;
+ const labels={plan:"Investigación y guion",director:"Dirección de tomas",visual:"Generación de escenas",audit:"Revisión visual",voice:"Narración",timeline:"Montaje y sincronización",render:"Renderizado y exportación"};
+ const baseSetPipelineStage=window.setPipelineStage||null;
+ // Function declarations at classic-script scope are global; preserve the
+ // original status/progress behavior and add live navigation on top.
+ if(typeof setPipelineStage==="function"){
+  const original=setPipelineStage;
+  window.setPipelineStage=function(key,percent,label,status){
+   original(key,percent,label,status);
+   const row=pipeline.querySelector('[data-pipeline="'+key+'"]');
+   pipeline.querySelectorAll(".jai-pipeline-row.active").forEach(node=>node.classList.remove("active"));
+   if(row&&status==="running")row.classList.add("active");
+   const liveText=live.querySelector("span:last-child");
+   if(liveText){
+    const state=status==="error"?"error":status==="done"?"done":status==="running"?"running":"idle";
+    live.dataset.state=state;
+    liveText.textContent=(labels[key]||"Producción")+" · "+(label||"En espera")+(state==="running"?" · J.A.I. está trabajando en esta etapa.":state==="done"?" · Etapa completada.":state==="error"?" · Producción pausada; se conserva el checkpoint.":"");
+   }
+   // Scroll only when the active stage changes, never on every progress tick.
+   if(window.jaiProductionRunning&&status==="running"&&lastFocusedStage!==key){
+    lastFocusedStage=key;
+    const target=detailTargets[key]||row;
+    if(target){
+     document.querySelectorAll(".jai-stage-focus").forEach(node=>node.classList.remove("jai-stage-focus"));
+     target.classList.add("jai-stage-focus");
+     target.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
+    }
+   }
+   if(status==="done"&&lastFocusedStage===key)lastFocusedStage=null;
+  };
+  // Keep the local binding in sync for calls made later in this script.
+  setPipelineStage=window.setPipelineStage;
+ }
+ const runButton=document.getElementById("runProduction");
+ if(runButton){
+  runButton.addEventListener("click",()=>{
+   lastFocusedStage=null;
+   live.dataset.state="running";
+   const text=live.querySelector("span:last-child");
+   if(text)text.textContent="Producción automática iniciada · J.A.I. avanzará etapa por etapa y mostrará el trabajo activo.";
+  },{capture:true});
+ }
+ const status=document.getElementById("status");
+ if(status&&window.MutationObserver){
+  new MutationObserver(()=>{
+   const value=status.textContent||"";
+   if(/Producción detenida|pausada|no se pudo iniciar/i.test(value)){
+    live.dataset.state="error";
+    const text=live.querySelector("span:last-child");
+    if(text)text.textContent=value+" · El trabajo anterior permanece guardado para reanudar.";
+   }else if(/Producción completada/i.test(value)){
+    live.dataset.state="done";
+    const text=live.querySelector("span:last-child");
+    if(text)text.textContent=value;
+   }
+  }).observe(status,{childList:true,subtree:true,characterData:true});
+ }
+ // Ensure the initial visual hierarchy is consistent even before a run starts.
+ const stageRows=[...pipeline.querySelectorAll(".jai-pipeline-row")];
+ stageRows.forEach((row,index)=>row.setAttribute("aria-label","Etapa "+(index+1)+" de "+stageRows.length+": "+(row.querySelector(".jai-pipeline-name")?.textContent||"")));
+})();
+</script>
 </body></html>
