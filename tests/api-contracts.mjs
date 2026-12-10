@@ -29,7 +29,9 @@ assert.match(frontendSource, /No se llamó a Gemini ni se subió el audio/, "The
 assert.match(frontendSource, /async function inspectRenderedBlob/, "A browser export must be decoded and checked before a download is exposed.");
 assert.match(frontendSource, /fingerprints/, "The export QC must reject a frozen video.");
 const generationTimeouts = [...generationSource.matchAll(/AbortSignal\.timeout\((\d+)\)/g)].map(match => Number(match[1]));
-assert.deepEqual(generationTimeouts, [2500, 15000, 15000, 12000, 12000], "Generation provider and repair timeouts must remain explicitly bounded.");
+assert.deepEqual(generationTimeouts, [2500, 15000, 12000, 12000], "Generation provider and repair timeouts must remain explicitly bounded.");
+assert.match(generationSource, /fetchGeminiWithRetry/, "Editorial Gemini calls must use the shared bounded retry policy.");
+assert.match(frontendSource, /reintento automático en esta pestaña/, "Transient 5xx recovery must be visible and bounded in the active tab.");
 const worstCaseGenerationMs = 2500 + 15000 + 15000 + (12000 * 2);
 assert.ok(worstCaseGenerationMs < 60000, "Worst-case generation path must leave headroom inside Vercel's 60s limit.");
 
