@@ -108,5 +108,5 @@ export function createProductionOrchestrator({ stages, loadCheckpoint, saveCheck
     }
   }
 
-  return Object.freeze({ run });
+  return Object.freeze({ run, get isRunning() { return running; } });
 }
