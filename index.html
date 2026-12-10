@@ -163,7 +163,7 @@ function updateRenderGate(){
  }else if(ready)$("renderStatus").textContent="Control de calidad aprobado. El vídeo puede exportarse.";
 }
 const JAI_AUTOSAVE_DB="jai-viral-studio-recovery",JAI_AUTOSAVE_STORE="sessions",JAI_AUTOSAVE_KEY="latest";
-let jaiAutosaveTimer=null,jaiAutosaveBusy=false,jaiAutosavePending=false,projectRecoveryInProgress=false,jaiAutosaveRevision=0,jaiProductionOrchestrator=null,jaiProductionRunState=null,jaiProductionRunning=false,jaiProductionInternalAction=false;
+let jaiAutosaveTimer=null,jaiAutosaveBusy=false,jaiAutosavePending=false,projectRecoveryInProgress=false,jaiAutosaveRevision=0,jaiProductionOrchestrator=null,jaiProductionRunState=null,jaiProductionRunning=false,jaiProductionInternalAction=false,jaiAutoRetryTimer=null;
 function openJaiRecoveryDB(){return new Promise((resolve,reject)=>{if(!("indexedDB" in window)){reject(new Error("IndexedDB no disponible"));return;}const request=indexedDB.open(JAI_AUTOSAVE_DB,1);request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains(JAI_AUTOSAVE_STORE))db.createObjectStore(JAI_AUTOSAVE_STORE);};request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error||new Error("No se pudo abrir el almacenamiento local"));});}
 function jaiRecoverySnapshot(fallbackTopic=""){const recoveryTopic=currentTopic||$("topic").value.trim()||String(fallbackTopic||"").trim();const recoveryData=currentPlanData||(Array.isArray(currentScenes)&&currentScenes.length?{story:currentScenes}:null);if(!recoveryTopic||!recoveryData)return null;return {savedAt:Date.now(),topic:recoveryTopic,notes:$("research").value,plan:currentPlan||JSON.stringify(recoveryData),data:recoveryData,retentionMap:currentRetentionMap,shotPlan:currentShotPlan,characterBible:currentCharacterBible,reusableRigs:currentReusableRigs,seriesBible:currentSeriesBible,images:jaiSceneImages.map(item=>item&&item.src?{src:item.src,shot:item.shot,time:item.time,sceneIndex:item.sceneIndex,prompt:item.prompt}:null),audit:visualAuditResults,timeline:timelineState.items.map(item=>({...item})),audio:kokoroAudioBlob,audioDuration:kokoroAudioDuration,audioSampleRate:kokoroSampleRate,audioEdit:{...audioEdit},audioTrackOffset,subtitleTrackOffset,captions:captionCues.map(cue=>({...cue})),productionRun:jaiProductionRunState};}
 let jaiLastCheckpointSnapshotSignature=null;
@@ -509,7 +509,24 @@ async function designAnimationShots(internal=false){
  try{
   const response=await fetch(jaiApiUrl("/api/direct-scenes"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({topic:currentTopic,script:currentPlanData.script,story:currentScenes,retention_map:currentRetentionMap,style_profile_id:currentVisualStyleProfileId,shot_plan:Array.isArray(currentShotPlan)&&currentShotPlan.length?currentShotPlan:null}),signal:AbortSignal.timeout(55000)});
   const data=await readJsonResponse(response,"Director vectorial de escenas");
-  if(!response.ok){if(response.status===429){const retryHint=Number(data.retryAfterSeconds)||Number(response.headers.get("Retry-After"));const retryAfterSeconds=Number.isFinite(retryHint)&&retryHint>0?Math.ceil(retryHint):null;const waitMessage=retryAfterSeconds?"El proveedor indicó esperar "+retryAfterSeconds+" segundos.":"El proveedor no informó cuándo se renueva su cuota; no es posible estimar el tiempo de espera.";throw Object.assign(new Error("Límite temporal del motor gratuito (429). "+waitMessage+" El proyecto y el guion se conservan; no se repetirá la llamada automáticamente."),{status:429,retryAfterSeconds});}throw Object.assign(new Error(data.error||"No se pudo diseñar la secuencia de tomas."),{status:response.status});}
+  if(!response.ok){
+   const status=response.status;
+   const providerFailure=(data.provider_failures||[]).find(item=>Number(item?.status)===status);
+   const retryHeader=response.headers.get("Retry-After");
+   const headerSeconds=Number(retryHeader);
+   const headerDate=Date.parse(retryHeader||"");
+   const retryHint=Number(data.retryAfterSeconds||data.retry_after_seconds||providerFailure?.retryAfterSeconds)||(
+    Number.isFinite(headerSeconds)&&headerSeconds>0?headerSeconds:
+    Number.isFinite(headerDate)&&headerDate>Date.now()?(headerDate-Date.now())/1000:null
+   );
+   const retryAfterSeconds=Number.isFinite(retryHint)&&retryHint>0?Math.ceil(retryHint):null;
+   if(status===429){
+    const waitMessage=retryAfterSeconds?"El proveedor indicó esperar "+retryAfterSeconds+" segundos.":"El proveedor no informó cuándo se renueva su cuota; no es posible estimar el tiempo de espera.";
+    throw Object.assign(new Error("Límite temporal del motor gratuito (429). "+waitMessage+" El proyecto y el guion se conservan; no se repetirá la llamada automáticamente."),{status,retryAfterSeconds});
+   }
+   const transient=[408,500,502,503,504].includes(status);
+   throw Object.assign(new Error((transient?"El proveedor está temporalmente indisponible (HTTP "+status+"). ":"")+"No se pudo diseñar la secuencia de tomas. "+(retryAfterSeconds?"Próximo intento recomendado en "+retryAfterSeconds+" segundos.":"El checkpoint se conserva.")),{status,retryAfterSeconds});
+  }
   if(data.vector_preview_ready!==true||!Array.isArray(data.shots)||data.shots.length<currentScenes.length*2)throw new Error("El motor activo no devolvió un plan completo de capas vectoriales independientes.");
   const validShots=data.shots.every(shot=>
    Array.isArray(shot.layers)&&shot.layers.length>=3&&
@@ -2238,8 +2255,10 @@ async function getJaiProductionOrchestrator(){
 }
 async function runJaiProduction(){
  if(jaiProductionRunning||projectRecoveryInProgress||planningInProgress||shotPlanningInProgress||visualGenerationRunning||narrationGenerating||renderRecording)return;
+ if(jaiAutoRetryTimer){clearTimeout(jaiAutoRetryTimer);jaiAutoRetryTimer=null;}
  if(!$("topic").value.trim()&&!currentPlanData){$("topic").focus();$("status").textContent="Escribe el tema antes de crear el vídeo.";return;}
  jaiProductionRunning=true;$("runProduction").disabled=true;$("create").disabled=true;
+ let scheduledRetrySeconds=null;
  try{const AudioCtx=window.AudioContext||window.webkitAudioContext;if(AudioCtx){kokoroAudioContext=kokoroAudioContext||new AudioCtx();const activation=kokoroAudioContext.resume();if(activation&&typeof activation.catch==="function")activation.catch(()=>{});}}catch{}
  $("status").textContent="Producción automática iniciada. J.A.I. guardará cada etapa y podrá reanudarla.";
  try{
@@ -2250,10 +2269,23 @@ async function runJaiProduction(){
    $("renderStatus").scrollIntoView?.({behavior:"smooth",block:"center"});
   }else{
    const error=result.state.error;
-   $("status").textContent=(result.state.status==="waiting_retry"?"Producción pausada por límite temporal (429). ":"Producción detenida y guardada. ")+(result.error?.message||error?.message||"Error en "+error?.stage)+". Pulsa «Crear vídeo automáticamente / Reanudar» para continuar desde el checkpoint.";
+   const retryStatus=Number(error?.status||result.error?.status||0);
+   const retrySeconds=Number(error?.retryAfterSeconds)||Number(result.error?.retryAfterSeconds)||0;
+   const transient=[408,500,502,503,504].includes(retryStatus);
+   const retryLabel=retryStatus===429?"Producción pausada para proteger la cuota. ":transient?"Producción pausada por indisponibilidad temporal del proveedor. ":"Producción detenida y guardada. ";
+   $("status").textContent=retryLabel+(result.error?.message||error?.message||"Error en "+error?.stage)+". El checkpoint está conservado.";
+   const attempts=Number(result.state.attempts?.[error?.stage])||0;
+   if(transient&&retrySeconds>0&&attempts<=2)scheduledRetrySeconds=retrySeconds;
+   else $("status").textContent+=" Pulsa «Crear vídeo automáticamente / Reanudar» para continuar cuando corresponda.";
   }
  }catch(error){$("status").textContent="No se pudo iniciar el orquestador: "+(error?.message||String(error));}
- finally{jaiProductionRunning=false;$("runProduction").disabled=false;$("create").disabled=false;}
+ finally{
+  jaiProductionRunning=false;$("runProduction").disabled=false;$("create").disabled=false;
+  if(scheduledRetrySeconds>0){
+   $("status").textContent+=" J.A.I. realizará un reintento automático en esta pestaña en "+scheduledRetrySeconds+" segundos.";
+   jaiAutoRetryTimer=setTimeout(()=>{jaiAutoRetryTimer=null;runJaiProduction();},scheduledRetrySeconds*1000);
+  }
+ }
 }
 
 $("newProject").addEventListener("click",async()=>{
