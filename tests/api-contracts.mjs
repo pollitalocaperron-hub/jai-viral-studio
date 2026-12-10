@@ -557,6 +557,89 @@ try {
     assert.equal(res.body.fallback_mode, false);
     if (originalVercelEnv === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = originalVercelEnv;
   }
+  // Progressive retries honor Retry-After, recover after repeated 503, and stay within a bounded attempt count.
+  {
+    const story = makeValidPlan().story;
+    const shots = makeValidDirectorShots(story);
+    const originalVercelEnv = process.env.VERCEL_ENV;
+    const originalTimer = globalThis.setTimeout;
+    process.env.VERCEL_ENV = "preview";
+    let calls = 0;
+    const delays = [];
+    globalThis.setTimeout = (callback, delay) => { delays.push(delay); queueMicrotask(callback); return 1; };
+    globalThis.fetch = async () => {
+      calls++;
+      if (calls === 1) return response({ error: { message: "Overloaded" } }, 503, { "Retry-After": "2" });
+      if (calls === 2) return response({ error: { message: "Still overloaded" } }, 503);
+      return response({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify({ shots }) }] } }] });
+    };
+    const res = mockResponse();
+    await directScenesHandler({
+      method: "POST",
+      headers: { "x-vercel-protection-bypass": "test-bypass" },
+      body: { topic: "Proceso de prueba", script: "Una explicación breve del proceso.", story, preview_provider_test: "gemini" }
+    }, res);
+    globalThis.setTimeout = originalTimer;
+    if (originalVercelEnv === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = originalVercelEnv;
+    assert.equal(calls, 3, "Gemini must recover after two consecutive 503 responses");
+    assert.equal(delays.length, 2);
+    assert.equal(delays[0], 2000, "The first retry must honor Retry-After exactly");
+    assert.ok(delays[1] >= 1200 && delays[1] <= 1800, "The next retry must use bounded exponential backoff with jitter");
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.provider, "Gemini 3.5 Flash-Lite");
+    assert.equal(res.body.fallback_mode, false);
+  }
+  // Persistent 503 responses stop after four attempts and are never mislabeled as Gemini success.
+  {
+    const story = makeValidPlan().story;
+    const originalVercelEnv = process.env.VERCEL_ENV;
+    const originalTimer = globalThis.setTimeout;
+    process.env.VERCEL_ENV = "preview";
+    let calls = 0;
+    globalThis.setTimeout = (callback, delay) => { queueMicrotask(callback); return 1; };
+    globalThis.fetch = async () => {
+      calls++;
+      return response({ error: { message: "Temporarily overloaded" } }, 503);
+    };
+    const res = mockResponse();
+    await directScenesHandler({
+      method: "POST",
+      headers: { "x-vercel-protection-bypass": "test-bypass" },
+      body: { topic: "Proceso de prueba", script: "Una explicación breve del proceso.", story, preview_provider_test: "gemini" }
+    }, res);
+    globalThis.setTimeout = originalTimer;
+    if (originalVercelEnv === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = originalVercelEnv;
+    assert.equal(calls, 4, "Persistent 503 must stop at the four-attempt cap");
+    assert.equal(res.body.fallback_mode, true);
+    assert.equal(res.body.provider, "Director vectorial local (sin IA)");
+    assert.equal(res.body.provider_failures[0].status, 503);
+  }
+  // A transient network failure is retried once within the same bounded policy.
+  {
+    const story = makeValidPlan().story;
+    const shots = makeValidDirectorShots(story);
+    const originalVercelEnv = process.env.VERCEL_ENV;
+    const originalTimer = globalThis.setTimeout;
+    process.env.VERCEL_ENV = "preview";
+    let calls = 0;
+    globalThis.setTimeout = (callback, delay) => { queueMicrotask(callback); return 1; };
+    globalThis.fetch = async () => {
+      calls++;
+      if (calls === 1) throw new TypeError("Failed to fetch");
+      return response({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify({ shots }) }] } }] });
+    };
+    const res = mockResponse();
+    await directScenesHandler({
+      method: "POST",
+      headers: { "x-vercel-protection-bypass": "test-bypass" },
+      body: { topic: "Proceso de prueba", script: "Una explicación breve del proceso.", story, preview_provider_test: "gemini" }
+    }, res);
+    globalThis.setTimeout = originalTimer;
+    if (originalVercelEnv === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = originalVercelEnv;
+    assert.equal(calls, 2);
+    assert.equal(res.body.provider, "Gemini 3.5 Flash-Lite");
+    assert.equal(res.body.fallback_mode, false);
+  }
   {
     const story = makeValidPlan().story;
     let calls = 0;
