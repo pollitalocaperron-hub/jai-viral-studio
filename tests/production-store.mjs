@@ -38,7 +38,7 @@ assert.equal(response.status, 404, "A missing production must not be readable.")
 
 response = await store.fetch(new Request(url, { method: "PUT", headers: auth, body: JSON.stringify({
   status: "pending", checkpoint: { currentStage: "director", cursor: 4 },
-  stages: [{ name: "plan", status: "completed" }, { name: "director", status: "pending" }]
+  stages: [{ name: "plan", status: "completed" }, { name: "director", status: "completed" }, { name: "visuals", status: "pending" }, { name: "inspection", status: "pending" }, { name: "narration", status: "pending" }, { name: "timeline", status: "pending" }, { name: "render", status: "pending" }]
 }) }));
 assert.equal(response.status, 200);
 assert.equal((await response.json()).revision, 1);
@@ -47,7 +47,8 @@ response = await store.fetch(new Request(url, { method: "GET", headers: auth }))
 assert.equal(response.status, 200);
 const saved = await response.json();
 assert.equal(saved.checkpoint.currentStage, "director");
-assert.equal(saved.stages.length, 2);
+assert.equal(saved.stages.length, 7);
+assert.deepEqual(saved.stages.map(stage => stage.name), ["director", "inspection", "narration", "plan", "render", "timeline", "visuals"]);
 
 response = await store.fetch(new Request(url, { method: "GET", headers: { Authorization: "Bearer " + "b".repeat(40) } }));
 assert.equal(response.status, 403, "A different capability token must not read the production.");
