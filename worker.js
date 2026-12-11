@@ -1,3 +1,4 @@
+export { ProductionStore } from "./production-store.js";
 import generateHandler from "./api/generate.js";
 import narrateHandler from "./api/narrate.js";
 import directScenesHandler from "./api/direct-scenes.js";
@@ -176,6 +177,29 @@ export async function handleRequest(request, env = {}) {
   const url = new URL(request.url);
   if (url.pathname === "/healthz" && request.method === "GET") {
     return Response.json({ status: "ok", service: "jai-viral-studio-api" }, { headers: corsHeaders(request, env) });
+  }
+
+  const productionMatch = url.pathname.match(/^\/api\/productions\/([a-zA-Z0-9_-]{8,100})\/(checkpoint|artifacts)$/);
+  if (productionMatch) {
+    const origin = request.headers.get("Origin") || "";
+    const allowedOrigin = env.ALLOWED_ORIGIN || "https://pollitalocaperron-hub.github.io";
+    if (origin && origin !== allowedOrigin) return jsonError(request, env, 403, "Origen no autorizado.", "ORIGIN_NOT_ALLOWED");
+    if (request.method === "OPTIONS") {
+      const headers = corsHeaders(request, env);
+      headers.set("Access-Control-Allow-Methods", "GET, PUT, OPTIONS");
+      headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
+      return new Response(null, { status: 204, headers });
+    }
+    if (!["GET", "PUT"].includes(request.method)) {
+      const response = jsonError(request, env, 405, "Método no permitido.", "METHOD_NOT_ALLOWED");
+      response.headers.set("Allow", "GET, PUT, OPTIONS");
+      return response;
+    }
+    if (!env.PRODUCTION_STORE) return jsonError(request, env, 503, "El almacenamiento remoto no está enlazado.", "PRODUCTION_STORE_UNAVAILABLE");
+    const declaredLength = Number(request.headers.get("Content-Length") || 0);
+    if (declaredLength > 6 * 1024 * 1024) return jsonError(request, env, 413, "La solicitud supera 6 MB.", "REQUEST_TOO_LARGE");
+    const stub = env.PRODUCTION_STORE.get(env.PRODUCTION_STORE.idFromName(productionMatch[1]));
+    return stub.fetch(new Request("https://production-store.internal/" + productionMatch[1] + "/" + productionMatch[2], request));
   }
 
   const route = ROUTES.get(url.pathname);
