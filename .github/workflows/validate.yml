@@ -144,7 +144,8 @@ jobs:
         run: node tests/media-capture-browser.mjs
       - name: Verify deployed Vercel preview in Chromium
         env:
-          JAI_PREVIEW_URL: https://jai-viral-studio-git-jai-visual-assets-preview-f3dcf1-jai-cc19.vercel.app
+          JAI_PREVIEW_URL: https://jai-viral-studio-git-jai-build-production-check-744557-jai-cc19.vercel.app
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
         run: npm run test:preview
       - name: Upload mobile preview screenshot
         if: always()
