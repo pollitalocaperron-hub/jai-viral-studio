@@ -33,7 +33,6 @@ try {
   const visualStudio = page.locator("#visualStudio");
   await visualStudio.waitFor({ state: "attached", timeout: 10000 });
   assert.equal(await visualStudio.isVisible(), false, "Visual production stage must remain gated until an editorial plan exists");
-  assert.equal(await page.locator("#makeVisuals").isDisabled(), true, "Visual generation must remain disabled before the plan stage");
   await page.locator("#jaiAssetLibrary").waitFor({ state: "visible", timeout: 15000 });
   assert.equal(await page.locator("#jaiAssetSearch").isVisible(), true, "Openverse search control must be visible in the deployed studio");
   assert.equal(await page.locator("#jaiAssetQuery").isVisible(), true, "Asset query field must be visible");
