@@ -26,7 +26,7 @@ jobs:
         run: sleep 120
       - name: Confirm Preview is reachable
         run: |
-          status="$(curl -L -sS -o /dev/null -w '%{http_code}' "$JAI_PREVIEW_URL" || true)"
+          status="$(curl -L -sS -o /dev/null -w '%{http_code}' -H "x-vercel-protection-bypass: $VERCEL_AUTOMATION_BYPASS_SECRET" "$JAI_PREVIEW_URL" || true)"
           if [ "$status" != "200" ]; then echo "Preview HTTP $status"; exit 1; fi
       - name: Install renderer test browser
         run: |
