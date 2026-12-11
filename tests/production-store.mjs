@@ -48,7 +48,7 @@ assert.equal(response.status, 200);
 const saved = await response.json();
 assert.equal(saved.checkpoint.currentStage, "director");
 assert.equal(saved.stages.length, 7);
-assert.deepEqual(saved.stages.map(stage => stage.name), ["director", "inspection", "narration", "plan", "render", "timeline", "visuals"]);
+assert.deepEqual(saved.stages.map(stage => stage.name), ["plan", "director", "visuals", "inspection", "narration", "timeline", "render"]);
 
 response = await store.fetch(new Request(url, { method: "GET", headers: { Authorization: "Bearer " + "b".repeat(40) } }));
 assert.equal(response.status, 403, "A different capability token must not read the production.");
