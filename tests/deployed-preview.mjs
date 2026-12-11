@@ -33,9 +33,11 @@ try {
   const visualStudio = page.locator("#visualStudio");
   await visualStudio.waitFor({ state: "attached", timeout: 10000 });
   assert.equal(await visualStudio.isVisible(), false, "Visual production stage must remain gated until an editorial plan exists");
-  await page.locator("#jaiAssetLibrary").waitFor({ state: "visible", timeout: 15000 });
-  assert.equal(await page.locator("#jaiAssetSearch").isVisible(), true, "Openverse search control must be visible in the deployed studio");
-  assert.equal(await page.locator("#jaiAssetQuery").isVisible(), true, "Asset query field must be visible");
+  const assetLibrary = page.locator("#jaiAssetLibrary");
+  await assetLibrary.waitFor({ state: "attached", timeout: 15000 });
+  assert.equal(await page.locator("#jaiAssetSearch").count(), 1, "Openverse search control must be mounted inside the gated visual stage");
+  assert.equal(await page.locator("#jaiAssetQuery").count(), 1, "Asset query field must be mounted inside the gated visual stage");
+  assert.equal(await assetLibrary.isVisible(), false, "Asset library must remain gated with the visual stage before an editorial plan exists");
   assert.equal(await page.locator("#renderVideo").isDisabled(), true, "Export must remain gated before production QA");
   assert.deepEqual(errors, [], "The deployed preview must not throw browser runtime errors: " + errors.join(" | "));
   console.log(JSON.stringify({ status: response.status(), url: page.url(), viewport: "390x844", assetLibrary: true, exportGate: "locked-before-QA", pageErrors: errors.length, screenshot: "artifacts/jai-preview-mobile.png" }, null, 2));
