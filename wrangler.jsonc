@@ -10,11 +10,13 @@
   },
   "durable_objects": {
     "bindings": [
-      { "name": "ABUSE_GUARD", "class_name": "AbuseGuard" }
+      { "name": "ABUSE_GUARD", "class_name": "AbuseGuard" },
+      { "name": "PRODUCTION_STORE", "class_name": "ProductionStore" }
     ]
   },
   "migrations": [
-    { "tag": "v1-abuse-guard", "new_sqlite_classes": ["AbuseGuard"] }
+    { "tag": "v1-abuse-guard", "new_sqlite_classes": ["AbuseGuard"] },
+    { "tag": "v2-production-store", "new_sqlite_classes": ["ProductionStore"] }
   ],
   "observability": { "enabled": true }
 }
