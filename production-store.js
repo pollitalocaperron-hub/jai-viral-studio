@@ -7,7 +7,7 @@
 const MAX_CHECKPOINT_BYTES = 512 * 1024;
 const MAX_ARTIFACT_BYTES = 4 * 1024 * 1024;
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{32,160}$/;
-const STAGES = new Set(["plan", "director", "visual", "audit", "voice", "timeline", "render"]);
+const STAGES = new Set(["plan", "director", "visuals", "inspection", "narration", "timeline", "render"]);
 const STATUSES = new Set(["pending", "running", "completed", "failed", "blocked"]);
 
 async function sha256(value) {
