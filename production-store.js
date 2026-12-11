@@ -42,7 +42,8 @@ export class ProductionStore {
 
   async fetch(request) {
     const url = new URL(request.url);
-    const id = url.pathname.split("/").filter(Boolean).at(-1) || "";
+    const pathParts = url.pathname.split("/").filter(Boolean);
+    const id = pathParts.at(-2) || "";
     if (!safeId(id)) return json({ error: "Identificador de producción no válido." }, 400);
     const token = request.headers.get("Authorization")?.replace(/^Bearer\s+/i, "") || "";
     if (!TOKEN_PATTERN.test(token)) return json({ error: "Autorización requerida." }, 401);
