@@ -25,7 +25,7 @@ jobs:
       - name: Wait for Preview
         run: |
           for attempt in $(seq 1 30); do
-            status="$(curl -L -sS -o /dev/null -w '%{http_code}' "$JAI_PREVIEW_URL" || true)"
+            status="$(curl -L -sS -o /dev/null -w '%{http_code}' -H "x-vercel-protection-bypass: $VERCEL_AUTOMATION_BYPASS_SECRET" "$JAI_PREVIEW_URL" || true)"
             if [ "$status" = "200" ]; then echo "Preview ready."; exit 0; fi
             echo "Preview HTTP $status; waiting 20 seconds."
             sleep 20
