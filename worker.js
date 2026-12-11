@@ -199,7 +199,10 @@ export async function handleRequest(request, env = {}) {
     const declaredLength = Number(request.headers.get("Content-Length") || 0);
     if (declaredLength > 6 * 1024 * 1024) return jsonError(request, env, 413, "La solicitud supera 6 MB.", "REQUEST_TOO_LARGE");
     const stub = env.PRODUCTION_STORE.get(env.PRODUCTION_STORE.idFromName(productionMatch[1]));
-    return stub.fetch(new Request("https://production-store.internal/" + productionMatch[1] + "/" + productionMatch[2], request));
+    const stored = await stub.fetch(new Request("https://production-store.internal/" + productionMatch[1] + "/" + productionMatch[2] + url.search, request));
+    const headers = new Headers(stored.headers);
+    for (const [key, value] of corsHeaders(request, env)) headers.set(key, value);
+    return new Response(stored.body, { status: stored.status, headers });
   }
 
   const route = ROUTES.get(url.pathname);
