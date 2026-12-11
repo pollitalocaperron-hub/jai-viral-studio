@@ -2,3 +2,5 @@ Run isolated Gemini TTS and Vision validation on Vercel Preview only. Stop on qu
 Retry isolated Gemini TTS and Vision after extending TTS request timeout; one Vision retry allowed only for HTTP 503.
 Renderer-backed real frame validation 2026-12-07T18:43:41.344Z
 Re-run after Ubuntu 24.04 browser compatibility fix 1796669087835
+
+Re-run isolated provider validation after authenticated Preview probe fix: 2026-12-10.
