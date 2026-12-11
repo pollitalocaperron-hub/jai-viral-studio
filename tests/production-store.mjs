@@ -34,7 +34,7 @@ const auth = { Authorization: "Bearer " + token, "Content-Type": "application/js
 const url = "https://store.internal/production_123/checkpoint";
 
 let response = await store.fetch(new Request(url, { method: "GET", headers: auth }));
-assert.equal(response.status, 401, "A missing production must not be readable.");
+assert.equal(response.status, 404, "A missing production must not be readable.");
 
 response = await store.fetch(new Request(url, { method: "PUT", headers: auth, body: JSON.stringify({
   status: "pending", checkpoint: { currentStage: "director", cursor: 4 },
