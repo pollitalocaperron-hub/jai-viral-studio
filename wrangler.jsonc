@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "jai-viral-studio-api",
+  "name": "jai-viral-studio-api-dev",
   "main": "worker.js",
   "compatibility_date": "2026-11-17",
   "compatibility_flags": ["nodejs_compat", "nodejs_compat_populate_process_env"],
