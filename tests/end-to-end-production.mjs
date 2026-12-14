@@ -490,6 +490,17 @@ try {
   assert.equal(counters.inspect, providerCallsBeforeOrchestration.inspect + 2, "A simulated audit is retried only because the user explicitly started orchestration");
   assert.equal(counters.inspectedImages, providerCallsBeforeOrchestration.inspectedImages + 8);
 
+  const remoteRenderManifest = await page.evaluate(async () => {
+    const saved = await readJaiRecovery("latest-render");
+    if (!(saved?.blob instanceof Blob)) throw new Error("The real MP4 export is missing from local recovery.");
+    const client = await getJaiRemoteRecoveryClient();
+    const manifest = await client.saveMedia(currentTopic, "render-mp4", saved.blob);
+    const checkpoint = await client.load(currentTopic);
+    await client.save({ ...checkpoint, remoteRender: manifest });
+    await deleteJaiRecoveryKey("latest-render");
+    return manifest;
+  });
+  assert.ok(remoteRenderManifest.chunks.length > 0, "The real MP4 must be uploaded to remote artifact storage before browser reload.");
   const preReloadRemote = [...remoteCheckpointRecords.values()][0];
   assert.ok(preReloadRemote?.checkpoint?.projectSnapshot?.data?.story?.length, "Remote checkpoint must contain the full project snapshot.");
   assert.ok(preReloadRemote.checkpoint.projectSnapshot.remoteMedia?.audio, "Remote project snapshot must contain the narration manifest.");
@@ -511,6 +522,7 @@ try {
   await page.evaluate(async () => {
     await deleteJaiRecoveryKey("latest");
     await deleteJaiRecoveryKey("latest-production-run");
+    await deleteJaiRecoveryKey("latest-render");
   });
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.locator("#topic").fill("Cómo se transforma el chocolate al calentarse");
@@ -522,12 +534,14 @@ try {
     imageCount: jaiSceneImages.filter(item => item?.image).length,
     expectedImages: currentScenes.length,
     audioSize: kokoroAudioBlob?.size || 0,
-    runStatus: jaiProductionRunState?.status || null
+    runStatus: jaiProductionRunState?.status || null,
+    recoveredMp4: !document.querySelector("#downloadVideo")?.hidden
   }));
   assert.equal(remoteRebuild.topic, "Cómo se transforma el chocolate al calentarse");
   assert.equal(remoteRebuild.imageCount, remoteRebuild.expectedImages, "All images must be rebuilt from remote artifacts without local project storage.");
   assert.ok(remoteRebuild.audioSize > 0, "Narration must be rebuilt from remote artifacts without local project storage.");
   assert.equal(remoteRebuild.runStatus, "failed", "The remote checkpoint must restore the incomplete run state.");
+  assert.equal(remoteRebuild.recoveredMp4, true, "The completed MP4 must also be restored from remote artifacts without local render storage.");
   await page.locator("#runProduction").click();
   await page.waitForFunction(() => (document.querySelector("#status")?.textContent || "").includes("inspección simulada"), null, { timeout: 20000 });
   assert.equal(counters.generate, providerCallsBeforeOrchestration.generate, "Reload resume must not repeat completed plan generation");
