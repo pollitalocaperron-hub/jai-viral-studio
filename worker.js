@@ -215,8 +215,12 @@ export async function handleRequest(request, env = {}) {
       const authorized = await stub.fetch("https://production-store.internal/" + productionId + "/checkpoint", {
         headers: { Authorization: "Bearer " + supplied }
       });
-      if (!authorized.ok || !(await authorized.json()).checkpoint) {
+      const storedProduction = authorized.ok ? await authorized.json() : null;
+      if (!storedProduction?.checkpoint) {
         return jsonError(request, env, 403, "La credencial no corresponde a una producción guardada.", "PRODUCTION_TRIGGER_FORBIDDEN");
+      }
+      if (storedProduction.checkpoint.context?.topic !== topic) {
+        return jsonError(request, env, 409, "El tema no coincide con la producción autorizada.", "PRODUCTION_TOPIC_MISMATCH");
       }
       const queueFile = ".jai-runner-queue/" + productionId + "-" + Date.now() + ".json";
       const payload = JSON.stringify({ topic, productionId });
