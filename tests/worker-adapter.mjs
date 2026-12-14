@@ -96,6 +96,21 @@ assert.equal(dispatchCapture.body.inputs.topic, "Tema autónomo");
 assert.equal(dispatchCapture.body.inputs.production_id, "jai_test-production-0001");
 assert.equal(dispatchCapture.headers.Authorization, "Bearer " + "g".repeat(40));
 
+const runnerProxySecret = "e".repeat(64);
+let forwardedInternalHeaders = null;
+const runnerProxyStore = {
+  idFromName(id) { return id; },
+  get() { return { async fetch(request) {
+    forwardedInternalHeaders = Object.fromEntries(request.headers.entries());
+    return Response.json({ checkpoint: { status: "running" } });
+  } }; }
+};
+const runnerProxyResponse = await handleRequest(new Request("https://jai-api.example/api/productions/jai_test-production-0001/checkpoint", {
+  headers: { ...headers, Authorization: "Bearer " + runnerProxySecret }
+}), { ...env, JAI_RUNNER_CALLBACK_SECRET: runnerProxySecret, PRODUCTION_STORE: runnerProxyStore });
+assert.equal(runnerProxyResponse.status, 200);
+assert.equal(forwardedInternalHeaders["x-jai-worker-internal"], runnerProxySecret, "Worker must translate the protected runner capability into the internal DO authorization header.");
+
 const unknown = await handleRequest(new Request("https://jai-api.example/api/not-real"), env);
 assert.equal(unknown.status, 404);
 assert.equal((await unknown.json()).diagnosticCode, "ROUTE_NOT_FOUND");
