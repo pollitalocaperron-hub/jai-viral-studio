@@ -1,6 +1,7 @@
 const STAGES = Object.freeze(["plan", "director", "visuals", "inspection", "narration", "timeline", "render"]);
 const CREDENTIAL_PREFIX = "jai.remote-production.v1:";
 const TOKEN_BYTES = 32;
+const MEDIA_CHUNK_BYTES = 3 * 1024 * 1024;
 
 function encodeToken(bytes) {
   return Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
@@ -10,7 +11,7 @@ function safeTopicKey(topic) {
 }
 function stageStates(state) {
   const completed = new Set(Array.isArray(state?.completed) ? state.completed : []);
-  return STAGES.map((name, index) => ({
+  return STAGES.map(name => ({
     name,
     status: completed.has(name) ? "completed"
       : state?.currentStage === name && state?.status === "running" ? "running"
@@ -19,11 +20,24 @@ function stageStates(state) {
     attempts: Math.max(0, Math.min(100, Number(state?.attempts?.[name]) || 0))
   }));
 }
+function bytesToBase64(bytes) {
+  let binary = "";
+  const stride = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += stride) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + stride));
+  }
+  return btoa(binary);
+}
+function base64ToBytes(value) {
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+  return bytes;
+}
 
 /**
- * Capability-token client for the Worker Durable Object checkpoint API.
- * The local IndexedDB snapshot remains the source of browser media; this
- * remote record stores only the small, resumable orchestration state.
+ * Capability-token client for remote checkpoints and media artifacts.
+ * Media is chunked below the Durable Object's 4 MiB per-artifact limit.
  */
 export function createRemoteProductionRecovery({
   baseUrl,
@@ -52,38 +66,80 @@ export function createRemoteProductionRecovery({
     return created;
   }
 
-  async function request(topic, method, payload) {
+  async function request(topic, path, method, payload) {
     const identity = await credentials(topic);
-    const response = await fetchImpl(endpoint + "/api/productions/" + identity.id + "/checkpoint", {
+    const response = await fetchImpl(endpoint + "/api/productions/" + identity.id + "/" + path, {
       method,
       headers: { Authorization: "Bearer " + identity.token, ...(payload ? { "Content-Type": "application/json" } : {}) },
       ...(payload ? { body: JSON.stringify(payload) } : {})
     });
-    if (response.status === 404 && method === "GET") return null;
+    if (response.status === 404 && method === "GET" && path === "checkpoint") return null;
     if (!response.ok) {
       const detail = await response.json().catch(() => ({}));
-      const error = new Error(detail.error || "No se pudo sincronizar el checkpoint remoto (HTTP " + response.status + ").");
+      const error = new Error(detail.error || "No se pudo sincronizar el almacenamiento remoto (HTTP " + response.status + ").");
       error.status = response.status;
-      error.code = detail.diagnosticCode || "REMOTE_CHECKPOINT_FAILED";
+      error.code = detail.diagnosticCode || (path === "checkpoint" ? "REMOTE_CHECKPOINT_FAILED" : "REMOTE_ARTIFACT_FAILED");
       throw error;
     }
     return response.json();
   }
 
+  async function saveMedia(topic, mediaId, blob) {
+    if (!blob || typeof blob.arrayBuffer !== "function" || !Number.isFinite(blob.size) || blob.size < 1) {
+      throw new TypeError("El recurso multimedia debe ser un Blob no vacío.");
+    }
+    if (!/^[A-Za-z0-9_-]{1,60}$/.test(String(mediaId || ""))) throw new TypeError("Identificador multimedia no válido.");
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    const chunks = [];
+    for (let offset = 0, index = 0; offset < bytes.length; offset += MEDIA_CHUNK_BYTES, index++) {
+      const chunk = bytes.subarray(offset, Math.min(bytes.length, offset + MEDIA_CHUNK_BYTES));
+      const artifactId = "media-" + mediaId + "-" + index;
+      await request(topic, "artifacts", "PUT", {
+        artifactId, mimeType: blob.type || "application/octet-stream", dataBase64: bytesToBase64(chunk)
+      });
+      chunks.push({ artifactId, byteLength: chunk.byteLength });
+    }
+    return Object.freeze({ mediaId, mimeType: blob.type || "application/octet-stream", byteLength: blob.size, chunks });
+  }
+
+  async function loadMedia(topic, manifest) {
+    if (!manifest || !/^[A-Za-z0-9_-]{1,60}$/.test(String(manifest.mediaId || "")) ||
+        !Array.isArray(manifest.chunks) || !manifest.chunks.length ||
+        manifest.chunks.some((chunk, index) => !/^[A-Za-z0-9_-]{1,100}$/.test(chunk?.artifactId || "") ||
+          !Number.isInteger(chunk.byteLength) || chunk.byteLength < 1 || chunk.byteLength > MEDIA_CHUNK_BYTES || chunk.artifactId !== "media-" + manifest.mediaId + "-" + index)) {
+      throw new TypeError("Manifiesto multimedia remoto no válido.");
+    }
+    const parts = [];
+    let total = 0;
+    for (const chunk of manifest.chunks) {
+      const row = await request(topic, "artifacts?artifactId=" + encodeURIComponent(chunk.artifactId), "GET");
+      const bytes = base64ToBytes(row.data_base64 || "");
+      if (bytes.byteLength !== chunk.byteLength || row.byte_length !== chunk.byteLength) {
+        throw new Error("El tamaño del fragmento multimedia remoto no coincide.");
+      }
+      total += bytes.byteLength;
+      parts.push(bytes);
+    }
+    if (total !== manifest.byteLength) throw new Error("El tamaño total del recurso multimedia remoto no coincide.");
+    return new Blob(parts, { type: manifest.mimeType || "application/octet-stream" });
+  }
+
   return Object.freeze({
     async load(topic) {
-      const saved = await request(topic, "GET");
+      const saved = await request(topic, "checkpoint", "GET");
       return saved?.checkpoint || null;
     },
     async save(state) {
       if (!state || typeof state !== "object" || !state.context?.topic) {
         throw new TypeError("El checkpoint necesita el tema de la producción.");
       }
-      return request(state.context.topic, "PUT", {
+      return request(state.context.topic, "checkpoint", "PUT", {
         status: ["pending", "running", "completed", "failed", "blocked"].includes(state.status) ? state.status : "running",
         checkpoint: state,
         stages: stageStates(state)
       });
-    }
+    },
+    saveMedia,
+    loadMedia
   });
 }
