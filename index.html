@@ -2264,7 +2264,11 @@ async function getJaiProductionOrchestrator(){
     });
    }finally{if(db)db.close();}
    const remoteClient=await getJaiRemoteRecoveryClient();
-   if(remoteClient)await remoteClient.save(state);
+   if(remoteClient){
+    const topic=String(state.context?.topic||freshSnapshot?.topic||currentTopic||"").trim();
+    const projectSnapshot=freshSnapshot?await remoteClient.saveProject(topic,freshSnapshot):null;
+    await remoteClient.save({...state,...(projectSnapshot?{projectSnapshot}:{})});
+   }
    if(state.completed.includes("render")&&jaiRenderedVideoBlob)await writeJaiRecoveryKey("latest-render",{topic:currentTopic,savedAt:Date.now(),filename:$("downloadVideo").download,blob:jaiRenderedVideoBlob});
   }
  });
