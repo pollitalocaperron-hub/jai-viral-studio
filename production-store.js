@@ -76,6 +76,11 @@ export class ProductionStore {
       return json({ id, status, revision: Number(existing ? this.sql.exec("SELECT revision FROM production WHERE id = ?", id).toArray()[0]?.revision : 1), updatedAt: now });
     }
 
+    if (!existing && request.method === "GET" && url.pathname.endsWith("/checkpoint")) {
+      // An empty checkpoint is the normal first-load state, not a missing route.
+      // Returning an explicit empty record avoids a noisy HTTP 404 during recovery.
+      return json({ id, status: "pending", revision: 0, checkpoint: null, stages: [] });
+    }
     if (!existing) return json({ error: "Producción no encontrada." }, 404);
     if (existing.token_hash !== tokenHash) return json({ error: "No autorizado para esta producción." }, 403);
 
