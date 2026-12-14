@@ -156,6 +156,27 @@ let browser;
 try {
   browser = await chromium.launch({ headless: true, ...(process.env.JAI_BROWSER_CHANNEL ? { channel: process.env.JAI_BROWSER_CHANNEL } : {}) });
   const page = await browser.newPage();
+  const remoteCheckpointRecords = new Map();
+  let remoteCheckpointWrites = 0;
+  await page.route("https://jai-viral-studio-api-dev.cesarjulio21hdz.workers.dev/api/productions/**", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const productionId = url.pathname.split("/").at(-2);
+    assert.match(request.headers()["authorization"] || "", /^Bearer [a-f0-9]{64}$/);
+    if (request.method() === "GET") {
+      const record = remoteCheckpointRecords.get(productionId);
+      await route.fulfill(record
+        ? { status: 200, contentType: "application/json", body: JSON.stringify(record) }
+        : { status: 404, contentType: "application/json", body: JSON.stringify({ error: "missing" }) });
+      return;
+    }
+    assert.equal(request.method(), "PUT");
+    const payload = request.postDataJSON();
+    assert.equal(payload.stages.length, 7);
+    remoteCheckpointRecords.set(productionId, { id: productionId, checkpoint: payload.checkpoint, stages: payload.stages });
+    remoteCheckpointWrites++;
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ id: productionId, revision: remoteCheckpointWrites }) });
+  });
   // Fuerza el camino de compatibilidad WebM aunque Chromium admita MP4 nativo.
   // La aplicación debe transcodificar ese intermedio a MP4 H.264/AAC antes de ofrecer descarga.
   await page.addInitScript(() => {
@@ -176,7 +197,7 @@ try {
     if (request.url().startsWith("blob:") && failure === "net::ERR_ABORTED") return;
     errors.push("requestfailed: " + request.url() + " :: " + failure);
   });
-  await page.goto("http://127.0.0.1:4174/", { waitUntil: "domcontentloaded" });
+  await page.goto("http://127.0.0.1:4174/?jaiRemoteRecovery=1", { waitUntil: "domcontentloaded" });
   assert.equal(await page.locator("#pipelineProgress [data-pipeline]").count(), 7, "The production UI must expose all seven orchestrated stages");
   assert.equal(await page.locator("#pipelineOverall").innerText(), "0 de 7 etapas", "The initial progress counter must match the seven-stage pipeline");
   await page.locator("#topic").fill("Cómo se transforma el chocolate al calentarse");
@@ -456,7 +477,14 @@ try {
   assert.deepEqual(resumedCheckpoint.completed, firstCheckpoint.completed, "The resumed app must preserve all prior completed stages");
   assert.equal(resumedCheckpoint.error.code, "SIMULATED_INSPECTION");
   assert.deepEqual(errors, [], "The integrated browser flow must not produce uncaught JavaScript errors");
-  console.log("PASS: full browser production, MP4/FFprobe QC, app-level checkpoint persistence, reload recovery, no duplicate completed calls, and simulated-inspection rejection.");
+  assert.ok(remoteCheckpointWrites >= 4, "Every orchestrator transition must be synchronized to remote checkpoint storage.");
+  assert.equal(remoteCheckpointRecords.size, 1, "A stable production identity must be reused across retries and reloads.");
+  const remoteCheckpoint = [...remoteCheckpointRecords.values()][0];
+  assert.deepEqual(remoteCheckpoint.stages.map(stage => stage.name), ["plan", "director", "visuals", "inspection", "narration", "timeline", "render"]);
+  assert.deepEqual(remoteCheckpoint.checkpoint.completed, ["plan", "director", "visuals"]);
+  assert.equal(remoteCheckpoint.checkpoint.error.code, "SIMULATED_INSPECTION");
+  assert.equal(remoteCheckpoint.stages.find(stage => stage.name === "inspection").status, "failed");
+  console.log("PASS: full browser production, MP4/FFprobe QC, local + remote checkpoint persistence, reload recovery, no duplicate completed calls, and simulated-inspection rejection.");
 } finally {
   if (browser) await browser.close();
   await new Promise(resolve => server.close(resolve));
