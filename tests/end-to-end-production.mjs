@@ -176,7 +176,7 @@ try {
       const record = remoteCheckpointRecords.get(productionId);
       await route.fulfill(record
         ? { status: 200, contentType: "application/json", body: JSON.stringify(record) }
-        : { status: 404, contentType: "application/json", body: JSON.stringify({ error: "missing" }) });
+        : { status: 200, contentType: "application/json", body: JSON.stringify({ id: productionId, status: "pending", revision: 0, checkpoint: null, stages: [] }) });
       return;
     }
     assert.equal(request.method(), "PUT");
