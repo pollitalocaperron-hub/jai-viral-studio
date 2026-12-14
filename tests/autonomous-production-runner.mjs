@@ -64,6 +64,19 @@ try {
   }, topic);
   assert.equal(credentials?.id, productionId, "The runner must use the production identity created by the Worker trigger.");
   assert.equal(credentials?.token, runnerSecret, "The runner must use the protected callback capability, never a browser-generated token.");
+  const remoteRender = await page.evaluate(async topicName => {
+    const link = document.querySelector("#downloadVideo");
+    if (!link || link.hidden || !link.href) throw new Error("No MP4 Blob is available for remote persistence.");
+    const blob = await (await fetch(link.href)).blob();
+    if (!blob.type.startsWith("video/mp4") || !blob.size) throw new Error("The rendered output is not a non-empty MP4.");
+    const client = await getJaiRemoteRecoveryClient();
+    const manifest = await client.saveMedia(topicName, "render-mp4", blob);
+    const checkpoint = await client.load(topicName);
+    if (!checkpoint || checkpoint.status !== "completed") throw new Error("The completed checkpoint is missing before MP4 persistence.");
+    await client.save({ ...checkpoint, remoteRender: manifest });
+    return { manifest, size: blob.size };
+  }, topic);
+  assert.ok(remoteRender.manifest?.chunks?.length, "The rendered MP4 must be persisted as remote Worker artifacts.");
   const downloadPromise = page.waitForEvent("download", { timeout: 60000 });
   await page.locator("#downloadVideo").click();
   const download = await downloadPromise;
@@ -97,8 +110,10 @@ try {
   assert.ok(snapshot?.data?.story?.length, "Remote checkpoint is missing the storyboard.");
   assert.ok(snapshot?.remoteMedia?.audio, "Remote checkpoint is missing the narration manifest.");
   assert.ok(snapshot.images?.some(image => image?.remoteMedia), "Remote checkpoint is missing image manifests.");
-  const manifests = [snapshot.remoteMedia.audio, ...snapshot.images.filter(Boolean).map(image => image.remoteMedia)].filter(Boolean);
+  assert.ok(remote.checkpoint?.remoteRender, "The completed MP4 manifest must be attached to the remote checkpoint.");
+  const manifests = [snapshot.remoteMedia.audio, ...snapshot.images.filter(Boolean).map(image => image.remoteMedia), remote.checkpoint.remoteRender].filter(Boolean);
   let verifiedBytes = 0;
+  const remoteRenderParts = [];
   for (const manifest of manifests) {
     for (const chunk of manifest.chunks) {
       const response = await fetch(worker + "/api/productions/" + encodeURIComponent(credentials.id) +
@@ -111,12 +126,14 @@ try {
       assert.equal(bytes.length, chunk.byteLength);
       assert.equal(artifact.byte_length, chunk.byteLength);
       verifiedBytes += bytes.length;
+      if (manifest.mediaId === "render-mp4") remoteRenderParts.push(bytes);
     }
   }
+  assert.deepEqual(Buffer.concat(remoteRenderParts), fs.readFileSync(mp4Path), "The remote MP4 bytes must exactly match the independently probed local export.");
   fs.writeFileSync(path.join(outputDir, "remote-verification.json"), JSON.stringify({
     productionId: credentials.id, topic, stages: stageReport.stages,
     remoteStatus: remote.checkpoint.status, manifests: manifests.length,
-    verifiedArtifactBytes: verifiedBytes, mp4: report.format
+    remoteRenderVerified: true, verifiedArtifactBytes: verifiedBytes, mp4: report.format
   }, null, 2));
   fs.writeFileSync(path.join(outputDir, "browser-errors.json"), JSON.stringify(errors, null, 2));
   assert.equal(errors.length, 0, "The production page reported browser errors: " + errors.join(" | "));
