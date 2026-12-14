@@ -31,7 +31,7 @@ jobs:
         run: |
           set -euo pipefail
           MESSAGE="$(git log -1 --format=%s)"
-          FILE="$(printf '%s' "$MESSAGE" | sed -n 's/^\\[JAI-AUTONOMOUS-RUNNER\\] //p')"
+          FILE="$(printf '%s' "$MESSAGE" | sed -n 's/^\[JAI-AUTONOMOUS-RUNNER\] //p')"
           case "$FILE" in .jai-runner-queue/*.json) ;; *) echo "Commit does not identify a valid runner queue file."; exit 1 ;; esac
           test -f "$FILE"
           node --input-type=module - "$FILE" <<'NODE'
