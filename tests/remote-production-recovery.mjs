@@ -9,7 +9,8 @@ const storage = {
 };
 const fakeCrypto = { getRandomValues(bytes) { for (let i = 0; i < bytes.length; i++) bytes[i] = (i * 17 + 29) % 256; return bytes; } };
 const remote = new Map(), artifacts = new Map();
-const fetchImpl = async (url, init) => {
+const fetchImpl = async (url, init = {}) => {
+  if (String(url).startsWith("data:")) return new Response(Uint8Array.from(atob(String(url).split(",")[1]), char => char.charCodeAt(0)), { headers: { "Content-Type": "image/png" } });
   calls.push({ url, init });
   const match = url.match(/productions\/([^/]+)\/(checkpoint|artifacts)(?:\?(.*))?$/);
   assert.ok(match);
@@ -51,10 +52,26 @@ const state = {
   attempts: { plan: 1, director: 1, visuals: 2 }, error: null,
   context: { topic: "Tema de prueba" }, updatedAt: new Date().toISOString()
 };
+const sourceProject = {
+  topic: "Tema de prueba", plan: "Storyboard", data: { story: [{ title: "Escena 1" }] },
+  images: [{ src: "data:image/png;base64,AQIDBA==", shot: "wide", sceneIndex: 0 }],
+  audio: new Blob([new Uint8Array([8, 7, 6, 5])], { type: "audio/webm" }),
+  audioDuration: 2.5, timeline: [{ seconds: 2.5 }]
+};
+const remoteProject = await recovery.saveProject("Tema de prueba", sourceProject);
+assert.equal(remoteProject.images[0].src, null);
+assert.ok(remoteProject.images[0].remoteMedia);
+assert.equal(remoteProject.audio, null);
+assert.ok(remoteProject.remoteMedia.audio);
+state.projectSnapshot = remoteProject;
 const saved = await recovery.save(state);
 assert.equal(saved.revision, 1);
 const loaded = await recovery.load("Tema de prueba");
 assert.deepEqual(loaded, state);
+const restoredProject = await recovery.loadProject("Tema de prueba", loaded.projectSnapshot);
+assert.equal(restoredProject.images[0].src, "data:image/png;base64,AQIDBA==");
+assert.deepEqual([...new Uint8Array(await restoredProject.audio.arrayBuffer())], [8, 7, 6, 5]);
+assert.equal(restoredProject.audio.type, "audio/webm");
 const stored = [...remote.values()][0];
 assert.deepEqual(stored.stages.map(stage => stage.status), [
   "completed", "completed", "running", "pending", "pending", "pending", "pending"
