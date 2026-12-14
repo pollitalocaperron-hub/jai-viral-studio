@@ -198,7 +198,8 @@ try {
   });
   const errors = [];
   page.on("pageerror", error => errors.push("pageerror: " + error.message));
-  page.on("console", message => { if (message.type() === "error") errors.push("console: " + message.text()); });
+  page.on("response", response => { if (response.status() >= 400) errors.push("http: " + response.status() + " " + response.url()); });
+  page.on("console", message => { if (message.type() === "error") errors.push("console: " + message.text() + (message.location()?.url ? " @ " + message.location().url : "")); });
   page.on("requestfailed", request => {
     const failure = request.failure()?.errorText || "unknown";
     // El enlace de descarga revoca su URL temporal después de leer el Blob; Chromium
