@@ -196,7 +196,7 @@ export async function handleRequest(request, env = {}) {
     }
     const githubToken = String(env.GITHUB_ACTIONS_TOKEN || "");
     const runnerSecret = String(env.JAI_RUNNER_CALLBACK_SECRET || "");
-    if (githubToken.length < 40 || runnerSecret.length < 32) {
+    if (githubToken.length < 40 || !/^[A-Fa-f0-9]{64}$/.test(runnerSecret)) {
       return jsonError(request, env, 503, "Faltan las credenciales protegidas para activar y autorizar el runner.", "AUTOMATION_TRIGGER_UNAVAILABLE");
     }
     if (!env.PRODUCTION_STORE) return jsonError(request, env, 503, "El almacenamiento remoto no está enlazado.", "PRODUCTION_STORE_UNAVAILABLE");
