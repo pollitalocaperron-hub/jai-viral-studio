@@ -90,6 +90,10 @@ const triggerAccepted = await handleRequest(new Request("https://jai-api.example
 }), { ...env, GITHUB_ACTIONS_TOKEN: "g".repeat(40), JAI_RUNNER_CALLBACK_SECRET: runnerSecret, PRODUCTION_STORE: validProductionStore });
 globalThis.fetch = savedFetchForTrigger;
 assert.equal(triggerAccepted.status, 202);
+const triggerResult = await triggerAccepted.json();
+assert.equal(triggerResult.accepted, true);
+assert.equal(triggerResult.commit, "abc123");
+assert.equal(triggerResult.queueFile.startsWith(".jai-runner-queue/jai_test-production-0001-"), true);
 assert.equal(dispatchCapture.url.startsWith("https://api.github.com/repos/pollitalocaperron-hub/jai-viral-studio/contents/.jai-runner-queue/jai_test-production-0001-"), true);
 assert.ok(dispatchCapture.url.endsWith(".json"));
 assert.equal(dispatchCapture.body.branch, "jai/build-production-checkpoint-recovery");
