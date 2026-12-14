@@ -216,8 +216,13 @@ export async function handleRequest(request, env = {}) {
       if (!authorized.ok || !(await authorized.json()).checkpoint) {
         return jsonError(request, env, 403, "La credencial no corresponde a una producción guardada.", "PRODUCTION_TRIGGER_FORBIDDEN");
       }
-      const response = await fetch("https://api.github.com/repos/pollitalocaperron-hub/jai-viral-studio/actions/workflows/autonomous-production-runner.yml/dispatches", {
-        method: "POST",
+      const queueFile = ".jai-runner-queue/" + productionId + "-" + Date.now() + ".json";
+      const payload = JSON.stringify({ topic, productionId });
+      const payloadBytes = new TextEncoder().encode(payload);
+      let binary = "";
+      for (const byte of payloadBytes) binary += String.fromCharCode(byte);
+      const response = await fetch("https://api.github.com/repos/pollitalocaperron-hub/jai-viral-studio/contents/" + queueFile, {
+        method: "PUT",
         headers: {
           "Accept": "application/vnd.github+json",
           "Authorization": "Bearer " + githubToken,
@@ -225,13 +230,21 @@ export async function handleRequest(request, env = {}) {
           "Content-Type": "application/json",
           "User-Agent": "JAI-Autonomous-Production-Worker"
         },
-        body: JSON.stringify({ ref: "jai/build-production-checkpoint-recovery", inputs: { topic, production_id: productionId } })
+        body: JSON.stringify({
+          message: "[JAI-AUTONOMOUS-RUNNER] " + productionId,
+          content: btoa(binary),
+          branch: "jai/build-production-checkpoint-recovery"
+        })
       });
-      if (response.status !== 204) {
-        console.error("[JAI][Automation trigger] GitHub dispatch rejected:", response.status);
-        return jsonError(request, env, 502, "GitHub Actions rechazó la activación autónoma.", "GITHUB_DISPATCH_FAILED", { upstreamStatus: response.status });
+      if (response.status !== 201 && response.status !== 200) {
+        console.error("[JAI][Automation trigger] GitHub queue commit rejected:", response.status);
+        return jsonError(request, env, 502, "GitHub rechazó la creación de la cola del runner.", "GITHUB_QUEUE_COMMIT_FAILED", { upstreamStatus: response.status });
       }
-      return new Response(JSON.stringify({ accepted: true, workflow: "autonomous-production-runner.yml", topic, productionId }), {
+      const committed = await response.json();
+      return new Response(JSON.stringify({
+        accepted: true, workflow: "autonomous-production-runner.yml",
+        topic, productionId, queueFile, commit: committed.commit?.sha || null
+      }), {
         status: 202, headers: new Headers([...headers, ["Content-Type", "application/json; charset=utf-8"], ["Cache-Control", "no-store"]])
       });
     } catch (error) {
