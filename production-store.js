@@ -20,8 +20,9 @@ function json(data, status = 200) {
 function safeId(value) { return typeof value === "string" && /^[a-zA-Z0-9_-]{8,100}$/.test(value); }
 
 export class ProductionStore {
-  constructor(ctx) {
+  constructor(ctx, env = {}) {
     this.ctx = ctx;
+    this.env = env;
     this.sql = ctx.storage.sql;
     this.sql.exec(`CREATE TABLE IF NOT EXISTS production (
       id TEXT PRIMARY KEY, token_hash TEXT NOT NULL, status TEXT NOT NULL,
@@ -46,8 +47,13 @@ export class ProductionStore {
     const id = pathParts.at(-2) || "";
     if (!safeId(id)) return json({ error: "Identificador de producción no válido." }, 400);
     const token = request.headers.get("Authorization")?.replace(/^Bearer\s+/i, "") || "";
-    if (!TOKEN_PATTERN.test(token)) return json({ error: "Autorización requerida." }, 401);
-    const tokenHash = await sha256(token);
+    const internalToken = request.headers.get("X-JAI-Worker-Internal") || "";
+    const runnerAuthorized = !!this.env.JAI_RUNNER_CALLBACK_SECRET &&
+      internalToken.length === String(this.env.JAI_RUNNER_CALLBACK_SECRET).length &&
+      internalToken === this.env.JAI_RUNNER_CALLBACK_SECRET;
+    if (!runnerAuthorized && !TOKEN_PATTERN.test(token)) return json({ error: "Autorización requerida." }, 401);
+    const tokenHash = runnerAuthorized ? null : await sha256(token);
+    const existing = this.sql.exec("SELECT token_hash FROM production WHERE id = ?", id).toArray()[0];
     const existing = this.sql.exec("SELECT token_hash FROM production WHERE id = ?", id).toArray()[0];
 
     if (request.method === "PUT" && url.pathname.endsWith("/checkpoint")) {
@@ -63,7 +69,7 @@ export class ProductionStore {
       }
       const status = STATUSES.has(body.status) ? body.status : "pending";
       const now = Date.now();
-      if (existing && existing.token_hash !== tokenHash) return json({ error: "No autorizado para esta producción." }, 403);
+      if (existing && !runnerAuthorized && existing.token_hash !== tokenHash) return json({ error: "No autorizado para esta producción." }, 403);
       if (!existing) {
         this.sql.exec("INSERT INTO production (id, token_hash, status, checkpoint_json, revision, created_at, updated_at) VALUES (?, ?, ?, ?, 1, ?, ?)", id, tokenHash, status, serialized, now, now);
       } else {
@@ -82,7 +88,7 @@ export class ProductionStore {
       return json({ id, status: "pending", revision: 0, checkpoint: null, stages: [] });
     }
     if (!existing) return json({ error: "Producción no encontrada." }, 404);
-    if (existing.token_hash !== tokenHash) return json({ error: "No autorizado para esta producción." }, 403);
+    if (!runnerAuthorized && existing.token_hash !== tokenHash) return json({ error: "No autorizado para esta producción." }, 403);
 
     if (request.method === "GET" && url.pathname.endsWith("/checkpoint")) {
       const row = this.sql.exec("SELECT id, status, checkpoint_json, revision, created_at, updated_at FROM production WHERE id = ?", id).toArray()[0];
