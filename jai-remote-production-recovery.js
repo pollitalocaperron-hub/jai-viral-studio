@@ -167,6 +167,32 @@ export function createRemoteProductionRecovery({
         stages: stageStates(state)
       });
     },
+    async trigger(topic) {
+      const cleanTopic = safeTopicKey(topic);
+      if (!cleanTopic) throw new TypeError("Se requiere un tema para activar la producción autónoma.");
+      const initial = {
+        version: 1, runId: "jai-remote-" + Date.now(), status: "pending",
+        currentStage: null, completed: [], outputs: {}, attempts: {}, error: null,
+        context: { topic: cleanTopic }, updatedAt: new Date().toISOString()
+      };
+      await request(cleanTopic, "checkpoint", "PUT", {
+        status: "pending", checkpoint: initial, stages: stageStates(initial)
+      });
+      const identity = await credentials(cleanTopic);
+      const response = await fetchImpl(endpoint + "/api/productions/trigger", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + identity.token, "Content-Type": "application/json" },
+        body: JSON.stringify({ productionId: identity.id, topic: cleanTopic })
+      });
+      if (!response.ok) {
+        const detail = await response.json().catch(() => ({}));
+        const error = new Error(detail.error || "No se pudo activar el runner autónomo (HTTP " + response.status + ").");
+        error.status = response.status;
+        error.code = detail.diagnosticCode || "AUTOMATION_TRIGGER_FAILED";
+        throw error;
+      }
+      return response.json();
+    },
     saveMedia, loadMedia, saveProject, loadProject
   });
 }
