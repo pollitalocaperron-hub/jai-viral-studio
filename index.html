@@ -130,7 +130,7 @@ button{border:0;border-radius:12px;padding:13px 16px;font:700 14px system-ui;cur
 
 <script>
 const JAI_API_BASE=location.hostname==="pollitalocaperron-hub.github.io"?"https://jai-viral-studio.vercel.app":"";function jaiApiUrl(path){return JAI_API_BASE+path;}
-const JAI_REMOTE_RECOVERY_BASE=new URLSearchParams(location.search).get("jaiRemoteRecovery")==="1"?"https://jai-viral-studio-api-dev.cesarjulio21hdz.workers.dev":"";
+const JAI_REMOTE_RECOVERY_BASE=new URLSearchParams(location.search).get("jaiRemoteRecovery")==="1"?"https://jai-viral-studio-api-dev.cesarjulio21hdz.workers.dev":"";const JAI_REMOTE_RUNNER_ENABLED=!!JAI_REMOTE_RECOVERY_BASE&&new URLSearchParams(location.search).get("jaiRemoteRunner")==="1";
 let jaiRemoteRecoveryClientPromise=null;
 async function getJaiRemoteRecoveryClient(){
  if(!JAI_REMOTE_RECOVERY_BASE)return null;
@@ -2304,6 +2304,13 @@ async function runJaiProduction(){
  try{const AudioCtx=window.AudioContext||window.webkitAudioContext;if(AudioCtx){kokoroAudioContext=kokoroAudioContext||new AudioCtx();const activation=kokoroAudioContext.resume();if(activation&&typeof activation.catch==="function")activation.catch(()=>{});}}catch{}
  $("status").textContent="Producción automática iniciada. J.A.I. guardará cada etapa y podrá reanudarla.";
  try{
+  if(JAI_REMOTE_RUNNER_ENABLED){
+   const topic=$("topic").value.trim()||currentTopic;
+   const remoteClient=await getJaiRemoteRecoveryClient();
+   const activation=await remoteClient.trigger(topic);
+   $("status").textContent="Runner autónomo activado en GitHub Actions. La producción continuará fuera de esta sesión · ID "+activation.productionId+". Puedes cerrar esta pestaña.";
+   return;
+  }
   const orchestrator=await getJaiProductionOrchestrator();
   const result=await orchestrator.run({resume:true,context:{topic:$("topic").value.trim()||currentTopic}});
   if(result.ok){
