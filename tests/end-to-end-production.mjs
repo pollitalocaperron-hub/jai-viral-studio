@@ -162,6 +162,14 @@ try {
     const request = route.request();
     const url = new URL(request.url());
     const productionId = url.pathname.split("/").at(-2);
+    if (request.method() === "OPTIONS") {
+      await route.fulfill({ status: 204, headers: {
+        "Access-Control-Allow-Origin": "http://127.0.0.1:4174",
+        "Access-Control-Allow-Methods": "GET, PUT, OPTIONS",
+        "Access-Control-Allow-Headers": "Authorization, Content-Type"
+      } });
+      return;
+    }
     assert.match(request.headers()["authorization"] || "", /^Bearer [a-f0-9]{64}$/);
     if (request.method() === "GET") {
       const record = remoteCheckpointRecords.get(productionId);
