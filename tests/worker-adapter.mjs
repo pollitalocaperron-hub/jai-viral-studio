@@ -33,7 +33,8 @@ const namespace = {
     } };
   }
 };
-const env = { ALLOWED_ORIGIN, ABUSE_GUARD: namespace, NETLIFY_INSPECT_URL: "https://jai-private-inspector.netlify.app/internal/jai/inspect-visual", NETLIFY_INSPECT_SECRET: "test-only-secret-with-more-than-32-characters" };
+const PREVIEW_ORIGIN = "https://jai-viral-studio-git-jai-build-production-check-744557-jai-cc19.vercel.app";
+const env = { ALLOWED_ORIGIN: ALLOWED_ORIGIN + "," + PREVIEW_ORIGIN, ABUSE_GUARD: namespace, NETLIFY_INSPECT_URL: "https://jai-private-inspector.netlify.app/internal/jai/inspect-visual", NETLIFY_INSPECT_SECRET: "test-only-secret-with-more-than-32-characters" };
 const headers = { Origin: ALLOWED_ORIGIN, "CF-Connecting-IP": "203.0.113.10", "Content-Type": "application/json" };
 
 const health = await handleRequest(new Request("https://jai-api.example/healthz"), env);
@@ -45,6 +46,11 @@ const preflight = await handleRequest(new Request("https://jai-api.example/api/g
 }), env);
 assert.equal(preflight.status, 204);
 assert.equal(preflight.headers.get("Access-Control-Allow-Origin"), ALLOWED_ORIGIN);
+const previewPreflight = await handleRequest(new Request("https://jai-api.example/api/productions/trigger", {
+  method: "OPTIONS", headers: { Origin: PREVIEW_ORIGIN, "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "authorization,content-type" }
+}), env);
+assert.equal(previewPreflight.status, 204);
+assert.equal(previewPreflight.headers.get("Access-Control-Allow-Origin"), PREVIEW_ORIGIN, "The protected Preview must be an explicit CORS origin for remote recovery and runner activation.");
 
 const triggerPreflight = await handleRequest(new Request("https://jai-api.example/api/productions/trigger", {
   method: "OPTIONS", headers: { Origin: ALLOWED_ORIGIN, "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "authorization,content-type" }
