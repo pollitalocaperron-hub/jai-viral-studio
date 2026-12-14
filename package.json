@@ -8,7 +8,7 @@
     "test:api": "node tests/api-contracts.mjs && node tests/local-editorial-fallback.mjs && node tests/gemini-retry-policy.mjs",
     "test": "npm run test:api && npm run test:scene-contract && npm run test:worker && npm run test:netlify && npm run test:browser && npm run test:orchestrator && npm run test:remote-recovery && npm run test:e2e",
     "test:e2e": "node tests/end-to-end-production.mjs",
-    "test:worker": "node tests/worker-adapter.mjs && npm run test:production-store",
+    "test:worker": "node tests/worker-adapter.mjs && node tests/production-store.mjs && node tests/worker-production-checkpoint.mjs",
     "test:netlify": "node tests/netlify-inspect-adapter.mjs",
     "test:scene-contract": "node tests/scene-contract.mjs",
     "test:visual-assets": "node tests/visual-assets-contract.mjs",
