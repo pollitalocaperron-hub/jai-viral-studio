@@ -28,7 +28,8 @@ const sql = { exec(statement, ...args) {
   }
   return { toArray: () => [] };
 } };
-const store = new ProductionStore({ storage: { sql } });
+const runnerSecret = "b".repeat(64);
+const store = new ProductionStore({ storage: { sql } }, { JAI_RUNNER_CALLBACK_SECRET: runnerSecret });
 const token = "a".repeat(40);
 const auth = { Authorization: "Bearer " + token, "Content-Type": "application/json" };
 const url = "https://store.internal/production_123/checkpoint";
@@ -55,8 +56,12 @@ assert.equal(saved.checkpoint.currentStage, "director");
 assert.equal(saved.stages.length, 7);
 assert.deepEqual(saved.stages.map(stage => stage.name), ["plan", "director", "visuals", "inspection", "narration", "timeline", "render"]);
 
-response = await store.fetch(new Request(url, { method: "GET", headers: { Authorization: "Bearer " + "b".repeat(40) } }));
+response = await store.fetch(new Request(url, { method: "GET", headers: { Authorization: "Bearer " + "c".repeat(64) } }));
 assert.equal(response.status, 403, "A different capability token must not read the production.");
+response = await store.fetch(new Request(url, { method: "GET", headers: { "X-JAI-Worker-Internal": runnerSecret } }));
+assert.equal(response.status, 200, "The protected internal runner may read its assigned production without exposing the browser capability token.");
+response = await store.fetch(new Request(url, { method: "GET", headers: { "X-JAI-Worker-Internal": "d".repeat(64) } }));
+assert.equal(response.status, 401, "An incorrect internal runner secret must be rejected.");
 
 response = await store.fetch(new Request(url, { method: "PUT", headers: auth, body: JSON.stringify({
   status: "pending", checkpoint: { currentStage: "director", cursor: 5 },
