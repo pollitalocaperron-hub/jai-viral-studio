@@ -233,7 +233,7 @@ export async function handleRequest(request, env = {}) {
           "User-Agent": "JAI-Autonomous-Production-Worker"
         },
         body: JSON.stringify({
-          message: "[JAI-AUTONOMOUS-RUNNER] " + productionId,
+          message: "[JAI-AUTONOMOUS-RUNNER] " + queueFile,
           content: btoa(binary),
           branch: "jai/build-production-checkpoint-recovery"
         })
