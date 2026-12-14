@@ -17,7 +17,7 @@ const fetchImpl = async (url, init) => {
   assert.match(auth, /^Bearer [a-f0-9]{64}$/);
   if (init.method === "GET") {
     const record = remote.get(id);
-    return record ? Response.json(record) : Response.json({ error: "missing" }, { status: 404 });
+    return record ? Response.json(record) : Response.json({ id, status: "pending", revision: 0, checkpoint: null, stages: [] });
   }
   assert.equal(init.method, "PUT");
   const payload = JSON.parse(init.body);
