@@ -99,7 +99,40 @@ export function createRemoteProductionRecovery({
       });
       chunks.push({ artifactId, byteLength: chunk.byteLength });
     }
-    return Object.freeze({ mediaId, mimeType: blob.type || "application/octet-stream", byteLength: blob.size, chunks });
+  
+  async function saveProject(topic, snapshot) {
+    if (!snapshot || typeof snapshot !== "object" || !snapshot.topic) throw new TypeError("El proyecto remoto necesita un tema.");
+    const images = [];
+    for (let index = 0; index < (snapshot.images || []).length; index++) {
+      const item = snapshot.images[index];
+      if (!item?.src) { images.push(item || null); continue; }
+      let blob;
+      try { blob = await (await fetchImpl(item.src)).blob(); }
+      catch { throw new Error("No se pudo leer la imagen " + index + " para guardarla remotamente."); }
+      if (!blob.size) throw new Error("La imagen " + index + " está vacía; no se guardó un checkpoint incompleto.");
+      const manifest = await saveMedia(topic, "image-" + index, blob);
+      images.push({ ...item, src: null, remoteMedia: manifest });
+    }
+    const audio = snapshot.audio ? await saveMedia(topic, "narration-audio", snapshot.audio) : null;
+    return {
+      ...snapshot, images, audio: null,
+      remoteMedia: { version: 1, images, audio }
+    };
+  }
+
+  async function loadProject(topic, snapshot) {
+    if (!snapshot || typeof snapshot !== "object") return null;
+    const images = [];
+    for (let index = 0; index < (snapshot.images || []).length; index++) {
+      const item = snapshot.images[index];
+      if (!item?.remoteMedia) { images.push(item || null); continue; }
+      const blob = await loadMedia(topic, item.remoteMedia);
+      images.push({ ...item, src: "data:" + blob.type + ";base64," + bytesToBase64(new Uint8Array(await blob.arrayBuffer())) });
+    }
+    const audio = snapshot.remoteMedia?.audio ? await loadMedia(topic, snapshot.remoteMedia.audio) : null;
+    return { ...snapshot, images, audio };
+  }
+  return Object.freeze({ mediaId, mimeType: blob.type || "application/octet-stream", byteLength: blob.size, chunks });
   }
 
   async function loadMedia(topic, manifest) {
@@ -140,6 +173,8 @@ export function createRemoteProductionRecovery({
       });
     },
     saveMedia,
-    loadMedia
+    loadMedia,
+    saveProject,
+    loadProject
   });
 }
