@@ -276,11 +276,12 @@ export async function handleRequest(request, env = {}) {
     const stub = env.PRODUCTION_STORE.get(env.PRODUCTION_STORE.idFromName(productionMatch[1]));
     let forwarded = new Request("https://production-store.internal/" + productionMatch[1] + "/" + productionMatch[2] + url.search, request);
     const bearer = request.headers.get("Authorization")?.replace(/^Bearer\s+/i, "") || "";
+    const internalHeaders = new Headers(forwarded.headers);
+    internalHeaders.delete("X-JAI-Worker-Internal");
     if (env.JAI_RUNNER_CALLBACK_SECRET && bearer === env.JAI_RUNNER_CALLBACK_SECRET) {
-      const internalHeaders = new Headers(forwarded.headers);
       internalHeaders.set("X-JAI-Worker-Internal", String(env.JAI_RUNNER_CALLBACK_SECRET));
-      forwarded = new Request(forwarded, { headers: internalHeaders });
     }
+    forwarded = new Request(forwarded, { headers: internalHeaders });
     const stored = await stub.fetch(forwarded);
     const headers = new Headers(stored.headers);
     for (const [key, value] of corsHeaders(request, env)) headers.set(key, value);
