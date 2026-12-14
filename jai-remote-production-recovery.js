@@ -6,9 +6,7 @@ const MEDIA_CHUNK_BYTES = 3 * 1024 * 1024;
 function encodeToken(bytes) {
   return Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
 }
-function safeTopicKey(topic) {
-  return String(topic || "").trim().slice(0, 500);
-}
+function safeTopicKey(topic) { return String(topic || "").trim().slice(0, 500); }
 function stageStates(state) {
   const completed = new Set(Array.isArray(state?.completed) ? state.completed : []);
   return STAGES.map(name => ({
@@ -22,9 +20,8 @@ function stageStates(state) {
 }
 function bytesToBase64(bytes) {
   let binary = "";
-  const stride = 0x8000;
-  for (let offset = 0; offset < bytes.length; offset += stride) {
-    binary += String.fromCharCode(...bytes.subarray(offset, offset + stride));
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
   }
   return btoa(binary);
 }
@@ -35,17 +32,13 @@ function base64ToBytes(value) {
   return bytes;
 }
 
-/**
- * Capability-token client for remote checkpoints and media artifacts.
- * Media is chunked below the Durable Object's 4 MiB per-artifact limit.
- */
 export function createRemoteProductionRecovery({
   baseUrl,
   storage = globalThis.localStorage,
   fetchImpl = globalThis.fetch,
   cryptoImpl = globalThis.crypto
 } = {}) {
-  const endpoint = String(baseUrl || "").replace(/\/+$/, "");
+  const endpoint = String(baseUrl || "").replace(/\\/+$/, "");
   if (!endpoint || !/^https:\/\//i.test(endpoint)) throw new TypeError("Se requiere una URL HTTPS del Worker.");
   if (!storage || typeof storage.getItem !== "function" || typeof storage.setItem !== "function") {
     throw new TypeError("El almacenamiento local de credenciales no está disponible.");
@@ -99,40 +92,7 @@ export function createRemoteProductionRecovery({
       });
       chunks.push({ artifactId, byteLength: chunk.byteLength });
     }
-  
-  async function saveProject(topic, snapshot) {
-    if (!snapshot || typeof snapshot !== "object" || !snapshot.topic) throw new TypeError("El proyecto remoto necesita un tema.");
-    const images = [];
-    for (let index = 0; index < (snapshot.images || []).length; index++) {
-      const item = snapshot.images[index];
-      if (!item?.src) { images.push(item || null); continue; }
-      let blob;
-      try { blob = await (await fetchImpl(item.src)).blob(); }
-      catch { throw new Error("No se pudo leer la imagen " + index + " para guardarla remotamente."); }
-      if (!blob.size) throw new Error("La imagen " + index + " está vacía; no se guardó un checkpoint incompleto.");
-      const manifest = await saveMedia(topic, "image-" + index, blob);
-      images.push({ ...item, src: null, remoteMedia: manifest });
-    }
-    const audio = snapshot.audio ? await saveMedia(topic, "narration-audio", snapshot.audio) : null;
-    return {
-      ...snapshot, images, audio: null,
-      remoteMedia: { version: 1, images, audio }
-    };
-  }
-
-  async function loadProject(topic, snapshot) {
-    if (!snapshot || typeof snapshot !== "object") return null;
-    const images = [];
-    for (let index = 0; index < (snapshot.images || []).length; index++) {
-      const item = snapshot.images[index];
-      if (!item?.remoteMedia) { images.push(item || null); continue; }
-      const blob = await loadMedia(topic, item.remoteMedia);
-      images.push({ ...item, src: "data:" + blob.type + ";base64," + bytesToBase64(new Uint8Array(await blob.arrayBuffer())) });
-    }
-    const audio = snapshot.remoteMedia?.audio ? await loadMedia(topic, snapshot.remoteMedia.audio) : null;
-    return { ...snapshot, images, audio };
-  }
-  return Object.freeze({ mediaId, mimeType: blob.type || "application/octet-stream", byteLength: blob.size, chunks });
+    return Object.freeze({ mediaId, mimeType: blob.type || "application/octet-stream", byteLength: blob.size, chunks });
   }
 
   async function loadMedia(topic, manifest) {
@@ -157,6 +117,41 @@ export function createRemoteProductionRecovery({
     return new Blob(parts, { type: manifest.mimeType || "application/octet-stream" });
   }
 
+  async function saveProject(topic, snapshot) {
+    if (!snapshot || typeof snapshot !== "object" || !snapshot.topic) throw new TypeError("El proyecto remoto necesita un tema.");
+    const images = [];
+    for (let index = 0; index < (snapshot.images || []).length; index++) {
+      const item = snapshot.images[index];
+      if (!item?.src) { images.push(item || null); continue; }
+      let response, blob;
+      try {
+        response = await fetchImpl(item.src);
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        blob = await response.blob();
+      } catch {
+        throw new Error("No se pudo leer la imagen " + index + " para guardarla remotamente.");
+      }
+      if (!blob.size) throw new Error("La imagen " + index + " está vacía; no se guardó un checkpoint incompleto.");
+      const manifest = await saveMedia(topic, "image-" + index, blob);
+      images.push({ ...item, src: null, remoteMedia: manifest });
+    }
+    const audio = snapshot.audio ? await saveMedia(topic, "narration-audio", snapshot.audio) : null;
+    return { ...snapshot, images, audio: null, remoteMedia: { version: 1, images, audio } };
+  }
+
+  async function loadProject(topic, snapshot) {
+    if (!snapshot || typeof snapshot !== "object") return null;
+    const images = [];
+    for (let index = 0; index < (snapshot.images || []).length; index++) {
+      const item = snapshot.images[index];
+      if (!item?.remoteMedia) { images.push(item || null); continue; }
+      const blob = await loadMedia(topic, item.remoteMedia);
+      images.push({ ...item, src: "data:" + blob.type + ";base64," + bytesToBase64(new Uint8Array(await blob.arrayBuffer())) });
+    }
+    const audio = snapshot.remoteMedia?.audio ? await loadMedia(topic, snapshot.remoteMedia.audio) : null;
+    return { ...snapshot, images, audio };
+  }
+
   return Object.freeze({
     async load(topic) {
       const saved = await request(topic, "checkpoint", "GET");
@@ -172,9 +167,6 @@ export function createRemoteProductionRecovery({
         stages: stageStates(state)
       });
     },
-    saveMedia,
-    loadMedia,
-    saveProject,
-    loadProject
+    saveMedia, loadMedia, saveProject, loadProject
   });
 }
