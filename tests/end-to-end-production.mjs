@@ -490,6 +490,11 @@ try {
   assert.equal(counters.inspect, providerCallsBeforeOrchestration.inspect + 2, "A simulated audit is retried only because the user explicitly started orchestration");
   assert.equal(counters.inspectedImages, providerCallsBeforeOrchestration.inspectedImages + 8);
 
+  const preReloadRemote = [...remoteCheckpointRecords.values()][0];
+  assert.ok(preReloadRemote?.checkpoint?.projectSnapshot?.data?.story?.length, "Remote checkpoint must contain the full project snapshot.");
+  assert.ok(preReloadRemote.checkpoint.projectSnapshot.remoteMedia?.audio, "Remote project snapshot must contain the narration manifest.");
+  assert.ok(preReloadRemote.checkpoint.projectSnapshot.images.some(image => image?.remoteMedia), "Remote project snapshot must contain image manifests.");
+  assert.ok(remoteArtifactWrites > 0, "The browser flow must upload real media artifacts, not only checkpoint metadata.");
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.waitForTimeout(3000);
   const recoveryStatus = await page.locator("#status").innerText();
@@ -501,6 +506,25 @@ try {
   assert.ok(restoredVideo.size>20000,"Recovered MP4 must retain its actual binary data");
   const recoveredCheckpoint = await page.evaluate(async () => (await readJaiRecovery("latest"))?.productionRun || null);
   assert.deepEqual(recoveredCheckpoint.completed, firstCheckpoint.completed, "Reload must restore the same completed production stages");
+  /* Remove only the local project/run checkpoints, retain the local MP4 fixture,
+     then prove that images, narration and the run state are reconstructed from Worker artifacts. */
+  await page.evaluate(async () => {
+    await deleteJaiRecoveryKey("latest");
+    await deleteJaiRecoveryKey("latest-production-run");
+  });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => (document.querySelector("#status")?.textContent || "").includes("recuperó tu último proyecto"), null, { timeout: 20000 });
+  const remoteRebuild = await page.evaluate(() => ({
+    topic: currentTopic,
+    imageCount: jaiSceneImages.filter(item => item?.image).length,
+    expectedImages: currentScenes.length,
+    audioSize: kokoroAudioBlob?.size || 0,
+    runStatus: jaiProductionRunState?.status || null
+  }));
+  assert.equal(remoteRebuild.topic, "Cómo se transforma el chocolate al calentarse");
+  assert.equal(remoteRebuild.imageCount, remoteRebuild.expectedImages, "All images must be rebuilt from remote artifacts without local project storage.");
+  assert.ok(remoteRebuild.audioSize > 0, "Narration must be rebuilt from remote artifacts without local project storage.");
+  assert.equal(remoteRebuild.runStatus, "failed", "The remote checkpoint must restore the incomplete run state.");
   await page.locator("#runProduction").click();
   await page.waitForFunction(() => (document.querySelector("#status")?.textContent || "").includes("inspección simulada"), null, { timeout: 20000 });
   assert.equal(counters.generate, providerCallsBeforeOrchestration.generate, "Reload resume must not repeat completed plan generation");
