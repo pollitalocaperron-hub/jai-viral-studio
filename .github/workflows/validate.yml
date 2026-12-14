@@ -47,6 +47,7 @@ jobs:
           node --check --input-type=module < worker.js
           node --check --input-type=module < jai-remote-production-recovery.js
           node --check tests/remote-production-recovery.mjs
+          node --check tests/autonomous-production-runner.mjs
           node --check tests/worker-production-checkpoint.mjs
           node --check tests/worker-adapter.mjs
           node --check netlify/functions/inspect-visual.mjs
