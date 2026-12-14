@@ -191,7 +191,7 @@ export async function handleRequest(request, env = {}) {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
     if (request.method !== "POST") return jsonError(request, env, 405, "Método no permitido.", "METHOD_NOT_ALLOWED");
     const expected = String(env.JAI_AUTOMATION_TRIGGER_SECRET || "");
-    const supplied = request.headers.get("Authorization")?.replace(/^Bearer\\s+/i, "") || "";
+    const supplied = request.headers.get("Authorization")?.replace(/^Bearer\s+/i, "") || "";
     if (expected.length < 32 || supplied.length !== expected.length || supplied !== expected) {
       return jsonError(request, env, 401, "La activación autónoma no está autorizada.", "AUTOMATION_TRIGGER_UNAUTHORIZED");
     }
