@@ -83,17 +83,20 @@ const savedFetchForTrigger = globalThis.fetch;
 let dispatchCapture = null;
 globalThis.fetch = async (url, init) => {
   dispatchCapture = { url: String(url), headers: init.headers, body: JSON.parse(init.body) };
-  return new Response(null, { status: 204 });
+  return Response.json({ commit: { sha: "abc123" } }, { status: 201 });
 };
 const triggerAccepted = await handleRequest(new Request("https://jai-api.example/api/productions/trigger", {
   method: "POST", headers: { ...headers, Authorization: "Bearer " + "a".repeat(64) }, body: JSON.stringify({ productionId: "jai_test-production-0001", topic: "Tema autónomo" })
 }), { ...env, GITHUB_ACTIONS_TOKEN: "g".repeat(40), JAI_RUNNER_CALLBACK_SECRET: runnerSecret, PRODUCTION_STORE: validProductionStore });
 globalThis.fetch = savedFetchForTrigger;
 assert.equal(triggerAccepted.status, 202);
-assert.equal(dispatchCapture.url, "https://api.github.com/repos/pollitalocaperron-hub/jai-viral-studio/actions/workflows/autonomous-production-runner.yml/dispatches");
-assert.equal(dispatchCapture.body.ref, "jai/build-production-checkpoint-recovery");
-assert.equal(dispatchCapture.body.inputs.topic, "Tema autónomo");
-assert.equal(dispatchCapture.body.inputs.production_id, "jai_test-production-0001");
+assert.equal(dispatchCapture.url.startsWith("https://api.github.com/repos/pollitalocaperron-hub/jai-viral-studio/contents/.jai-runner-queue/jai_test-production-0001-"), true);
+assert.ok(dispatchCapture.url.endsWith(".json"));
+assert.equal(dispatchCapture.body.branch, "jai/build-production-checkpoint-recovery");
+assert.equal(dispatchCapture.body.message, "[JAI-AUTONOMOUS-RUNNER] jai_test-production-0001");
+const queuedPayload = JSON.parse(Buffer.from(dispatchCapture.body.content, "base64").toString("utf8"));
+assert.equal(queuedPayload.topic, "Tema autónomo");
+assert.equal(queuedPayload.productionId, "jai_test-production-0001");
 assert.equal(dispatchCapture.headers.Authorization, "Bearer " + "g".repeat(40));
 
 const runnerProxySecret = "e".repeat(64);
