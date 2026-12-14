@@ -342,14 +342,33 @@ async function restoreJaiRecovery(){
  let db=null;
  try{
   db=await openJaiRecoveryDB();
-  const snapshot=await new Promise((resolve,reject)=>{
+  let snapshot=await new Promise((resolve,reject)=>{
    const tx=db.transaction(JAI_AUTOSAVE_STORE,"readonly");
    const request=tx.objectStore(JAI_AUTOSAVE_STORE).get(JAI_AUTOSAVE_KEY);
    request.onsuccess=()=>resolve(request.result||null);
    request.onerror=()=>reject(request.error);
    tx.onabort=()=>reject(tx.error||new Error("Lectura de recuperación cancelada"));
   });
-  if(!snapshot?.data||!snapshot.topic){const status=$("autosaveStatus");if(status)status.textContent="No hay una sesión anterior que recuperar.";return;}
+  /* If this browser has no local snapshot, rebuild the project from the Worker.
+     The remote checkpoint carries only metadata/manifests; media bytes are
+     fetched and verified before the normal project restoration path runs. */
+  if(!snapshot?.data||!snapshot.topic){
+   const topic=$("topic").value.trim()||currentTopic||"";
+   const remoteClient=topic?await getJaiRemoteRecoveryClient():null;
+   if(remoteClient){
+    const remoteRun=await remoteClient.load(topic);
+    if(remoteRun?.projectSnapshot?.data){
+     const recovered=await remoteClient.loadProject(topic,remoteRun.projectSnapshot);
+     snapshot={...recovered,productionRun:remoteRun,savedAt:Date.now()};
+     await new Promise((resolve,reject)=>{
+      const tx=db.transaction(JAI_AUTOSAVE_STORE,"readwrite"),store=tx.objectStore(JAI_AUTOSAVE_STORE);
+      store.put(snapshot,JAI_AUTOSAVE_KEY);store.put(remoteRun,"latest-production-run");
+      tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("No se pudo reconstruir la sesión desde el Worker."));
+     });
+    }
+   }
+  }
+  if(!snapshot?.data||!snapshot.topic){const status=$("autosaveStatus");if(status)status.textContent="No hay una sesión anterior local ni remota que recuperar.";return;}
   if(currentPlanData||planningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){const status=$("autosaveStatus");if(status)status.textContent="Hay un proyecto activo; se conservó sin reemplazarlo por la sesión anterior.";return;}
   const prepared=await prepareJaiRecoveryMedia(snapshot,Array.isArray(snapshot.data.story)?snapshot.data.story:[]);
   if(currentPlanData||planningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){const status=$("autosaveStatus");if(status)status.textContent="El proyecto cambió durante la validación; se conservó sin reemplazarlo.";return;}
