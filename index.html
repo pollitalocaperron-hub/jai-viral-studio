@@ -2307,7 +2307,7 @@ async function runJaiProduction(){
   if(JAI_REMOTE_RUNNER_ENABLED){
    const topic=$("topic").value.trim()||currentTopic;
    const remoteClient=await getJaiRemoteRecoveryClient();
-   const activation=await remoteClient.trigger(topic);
+   const activation=await remoteClient.trigger(topic,jaiRecoverySnapshot(topic));
    $("status").textContent="Runner autónomo activado en GitHub Actions. La producción continuará fuera de esta sesión · ID "+activation.productionId+". Puedes cerrar esta pestaña.";
    return;
   }
