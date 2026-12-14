@@ -34,6 +34,8 @@ try {
   page.on("console", message => { if (message.type() === "error") errors.push("console: " + message.text()); });
   await page.goto(preview + "/?jaiRemoteRecovery=1", { waitUntil: "domcontentloaded", timeout: 90000 });
   await page.locator("#topic").fill(topic);
+  await page.waitForFunction(() => typeof projectRecoveryInProgress !== "undefined" && !projectRecoveryInProgress, null, { timeout: 15000 });
+  await page.evaluate(async () => { await restoreJaiRecovery(); });
   await page.locator("#runProduction").click();
   await page.waitForFunction(() => {
     const status = document.querySelector("#status")?.textContent || "";
