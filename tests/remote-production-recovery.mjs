@@ -7,7 +7,8 @@ const storage = {
   getItem(key) { return records.get(key) || null; },
   setItem(key, value) { records.set(key, value); }
 };
-const fakeCrypto = { getRandomValues(bytes) { for (let i = 0; i < bytes.length; i++) bytes[i] = (i * 17 + 29) % 256; return bytes; } };
+let cryptoCounter = 0;
+const fakeCrypto = { getRandomValues(bytes) { const seed = cryptoCounter++; for (let i = 0; i < bytes.length; i++) bytes[i] = (i * 17 + 29 + seed * 31) % 256; return bytes; } };
 const remote = new Map(), artifacts = new Map();
 const fetchImpl = async (url, init = {}) => {
   if (String(url).endsWith("/api/productions/trigger")) {
