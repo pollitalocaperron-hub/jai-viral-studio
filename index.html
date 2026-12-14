@@ -362,14 +362,16 @@ async function restoreJaiRecovery(){
   /* Reconcile the local project with the authoritative remote run metadata.
      The runner may finish and attach the final MP4 after this browser has closed. */
   if(snapshot?.topic){
-   const remoteClient=await getJaiRemoteRecoveryClient();
-   if(remoteClient){
-    const remoteRun=await remoteClient.load(snapshot.topic);
-    if(remoteRun){
-     const chosen=chooseJaiRecoveryCheckpoint(remoteRun,snapshot.productionRun);
-     snapshot={...snapshot,productionRun:remoteRun.remoteRender?{...chosen,remoteRender:remoteRun.remoteRender}:chosen};
+   try{
+    const remoteClient=await getJaiRemoteRecoveryClient();
+    if(remoteClient){
+     const remoteRun=await remoteClient.load(snapshot.topic);
+     if(remoteRun){
+      const chosen=chooseJaiRecoveryCheckpoint(remoteRun,snapshot.productionRun);
+      snapshot={...snapshot,productionRun:remoteRun.remoteRender?{...chosen,remoteRender:remoteRun.remoteRender}:chosen};
+     }
     }
-   }
+   }catch(error){console.warn("[JAI] No se pudo reconciliar el checkpoint remoto; se conserva la copia local:",error?.message||error);}
   }
   /* If this browser has no local snapshot, rebuild the project from the Worker.
      The remote checkpoint carries only metadata/manifests; media bytes are
