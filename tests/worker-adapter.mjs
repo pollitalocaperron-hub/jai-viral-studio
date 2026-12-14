@@ -61,7 +61,7 @@ const runnerSecret = "b".repeat(64);
 const validProductionStore = {
   idFromName(id) { return id; },
   get(id) { return { async fetch(_url, init) {
-    const token = init.headers.Authorization.replace(/^Bearer\\s+/i, "");
+    const token = init.headers.Authorization.replace(/^Bearer\s+/i, "");
     if (id !== "jai_test-production-0001" || token !== "a".repeat(64)) return Response.json({ error: "forbidden" }, { status: 403 });
     return Response.json({ checkpoint: { context: { topic: "Tema autónomo" }, status: "pending" } });
   } }; }
