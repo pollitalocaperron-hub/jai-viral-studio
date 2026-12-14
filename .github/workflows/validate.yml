@@ -45,6 +45,9 @@ jobs:
           node --check tests/media-renderer-contract.mjs
           node --check tests/visual-assets-contract.mjs
           node --check --input-type=module < worker.js
+          node --check --input-type=module < jai-remote-production-recovery.js
+          node --check tests/remote-production-recovery.mjs
+          node --check tests/worker-production-checkpoint.mjs
           node --check tests/worker-adapter.mjs
           node --check netlify/functions/inspect-visual.mjs
           node --check tests/netlify-inspect-adapter.mjs
@@ -77,6 +80,8 @@ jobs:
         run: npm run test:api
       - name: Test production orchestrator checkpoint and retry contracts
         run: npm run test:orchestrator
+      - name: Test remote Durable Object checkpoint client
+        run: npm run test:remote-recovery
       - name: Test scene contracts
         run: npm run test:scene-contract
       - name: Test locked visual style and asset library
