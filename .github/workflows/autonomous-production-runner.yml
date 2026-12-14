@@ -7,6 +7,10 @@ on:
         description: Production topic to create or resume
         required: true
         type: string
+      production_id:
+        description: Existing remote production identity created by the Worker
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -23,6 +27,8 @@ jobs:
     env:
       JAI_PREVIEW_URL: https://jai-viral-studio-git-jai-build-production-check-744557-jai-cc19.vercel.app
       JAI_PRODUCTION_TOPIC: ${{ inputs.topic }}
+      JAI_PRODUCTION_ID: ${{ inputs.production_id }}
+      JAI_RUNNER_CALLBACK_SECRET: ${{ secrets.JAI_RUNNER_CALLBACK_SECRET }}
       JAI_REMOTE_WORKER_URL: https://jai-viral-studio-api-dev.cesarjulio21hdz.workers.dev
       VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
     steps:
