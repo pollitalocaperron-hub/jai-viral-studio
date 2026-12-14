@@ -15,11 +15,15 @@ if (!preview.startsWith("https://") || bypass.length < 16 || !topic) {
 fs.mkdirSync(outputDir, { recursive: true });
 const browser = await chromium.launch({ headless: true, channel: "chrome", args: ["--no-sandbox"] });
 try {
-  const context = await browser.newContext({
-    acceptDownloads: true,
-    extraHTTPHeaders: { "x-vercel-protection-bypass": bypass }
-  });
+  const context = await browser.newContext({ acceptDownloads: true });
   const page = await context.newPage();
+  const previewOrigin = new URL(preview).origin;
+  await page.route("**/*", route => {
+    if (new URL(route.request().url()).origin === previewOrigin) {
+      return route.continue({ headers: { ...route.request().headers(), "x-vercel-protection-bypass": bypass } });
+    }
+    return route.continue();
+  });
   const errors = [];
   page.on("pageerror", error => errors.push("pageerror: " + error.message));
   page.on("console", message => { if (message.type() === "error") errors.push("console: " + message.text()); });
