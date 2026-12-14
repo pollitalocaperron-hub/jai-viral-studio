@@ -69,7 +69,8 @@ const server = http.createServer((req, res) => {
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
   if (req.method === "OPTIONS") { res.writeHead(204); res.end(); return; }
-  if (req.url === "/" || req.url === "/index.html") {
+  const requestPath = new URL(req.url, "http://127.0.0.1:4174").pathname;
+  if (requestPath === "/" || requestPath === "/index.html") {
     res.writeHead(200, { "content-type": "text/html; charset=utf-8" }); res.end(html); return;
   }
   if (req.method === "GET") {
