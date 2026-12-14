@@ -170,14 +170,17 @@ export function createRemoteProductionRecovery({
     async trigger(topic) {
       const cleanTopic = safeTopicKey(topic);
       if (!cleanTopic) throw new TypeError("Se requiere un tema para activar la producción autónoma.");
-      const initial = {
-        version: 1, runId: "jai-remote-" + Date.now(), status: "pending",
-        currentStage: null, completed: [], outputs: {}, attempts: {}, error: null,
-        context: { topic: cleanTopic }, updatedAt: new Date().toISOString()
-      };
-      await request(cleanTopic, "checkpoint", "PUT", {
-        status: "pending", checkpoint: initial, stages: stageStates(initial)
-      });
+      const existing = await request(cleanTopic, "checkpoint", "GET");
+      if (!existing?.checkpoint) {
+        const initial = {
+          version: 1, runId: "jai-remote-" + Date.now(), status: "pending",
+          currentStage: null, completed: [], outputs: {}, attempts: {}, error: null,
+          context: { topic: cleanTopic }, updatedAt: new Date().toISOString()
+        };
+        await request(cleanTopic, "checkpoint", "PUT", {
+          status: "pending", checkpoint: initial, stages: stageStates(initial)
+        });
+      }
       const identity = await credentials(cleanTopic);
       const response = await fetchImpl(endpoint + "/api/productions/trigger", {
         method: "POST",
