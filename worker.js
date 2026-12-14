@@ -18,11 +18,16 @@ const GENERAL_BODY_BYTES = 2 * 1024 * 1024;
 const INSPECTION_BODY_BYTES = 1280 * 1024;
 const RATE_WINDOW_MS = 10 * 60 * 1000;
 
+function allowedRequestOrigin(origin, env) {
+  const allowed = String(env.ALLOWED_ORIGIN || "https://pollitalocaperron-hub.github.io")
+    .split(",").map(value => value.trim()).filter(Boolean);
+  return !!origin && allowed.includes(origin);
+}
+
 function corsHeaders(request, env) {
   const headers = new Headers({ "Vary": "Origin" });
   const origin = request.headers.get("Origin") || "";
-  const allowed = env.ALLOWED_ORIGIN || "https://pollitalocaperron-hub.github.io";
-  if (origin && origin === allowed) {
+  if (allowedRequestOrigin(origin, env)) {
     headers.set("Access-Control-Allow-Origin", origin);
     headers.set("Access-Control-Allow-Methods", "POST, OPTIONS");
     headers.set("Access-Control-Allow-Headers", "Content-Type");
@@ -227,8 +232,7 @@ export async function handleRequest(request, env = {}) {
   const productionMatch = url.pathname.match(/^\/api\/productions\/([a-zA-Z0-9_-]{8,100})\/(checkpoint|artifacts)$/);
   if (productionMatch) {
     const origin = request.headers.get("Origin") || "";
-    const allowedOrigin = env.ALLOWED_ORIGIN || "https://pollitalocaperron-hub.github.io";
-    if (origin && origin !== allowedOrigin) return jsonError(request, env, 403, "Origen no autorizado.", "ORIGIN_NOT_ALLOWED");
+    if (origin && !allowedRequestOrigin(origin, env)) return jsonError(request, env, 403, "Origen no autorizado.", "ORIGIN_NOT_ALLOWED");
     if (request.method === "OPTIONS") {
       const headers = corsHeaders(request, env);
       headers.set("Access-Control-Allow-Methods", "GET, PUT, OPTIONS");
@@ -254,8 +258,7 @@ export async function handleRequest(request, env = {}) {
   if (!route) return jsonError(request, env, 404, "Ruta no encontrada.", "ROUTE_NOT_FOUND");
 
   const origin = request.headers.get("Origin") || "";
-  const allowedOrigin = env.ALLOWED_ORIGIN || "https://pollitalocaperron-hub.github.io";
-  if (origin && origin !== allowedOrigin) return jsonError(request, env, 403, "Origen no autorizado.", "ORIGIN_NOT_ALLOWED");
+  if (origin && !allowedRequestOrigin(origin, env)) return jsonError(request, env, 403, "Origen no autorizado.", "ORIGIN_NOT_ALLOWED");
   if (request.method === "OPTIONS") {
     const headers = corsHeaders(request, env);
     headers.set("Content-Length", "0");
