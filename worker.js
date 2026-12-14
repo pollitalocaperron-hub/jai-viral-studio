@@ -185,6 +185,8 @@ export async function handleRequest(request, env = {}) {
   }
 
   if (url.pathname === "/api/productions/trigger") {
+    const origin = request.headers.get("Origin") || "";
+    if (origin && !allowedRequestOrigin(origin, env)) return jsonError(request, env, 403, "Origen no autorizado.", "ORIGIN_NOT_ALLOWED");
     const headers = corsHeaders(request, env);
     headers.set("Access-Control-Allow-Methods", "POST, OPTIONS");
     headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
