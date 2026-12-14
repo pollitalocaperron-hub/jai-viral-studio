@@ -57,17 +57,26 @@ const triggerPreflight = await handleRequest(new Request("https://jai-api.exampl
 }), env);
 assert.equal(triggerPreflight.status, 204);
 assert.match(triggerPreflight.headers.get("Access-Control-Allow-Headers") || "", /Authorization/i);
+const runnerSecret = "b".repeat(64);
+const validProductionStore = {
+  idFromName(id) { return id; },
+  get(id) { return { async fetch(_url, init) {
+    const token = init.headers.Authorization.replace(/^Bearer\\s+/i, "");
+    if (id !== "jai_test-production-0001" || token !== "a".repeat(64)) return Response.json({ error: "forbidden" }, { status: 403 });
+    return Response.json({ checkpoint: { context: { topic: "Tema autónomo" }, status: "pending" } });
+  } }; }
+};
 const triggerUnavailable = await handleRequest(new Request("https://jai-api.example/api/productions/trigger", {
-  method: "POST", headers: { ...headers, Authorization: "Bearer " + "x".repeat(40) }, body: JSON.stringify({ topic: "Tema autónomo" })
+  method: "POST", headers: { ...headers, Authorization: "Bearer " + "a".repeat(64) }, body: JSON.stringify({ productionId: "jai_test-production-0001", topic: "Tema autónomo" })
 }), env);
-assert.equal(triggerUnavailable.status, 401, "Trigger must fail closed without its independent authorization secret.");
+assert.equal(triggerUnavailable.status, 503, "Trigger must fail closed until protected runner credentials are configured.");
 const triggerUnauthorized = await handleRequest(new Request("https://jai-api.example/api/productions/trigger", {
-  method: "POST", headers: { ...headers, Authorization: "Bearer " + "x".repeat(40) }, body: JSON.stringify({ topic: "Tema autónomo" })
-}), { ...env, JAI_AUTOMATION_TRIGGER_SECRET: "s".repeat(40), GITHUB_ACTIONS_TOKEN: "g".repeat(40) });
-assert.equal(triggerUnauthorized.status, 401);
+  method: "POST", headers: { ...headers, Authorization: "Bearer " + "c".repeat(64) }, body: JSON.stringify({ productionId: "jai_test-production-0001", topic: "Tema autónomo" })
+}), { ...env, GITHUB_ACTIONS_TOKEN: "g".repeat(40), JAI_RUNNER_CALLBACK_SECRET: runnerSecret, PRODUCTION_STORE: validProductionStore });
+assert.equal(triggerUnauthorized.status, 403, "The production capability must be validated against its remote checkpoint.");
 const triggerMissingGithub = await handleRequest(new Request("https://jai-api.example/api/productions/trigger", {
-  method: "POST", headers: { ...headers, Authorization: "Bearer " + "s".repeat(40) }, body: JSON.stringify({ topic: "Tema autónomo" })
-}), { ...env, JAI_AUTOMATION_TRIGGER_SECRET: "s".repeat(40) });
+  method: "POST", headers: { ...headers, Authorization: "Bearer " + "a".repeat(64) }, body: JSON.stringify({ productionId: "jai_test-production-0001", topic: "Tema autónomo" })
+}), { ...env, JAI_RUNNER_CALLBACK_SECRET: runnerSecret, PRODUCTION_STORE: validProductionStore });
 assert.equal(triggerMissingGithub.status, 503);
 assert.equal((await triggerMissingGithub.json()).diagnosticCode, "AUTOMATION_TRIGGER_UNAVAILABLE");
 const savedFetchForTrigger = globalThis.fetch;
@@ -77,13 +86,14 @@ globalThis.fetch = async (url, init) => {
   return new Response(null, { status: 204 });
 };
 const triggerAccepted = await handleRequest(new Request("https://jai-api.example/api/productions/trigger", {
-  method: "POST", headers: { ...headers, Authorization: "Bearer " + "s".repeat(40) }, body: JSON.stringify({ topic: "Tema autónomo" })
-}), { ...env, JAI_AUTOMATION_TRIGGER_SECRET: "s".repeat(40), GITHUB_ACTIONS_TOKEN: "g".repeat(40) });
+  method: "POST", headers: { ...headers, Authorization: "Bearer " + "a".repeat(64) }, body: JSON.stringify({ productionId: "jai_test-production-0001", topic: "Tema autónomo" })
+}), { ...env, GITHUB_ACTIONS_TOKEN: "g".repeat(40), JAI_RUNNER_CALLBACK_SECRET: runnerSecret, PRODUCTION_STORE: validProductionStore });
 globalThis.fetch = savedFetchForTrigger;
 assert.equal(triggerAccepted.status, 202);
 assert.equal(dispatchCapture.url, "https://api.github.com/repos/pollitalocaperron-hub/jai-viral-studio/actions/workflows/autonomous-production-runner.yml/dispatches");
 assert.equal(dispatchCapture.body.ref, "jai/build-production-checkpoint-recovery");
 assert.equal(dispatchCapture.body.inputs.topic, "Tema autónomo");
+assert.equal(dispatchCapture.body.inputs.production_id, "jai_test-production-0001");
 assert.equal(dispatchCapture.headers.Authorization, "Bearer " + "g".repeat(40));
 
 const unknown = await handleRequest(new Request("https://jai-api.example/api/not-real"), env);
