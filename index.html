@@ -2351,7 +2351,7 @@ async function runJaiProduction(){
    if(transient&&retrySeconds>0&&attempts<=2){scheduledRetrySeconds=retrySeconds;scheduledRetryTopic=$("topic").value.trim()||currentTopic;}
    else $("status").textContent+=" Pulsa «Crear vídeo automáticamente / Reanudar» para continuar cuando corresponda.";
   }
- }catch(error){$("status").textContent="No se pudo iniciar el orquestador: "+(error?.message||String(error));}
+ }catch(error){$("status").textContent=(JAI_REMOTE_RUNNER_ENABLED?"No se pudo activar el runner autónomo: ":"No se pudo iniciar el orquestador: ")+(error?.message||String(error));}
  finally{
   jaiProductionRunning=false;$("runProduction").disabled=false;$("create").disabled=false;
   if(scheduledRetrySeconds>0){
