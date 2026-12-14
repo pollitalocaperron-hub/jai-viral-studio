@@ -9,8 +9,8 @@ const namespace = {
   idFromName(value) { assert.equal(value, id); return value; },
   get(value) {
     assert.equal(value, id);
-    return { async fetch(url, request) {
-      assert.equal(url, "https://production-store.internal/" + id + "/checkpoint");
+    return { async fetch(request) {
+      assert.equal(request.url, "https://production-store.internal/" + id + "/checkpoint");
       const auth = request.headers.get("Authorization");
       assert.equal(auth, "Bearer " + token);
       if (request.method === "PUT") {
