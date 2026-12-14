@@ -190,7 +190,7 @@ export async function handleRequest(request, env = {}) {
     headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
     if (request.method !== "POST") return jsonError(request, env, 405, "Método no permitido.", "METHOD_NOT_ALLOWED");
-    const supplied = request.headers.get("Authorization")?.replace(/^Bearer\\s+/i, "") || "";
+    const supplied = request.headers.get("Authorization")?.replace(/^Bearer\s+/i, "") || "";
     if (!/^[A-Za-z0-9_-]{32,160}$/.test(supplied)) {
       return jsonError(request, env, 401, "La producción no está autorizada para activar el runner.", "AUTOMATION_TRIGGER_UNAUTHORIZED");
     }
@@ -260,7 +260,7 @@ export async function handleRequest(request, env = {}) {
     if (declaredLength > 6 * 1024 * 1024) return jsonError(request, env, 413, "La solicitud supera 6 MB.", "REQUEST_TOO_LARGE");
     const stub = env.PRODUCTION_STORE.get(env.PRODUCTION_STORE.idFromName(productionMatch[1]));
     let forwarded = new Request("https://production-store.internal/" + productionMatch[1] + "/" + productionMatch[2] + url.search, request);
-    const bearer = request.headers.get("Authorization")?.replace(/^Bearer\\s+/i, "") || "";
+    const bearer = request.headers.get("Authorization")?.replace(/^Bearer\s+/i, "") || "";
     if (env.JAI_RUNNER_CALLBACK_SECRET && bearer === env.JAI_RUNNER_CALLBACK_SECRET) {
       const internalHeaders = new Headers(forwarded.headers);
       internalHeaders.set("X-JAI-Worker-Internal", String(env.JAI_RUNNER_CALLBACK_SECRET));
