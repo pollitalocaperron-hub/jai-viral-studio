@@ -158,11 +158,13 @@ try {
   browser = await chromium.launch({ headless: true, ...(process.env.JAI_BROWSER_CHANNEL ? { channel: process.env.JAI_BROWSER_CHANNEL } : {}) });
   const page = await browser.newPage();
   const remoteCheckpointRecords = new Map();
-  let remoteCheckpointWrites = 0;
+  const remoteArtifactRecords = new Map();
+  let remoteCheckpointWrites = 0, remoteArtifactWrites = 0;
   await page.route("https://jai-viral-studio-api-dev.cesarjulio21hdz.workers.dev/api/productions/**", async route => {
     const request = route.request();
     const url = new URL(request.url());
     const productionId = url.pathname.split("/").at(-2);
+    const resource = url.pathname.split("/").at(-1);
     if (request.method() === "OPTIONS") {
       await route.fulfill({ status: 204, headers: {
         "Access-Control-Allow-Origin": "http://127.0.0.1:4174",
@@ -172,6 +174,29 @@ try {
       return;
     }
     assert.match(request.headers()["authorization"] || "", /^Bearer [a-f0-9]{64}$/);
+    if (resource === "artifacts") {
+      const artifactKey = productionId + ":" + url.searchParams.get("artifactId");
+      if (request.method() === "GET") {
+        const artifact = remoteArtifactRecords.get(artifactKey);
+        await route.fulfill(artifact
+          ? { status: 200, contentType: "application/json", body: JSON.stringify(artifact) }
+          : { status: 404, contentType: "application/json", body: JSON.stringify({ error: "not found" }) });
+        return;
+      }
+      assert.equal(request.method(), "PUT");
+      const payload = request.postDataJSON();
+      const bytes = Buffer.from(payload.dataBase64, "base64");
+      assert.ok(bytes.length > 0);
+      assert.ok(bytes.length <= 4 * 1024 * 1024);
+      remoteArtifactRecords.set(productionId + ":" + payload.artifactId, {
+        artifact_id: payload.artifactId, mime_type: payload.mimeType,
+        data_base64: payload.dataBase64, byte_length: bytes.length
+      });
+      remoteArtifactWrites++;
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ id: productionId, artifactId: payload.artifactId, byteLength: bytes.length }) });
+      return;
+    }
+    assert.equal(resource, "checkpoint");
     if (request.method() === "GET") {
       const record = remoteCheckpointRecords.get(productionId);
       await route.fulfill(record
