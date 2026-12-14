@@ -54,6 +54,7 @@ export class ProductionStore {
     if (!runnerAuthorized && !TOKEN_PATTERN.test(token)) return json({ error: "Autorización requerida." }, 401);
     const tokenHash = runnerAuthorized ? null : await sha256(token);
     const existing = this.sql.exec("SELECT token_hash FROM production WHERE id = ?", id).toArray()[0];
+    if (runnerAuthorized && !existing) return json({ error: "La producción remota debe existir antes de que el runner pueda acceder." }, 404);
 
     if (request.method === "PUT" && url.pathname.endsWith("/checkpoint")) {
       let body;
