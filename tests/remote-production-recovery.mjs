@@ -95,9 +95,11 @@ await assert.rejects(() => recovery.loadMedia("Tema de prueba", { ...manifest, b
 await assert.rejects(() => recovery.saveMedia("Tema de prueba", "../bad", media), /Identificador/);
 assert.equal(records.size, 1, "The capability token and production ID must persist for recovery after reload.");
 assert.throws(() => createRemoteProductionRecovery({ baseUrl: "http://insecure.example", storage, fetchImpl, cryptoImpl: fakeCrypto }), /HTTPS/);
-const activation = await recovery.trigger("Tema de activación");
+const activation = await recovery.trigger("Tema de activación", { ...sourceProject, topic: "Tema de activación" });
 assert.equal(activation.accepted, true);
 assert.equal(activation.topic, "Tema de activación");
 assert.ok(activation.productionId);
 assert.equal(remote.get(activation.productionId).checkpoint.status, "pending", "Runner dispatch must create a resumable remote checkpoint first.");
+assert.ok(remote.get(activation.productionId).checkpoint.projectSnapshot.remoteMedia.audio, "Runner activation must upload the current narration before dispatch.");
+assert.ok(remote.get(activation.productionId).checkpoint.projectSnapshot.images[0].remoteMedia, "Runner activation must upload current images before dispatch.");
 console.log("Remote production recovery and chunked media contract: PASS");
