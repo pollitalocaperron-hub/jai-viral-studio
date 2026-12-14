@@ -10,6 +10,12 @@ const storage = {
 const fakeCrypto = { getRandomValues(bytes) { for (let i = 0; i < bytes.length; i++) bytes[i] = (i * 17 + 29) % 256; return bytes; } };
 const remote = new Map(), artifacts = new Map();
 const fetchImpl = async (url, init = {}) => {
+  if (String(url).endsWith("/api/productions/trigger")) {
+    const payload = JSON.parse(init.body);
+    assert.match(init.headers.Authorization, /^Bearer [a-f0-9]{64}$/);
+    assert.ok(payload.productionId && payload.topic);
+    return Response.json({ accepted: true, productionId: payload.productionId, topic: payload.topic }, { status: 202 });
+  }
   if (String(url).startsWith("data:")) return new Response(Uint8Array.from(atob(String(url).split(",")[1]), char => char.charCodeAt(0)), { headers: { "Content-Type": "image/png" } });
   calls.push({ url, init });
   const match = url.match(/productions\/([^/]+)\/(checkpoint|artifacts)(?:\?(.*))?$/);
@@ -89,4 +95,9 @@ await assert.rejects(() => recovery.loadMedia("Tema de prueba", { ...manifest, b
 await assert.rejects(() => recovery.saveMedia("Tema de prueba", "../bad", media), /Identificador/);
 assert.equal(records.size, 1, "The capability token and production ID must persist for recovery after reload.");
 assert.throws(() => createRemoteProductionRecovery({ baseUrl: "http://insecure.example", storage, fetchImpl, cryptoImpl: fakeCrypto }), /HTTPS/);
+const activation = await recovery.trigger("Tema de activación");
+assert.equal(activation.accepted, true);
+assert.equal(activation.topic, "Tema de activación");
+assert.ok(activation.productionId);
+assert.equal(remote.get(activation.productionId).checkpoint.status, "pending", "Runner dispatch must create a resumable remote checkpoint first.");
 console.log("Remote production recovery and chunked media contract: PASS");
