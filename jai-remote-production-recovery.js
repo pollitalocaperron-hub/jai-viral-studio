@@ -38,7 +38,7 @@ export function createRemoteProductionRecovery({
   fetchImpl = globalThis.fetch,
   cryptoImpl = globalThis.crypto
 } = {}) {
-  const endpoint = String(baseUrl || "").replace(/\\/+$/, "");
+  const endpoint = String(baseUrl || "").replace(/\/+$/, "");
   if (!endpoint || !/^https:\/\//i.test(endpoint)) throw new TypeError("Se requiere una URL HTTPS del Worker.");
   if (!storage || typeof storage.getItem !== "function" || typeof storage.setItem !== "function") {
     throw new TypeError("El almacenamiento local de credenciales no está disponible.");
