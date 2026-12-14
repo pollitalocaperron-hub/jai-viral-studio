@@ -2266,8 +2266,10 @@ async function getJaiProductionOrchestrator(){
    const remoteClient=await getJaiRemoteRecoveryClient();
    if(remoteClient){
     const topic=String(state.context?.topic||freshSnapshot?.topic||currentTopic||"").trim();
+    /* Create the production row before writing its artifact rows. */
+    await remoteClient.save(state);
     const projectSnapshot=freshSnapshot?await remoteClient.saveProject(topic,freshSnapshot):null;
-    await remoteClient.save({...state,...(projectSnapshot?{projectSnapshot}:{})});
+    if(projectSnapshot)await remoteClient.save({...state,projectSnapshot});
    }
    if(state.completed.includes("render")&&jaiRenderedVideoBlob)await writeJaiRecoveryKey("latest-render",{topic:currentTopic,savedAt:Date.now(),filename:$("downloadVideo").download,blob:jaiRenderedVideoBlob});
   }
