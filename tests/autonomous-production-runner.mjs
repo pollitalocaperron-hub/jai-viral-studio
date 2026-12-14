@@ -11,14 +11,17 @@ const productionId = String(process.env.JAI_PRODUCTION_ID || "").trim();
 const runnerSecret = String(process.env.JAI_RUNNER_CALLBACK_SECRET || "").trim();
 const worker = String(process.env.JAI_REMOTE_WORKER_URL || "https://jai-viral-studio-api-dev.cesarjulio21hdz.workers.dev").replace(/\/+$/, "");
 const outputDir = path.resolve("artifacts/autonomous-production");
-if (!preview.startsWith("https://") || bypass.length < 16 || !topic) {
-  throw new Error("Faltan JAI_PREVIEW_URL, VERCEL_AUTOMATION_BYPASS_SECRET o JAI_PRODUCTION_TOPIC.");
+if (!preview.startsWith("https://") || bypass.length < 16 || !topic || !/^[A-Za-z0-9_-]{8,100}$/.test(productionId) || !/^[a-fA-F0-9]{64}$/.test(runnerSecret)) {
+  throw new Error("Faltan URL/credencial de Preview, tema, ID de producción o secreto de runner de 64 caracteres hexadecimales.");
 }
 fs.mkdirSync(outputDir, { recursive: true });
 const browser = await chromium.launch({ headless: true, channel: "chrome", args: ["--no-sandbox"] });
 try {
   const context = await browser.newContext({ acceptDownloads: true });
   const page = await context.newPage();
+  await page.addInitScript(({ topicName, id, token }) => {
+    localStorage.setItem("jai.remote-production.v1:" + topicName, JSON.stringify({ id, token }));
+  }, { topicName: topic, id: productionId, token: runnerSecret });
   const previewOrigin = new URL(preview).origin;
   await page.route("**/*", route => {
     if (new URL(route.request().url()).origin === previewOrigin) {
