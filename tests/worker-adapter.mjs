@@ -46,6 +46,40 @@ const preflight = await handleRequest(new Request("https://jai-api.example/api/g
 assert.equal(preflight.status, 204);
 assert.equal(preflight.headers.get("Access-Control-Allow-Origin"), ALLOWED_ORIGIN);
 
+const triggerPreflight = await handleRequest(new Request("https://jai-api.example/api/productions/trigger", {
+  method: "OPTIONS", headers: { Origin: ALLOWED_ORIGIN, "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "authorization,content-type" }
+}), env);
+assert.equal(triggerPreflight.status, 204);
+assert.match(triggerPreflight.headers.get("Access-Control-Allow-Headers") || "", /Authorization/i);
+const triggerUnavailable = await handleRequest(new Request("https://jai-api.example/api/productions/trigger", {
+  method: "POST", headers: { ...headers, Authorization: "Bearer " + "x".repeat(40) }, body: JSON.stringify({ topic: "Tema autónomo" })
+}), env);
+assert.equal(triggerUnavailable.status, 401, "Trigger must fail closed without its independent authorization secret.");
+const triggerUnauthorized = await handleRequest(new Request("https://jai-api.example/api/productions/trigger", {
+  method: "POST", headers: { ...headers, Authorization: "Bearer " + "x".repeat(40) }, body: JSON.stringify({ topic: "Tema autónomo" })
+}), { ...env, JAI_AUTOMATION_TRIGGER_SECRET: "s".repeat(40), GITHUB_ACTIONS_TOKEN: "g".repeat(40) });
+assert.equal(triggerUnauthorized.status, 401);
+const triggerMissingGithub = await handleRequest(new Request("https://jai-api.example/api/productions/trigger", {
+  method: "POST", headers: { ...headers, Authorization: "Bearer " + "s".repeat(40) }, body: JSON.stringify({ topic: "Tema autónomo" })
+}), { ...env, JAI_AUTOMATION_TRIGGER_SECRET: "s".repeat(40) });
+assert.equal(triggerMissingGithub.status, 503);
+assert.equal((await triggerMissingGithub.json()).diagnosticCode, "AUTOMATION_TRIGGER_UNAVAILABLE");
+const savedFetchForTrigger = globalThis.fetch;
+let dispatchCapture = null;
+globalThis.fetch = async (url, init) => {
+  dispatchCapture = { url: String(url), headers: init.headers, body: JSON.parse(init.body) };
+  return new Response(null, { status: 204 });
+};
+const triggerAccepted = await handleRequest(new Request("https://jai-api.example/api/productions/trigger", {
+  method: "POST", headers: { ...headers, Authorization: "Bearer " + "s".repeat(40) }, body: JSON.stringify({ topic: "Tema autónomo" })
+}), { ...env, JAI_AUTOMATION_TRIGGER_SECRET: "s".repeat(40), GITHUB_ACTIONS_TOKEN: "g".repeat(40) });
+globalThis.fetch = savedFetchForTrigger;
+assert.equal(triggerAccepted.status, 202);
+assert.equal(dispatchCapture.url, "https://api.github.com/repos/pollitalocaperron-hub/jai-viral-studio/actions/workflows/autonomous-production-runner.yml/dispatches");
+assert.equal(dispatchCapture.body.ref, "jai/build-production-checkpoint-recovery");
+assert.equal(dispatchCapture.body.inputs.topic, "Tema autónomo");
+assert.equal(dispatchCapture.headers.Authorization, "Bearer " + "g".repeat(40));
+
 const unknown = await handleRequest(new Request("https://jai-api.example/api/not-real"), env);
 assert.equal(unknown.status, 404);
 assert.equal((await unknown.json()).diagnosticCode, "ROUTE_NOT_FOUND");
