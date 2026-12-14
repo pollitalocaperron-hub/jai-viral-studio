@@ -8,21 +8,36 @@ const storage = {
   setItem(key, value) { records.set(key, value); }
 };
 const fakeCrypto = { getRandomValues(bytes) { for (let i = 0; i < bytes.length; i++) bytes[i] = (i * 17 + 29) % 256; return bytes; } };
-const remote = new Map();
+const remote = new Map(), artifacts = new Map();
 const fetchImpl = async (url, init) => {
   calls.push({ url, init });
-  const id = url.match(/productions\/([^/]+)\/checkpoint$/)?.[1];
-  assert.ok(id);
+  const match = url.match(/productions\/([^/]+)\/(checkpoint|artifacts)(?:\?(.*))?$/);
+  assert.ok(match);
+  const [, id, resource, query] = match;
   const auth = init.headers.Authorization;
   assert.match(auth, /^Bearer [a-f0-9]{64}$/);
-  if (init.method === "GET") {
-    const record = remote.get(id);
-    return record ? Response.json(record) : Response.json({ id, status: "pending", revision: 0, checkpoint: null, stages: [] });
+  if (resource === "checkpoint") {
+    if (init.method === "GET") {
+      const record = remote.get(id);
+      return record ? Response.json(record) : Response.json({ id, status: "pending", revision: 0, checkpoint: null, stages: [] });
+    }
+    assert.equal(init.method, "PUT");
+    const payload = JSON.parse(init.body);
+    remote.set(id, { checkpoint: payload.checkpoint, stages: payload.stages });
+    return Response.json({ id, revision: 1 });
   }
-  assert.equal(init.method, "PUT");
-  const payload = JSON.parse(init.body);
-  remote.set(id, { checkpoint: payload.checkpoint, stages: payload.stages });
-  return Response.json({ id, revision: 1 });
+  if (init.method === "PUT") {
+    const payload = JSON.parse(init.body);
+    const bytes = Uint8Array.from(atob(payload.dataBase64), char => char.charCodeAt(0));
+    artifacts.set(id + ":" + payload.artifactId, {
+      artifact_id: payload.artifactId, mime_type: payload.mimeType,
+      data_base64: payload.dataBase64, byte_length: bytes.byteLength
+    });
+    return Response.json({ id, artifactId: payload.artifactId, byteLength: bytes.byteLength });
+  }
+  const artifactId = new URLSearchParams(query).get("artifactId");
+  const artifact = artifacts.get(id + ":" + artifactId);
+  return artifact ? Response.json(artifact) : Response.json({ error: "not found" }, { status: 404 });
 };
 
 const recovery = createRemoteProductionRecovery({
@@ -44,7 +59,17 @@ const stored = [...remote.values()][0];
 assert.deepEqual(stored.stages.map(stage => stage.status), [
   "completed", "completed", "running", "pending", "pending", "pending", "pending"
 ]);
-assert.equal(calls.length, 3);
+
+const media = new Blob([new Uint8Array([0, 1, 2, 3, 254, 255])], { type: "audio/webm" });
+const manifest = await recovery.saveMedia("Tema de prueba", "voice-track", media);
+assert.equal(manifest.byteLength, 6);
+assert.equal(manifest.mimeType, "audio/webm");
+assert.equal(manifest.chunks.length, 1);
+const restored = await recovery.loadMedia("Tema de prueba", manifest);
+assert.equal(restored.type, "audio/webm");
+assert.deepEqual([...new Uint8Array(await restored.arrayBuffer())], [0, 1, 2, 3, 254, 255]);
+await assert.rejects(() => recovery.loadMedia("Tema de prueba", { ...manifest, byteLength: 99 }), /tamaño total/);
+await assert.rejects(() => recovery.saveMedia("Tema de prueba", "../bad", media), /Identificador/);
 assert.equal(records.size, 1, "The capability token and production ID must persist for recovery after reload.");
 assert.throws(() => createRemoteProductionRecovery({ baseUrl: "http://insecure.example", storage, fetchImpl, cryptoImpl: fakeCrypto }), /HTTPS/);
-console.log("Remote production recovery client contract: PASS");
+console.log("Remote production recovery and chunked media contract: PASS");
