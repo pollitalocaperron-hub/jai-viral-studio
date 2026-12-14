@@ -6,7 +6,7 @@
   "compatibility_flags": ["nodejs_compat", "nodejs_compat_populate_process_env"],
   "workers_dev": true,
   "vars": {
-    "ALLOWED_ORIGIN": "https://pollitalocaperron-hub.github.io"
+    "ALLOWED_ORIGIN": "https://pollitalocaperron-hub.github.io,https://jai-viral-studio-git-jai-build-production-check-744557-jai-cc19.vercel.app"
   },
   "durable_objects": {
     "bindings": [
