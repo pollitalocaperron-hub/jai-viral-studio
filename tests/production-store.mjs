@@ -34,7 +34,12 @@ const auth = { Authorization: "Bearer " + token, "Content-Type": "application/js
 const url = "https://store.internal/production_123/checkpoint";
 
 let response = await store.fetch(new Request(url, { method: "GET", headers: auth }));
-assert.equal(response.status, 404, "A missing production must not be readable.");
+assert.equal(response.status, 200, "A first-load checkpoint lookup must return an explicit empty state.");
+const empty = await response.json();
+assert.equal(empty.id, "production_123");
+assert.equal(empty.checkpoint, null);
+assert.deepEqual(empty.stages, []);
+assert.equal(empty.revision, 0);
 
 response = await store.fetch(new Request(url, { method: "PUT", headers: auth, body: JSON.stringify({
   status: "pending", checkpoint: { currentStage: "director", cursor: 4 },
