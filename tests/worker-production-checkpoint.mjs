@@ -17,7 +17,7 @@ const namespace = {
         stored = await request.json();
         return Response.json({ id, revision: 1 });
       }
-      if (!stored) return Response.json({ error: "missing" }, { status: 404 });
+      if (!stored) return Response.json({ id, status: "pending", revision: 0, checkpoint: null, stages: [] });
       return Response.json({ id, checkpoint: stored.checkpoint, stages: stored.stages });
     } };
   }
