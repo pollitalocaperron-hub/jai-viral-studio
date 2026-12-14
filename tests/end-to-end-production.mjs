@@ -513,6 +513,9 @@ try {
     await deleteJaiRecoveryKey("latest-production-run");
   });
   await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator("#topic").fill("Cómo se transforma el chocolate al calentarse");
+  await page.waitForFunction(() => typeof projectRecoveryInProgress !== "undefined" && !projectRecoveryInProgress, null, { timeout: 15000 });
+  await page.evaluate(async () => { await restoreJaiRecovery(); });
   await page.waitForFunction(() => (document.querySelector("#status")?.textContent || "").includes("recuperó tu último proyecto"), null, { timeout: 20000 });
   const remoteRebuild = await page.evaluate(() => ({
     topic: currentTopic,
