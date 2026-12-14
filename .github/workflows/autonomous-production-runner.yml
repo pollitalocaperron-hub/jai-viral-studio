@@ -1,19 +1,14 @@
 name: J.A.I. autonomous production runner (Preview only)
 
 on:
-  workflow_dispatch:
-    inputs:
-      topic:
-        description: Production topic to create or resume
-        required: true
-        type: string
-      production_id:
-        description: Existing remote production identity created by the Worker
-        required: true
-        type: string
+  push:
+    branches:
+      - jai/build-production-checkpoint-recovery
+    paths:
+      - ".jai-runner-queue/**"
 
 permissions:
-  contents: read
+  contents: write
   actions: read
 
 concurrency:
@@ -24,13 +19,6 @@ jobs:
   autonomous-production:
     runs-on: ubuntu-24.04
     timeout-minutes: 360
-    env:
-      JAI_PREVIEW_URL: https://jai-viral-studio-git-jai-build-production-check-744557-jai-cc19.vercel.app
-      JAI_PRODUCTION_TOPIC: ${{ inputs.topic }}
-      JAI_PRODUCTION_ID: ${{ inputs.production_id }}
-      JAI_RUNNER_CALLBACK_SECRET: ${{ secrets.JAI_RUNNER_CALLBACK_SECRET }}
-      JAI_REMOTE_WORKER_URL: https://jai-viral-studio-api-dev.cesarjulio21hdz.workers.dev
-      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,7 +26,27 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Read the exact production request committed by the Worker
+        id: payload
+        run: |
+          set -euo pipefail
+          FILE="$(find .jai-runner-queue -maxdepth 1 -type f -name '*.json' | sort | tail -n 1)"
+          test -n "$FILE"
+          node --input-type=module - "$FILE" <<'NODE'
+          import fs from "node:fs";
+          const file=process.argv[2];
+          const payload=JSON.parse(fs.readFileSync(file,"utf8"));
+          if(typeof payload.topic!=="string"||!payload.topic.trim()||typeof payload.productionId!=="string"||! /^[A-Za-z0-9_-]{8,100}$/.test(payload.productionId)) throw new Error("Invalid autonomous runner queue payload.");
+          fs.appendFileSync(process.env.GITHUB_OUTPUT,"topic="+payload.topic.trim().replace(/\n/g," ")+"\nproduction_id="+payload.productionId+"\nqueue_file="+file+"\n");
+          NODE
       - name: Install project and browser dependencies
+        env:
+          JAI_PREVIEW_URL: https://jai-viral-studio-git-jai-build-production-check-744557-jai-cc19.vercel.app
+          JAI_PRODUCTION_TOPIC: ${{ steps.payload.outputs.topic }}
+          JAI_PRODUCTION_ID: ${{ steps.payload.outputs.production_id }}
+          JAI_REMOTE_WORKER_URL: https://jai-viral-studio-api-dev.cesarjulio21hdz.workers.dev
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+          JAI_RUNNER_CALLBACK_SECRET: ${{ secrets.JAI_RUNNER_CALLBACK_SECRET }}
         run: |
           npm install --no-audit --no-fund
           npx playwright install --with-deps chromium
@@ -53,6 +61,13 @@ jobs:
           google-chrome --version
           google-chrome --headless --no-sandbox --disable-gpu --dump-dom 'data:text/html,<video id="v"></video><script>document.title=document.querySelector("video").canPlayType("video/mp4; codecs=\\"avc1.42E01E, mp4a.40.2\\"")||"NO_H264_AAC"</script>' | grep -q '<title>probably</title>\|<title>maybe</title>'
       - name: Run the seven-stage production outside the user's browser
+        env:
+          JAI_PREVIEW_URL: https://jai-viral-studio-git-jai-build-production-check-744557-jai-cc19.vercel.app
+          JAI_PRODUCTION_TOPIC: ${{ steps.payload.outputs.topic }}
+          JAI_PRODUCTION_ID: ${{ steps.payload.outputs.production_id }}
+          JAI_REMOTE_WORKER_URL: https://jai-viral-studio-api-dev.cesarjulio21hdz.workers.dev
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+          JAI_RUNNER_CALLBACK_SECRET: ${{ secrets.JAI_RUNNER_CALLBACK_SECRET }}
         run: node tests/autonomous-production-runner.mjs
       - name: Preserve MP4 and independent remote verification evidence
         if: always()
@@ -62,3 +77,14 @@ jobs:
           path: artifacts/autonomous-production/
           if-no-files-found: warn
           retention-days: 7
+      - name: Remove the one-time runner queue record
+        if: always() && steps.payload.outputs.queue_file != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          QUEUE_FILE: ${{ steps.payload.outputs.queue_file }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -- "$QUEUE_FILE"
+          git commit -m "[skip ci] Clean completed J.A.I. runner queue record"
+          git push origin jai/build-production-checkpoint-recovery
