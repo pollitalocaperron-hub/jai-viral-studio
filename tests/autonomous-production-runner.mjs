@@ -7,6 +7,8 @@ import ffprobeStatic from "ffprobe-static";
 const preview = String(process.env.JAI_PREVIEW_URL || "").replace(/\/+$/, "");
 const bypass = String(process.env.VERCEL_AUTOMATION_BYPASS_SECRET || "");
 const topic = String(process.env.JAI_PRODUCTION_TOPIC || "").trim();
+const productionId = String(process.env.JAI_PRODUCTION_ID || "").trim();
+const runnerSecret = String(process.env.JAI_RUNNER_CALLBACK_SECRET || "").trim();
 const worker = String(process.env.JAI_REMOTE_WORKER_URL || "https://jai-viral-studio-api-dev.cesarjulio21hdz.workers.dev").replace(/\/+$/, "");
 const outputDir = path.resolve("artifacts/autonomous-production");
 if (!preview.startsWith("https://") || bypass.length < 16 || !topic) {
@@ -55,7 +57,7 @@ try {
     }
     return null;
   }, topic);
-  assert.ok(credentials?.id && credentials?.token, "The runner must retain the remote production capability.");
+  assert.equal(credentials?.id, productionId, "The runner must use the production identity created by the Worker trigger.");\n  assert.equal(credentials?.token, runnerSecret, "The runner must use the protected callback capability, never a browser-generated token.");
   const downloadPromise = page.waitForEvent("download", { timeout: 60000 });
   await page.locator("#downloadVideo").click();
   const download = await downloadPromise;
