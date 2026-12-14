@@ -190,21 +190,32 @@ export async function handleRequest(request, env = {}) {
     headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
     if (request.method !== "POST") return jsonError(request, env, 405, "Método no permitido.", "METHOD_NOT_ALLOWED");
-    const expected = String(env.JAI_AUTOMATION_TRIGGER_SECRET || "");
-    const supplied = request.headers.get("Authorization")?.replace(/^Bearer\s+/i, "") || "";
-    if (expected.length < 32 || supplied.length !== expected.length || supplied !== expected) {
-      return jsonError(request, env, 401, "La activación autónoma no está autorizada.", "AUTOMATION_TRIGGER_UNAUTHORIZED");
+    const supplied = request.headers.get("Authorization")?.replace(/^Bearer\\s+/i, "") || "";
+    if (!/^[A-Za-z0-9_-]{32,160}$/.test(supplied)) {
+      return jsonError(request, env, 401, "La producción no está autorizada para activar el runner.", "AUTOMATION_TRIGGER_UNAUTHORIZED");
     }
     const githubToken = String(env.GITHUB_ACTIONS_TOKEN || "");
-    if (githubToken.length < 40) {
-      return jsonError(request, env, 503, "La credencial limitada de GitHub Actions no está configurada.", "AUTOMATION_TRIGGER_UNAVAILABLE");
+    const runnerSecret = String(env.JAI_RUNNER_CALLBACK_SECRET || "");
+    if (githubToken.length < 40 || runnerSecret.length < 32) {
+      return jsonError(request, env, 503, "Faltan las credenciales protegidas para activar y autorizar el runner.", "AUTOMATION_TRIGGER_UNAVAILABLE");
     }
+    if (!env.PRODUCTION_STORE) return jsonError(request, env, 503, "El almacenamiento remoto no está enlazado.", "PRODUCTION_STORE_UNAVAILABLE");
     let body;
     try { body = await readBoundedJson(request, 4096); }
     catch { return jsonError(request, env, 400, "Solicitud JSON no válida o demasiado grande.", "INVALID_TRIGGER_REQUEST"); }
     const topic = typeof body?.topic === "string" ? body.topic.trim() : "";
-    if (!topic || topic.length > 300) return jsonError(request, env, 400, "El tema debe contener entre 1 y 300 caracteres.", "INVALID_PRODUCTION_TOPIC");
+    const productionId = String(body?.productionId || "");
+    if (!topic || topic.length > 300 || !/^[A-Za-z0-9_-]{8,100}$/.test(productionId)) {
+      return jsonError(request, env, 400, "Tema o identificador de producción no válido.", "INVALID_PRODUCTION_TRIGGER");
+    }
     try {
+      const stub = env.PRODUCTION_STORE.get(env.PRODUCTION_STORE.idFromName(productionId));
+      const authorized = await stub.fetch("https://production-store.internal/" + productionId + "/checkpoint", {
+        headers: { Authorization: "Bearer " + supplied }
+      });
+      if (!authorized.ok || !(await authorized.json()).checkpoint) {
+        return jsonError(request, env, 403, "La credencial no corresponde a una producción guardada.", "PRODUCTION_TRIGGER_FORBIDDEN");
+      }
       const response = await fetch("https://api.github.com/repos/pollitalocaperron-hub/jai-viral-studio/actions/workflows/autonomous-production-runner.yml/dispatches", {
         method: "POST",
         headers: {
@@ -214,18 +225,18 @@ export async function handleRequest(request, env = {}) {
           "Content-Type": "application/json",
           "User-Agent": "JAI-Autonomous-Production-Worker"
         },
-        body: JSON.stringify({ ref: "jai/build-production-checkpoint-recovery", inputs: { topic } })
+        body: JSON.stringify({ ref: "jai/build-production-checkpoint-recovery", inputs: { topic, production_id: productionId } })
       });
       if (response.status !== 204) {
         console.error("[JAI][Automation trigger] GitHub dispatch rejected:", response.status);
         return jsonError(request, env, 502, "GitHub Actions rechazó la activación autónoma.", "GITHUB_DISPATCH_FAILED", { upstreamStatus: response.status });
       }
-      return new Response(JSON.stringify({ accepted: true, workflow: "autonomous-production-runner.yml", topic }), {
+      return new Response(JSON.stringify({ accepted: true, workflow: "autonomous-production-runner.yml", topic, productionId }), {
         status: 202, headers: new Headers([...headers, ["Content-Type", "application/json; charset=utf-8"], ["Cache-Control", "no-store"]])
       });
     } catch (error) {
-      console.error("[JAI][Automation trigger] GitHub unavailable:", error?.name || "Error");
-      return jsonError(request, env, 502, "No se pudo contactar con GitHub Actions.", "GITHUB_DISPATCH_UNAVAILABLE");
+      console.error("[JAI][Automation trigger] dispatch failed:", error?.name || "Error");
+      return jsonError(request, env, 502, "No se pudo validar o activar GitHub Actions.", "GITHUB_DISPATCH_UNAVAILABLE");
     }
   }
 
@@ -248,7 +259,14 @@ export async function handleRequest(request, env = {}) {
     const declaredLength = Number(request.headers.get("Content-Length") || 0);
     if (declaredLength > 6 * 1024 * 1024) return jsonError(request, env, 413, "La solicitud supera 6 MB.", "REQUEST_TOO_LARGE");
     const stub = env.PRODUCTION_STORE.get(env.PRODUCTION_STORE.idFromName(productionMatch[1]));
-    const stored = await stub.fetch(new Request("https://production-store.internal/" + productionMatch[1] + "/" + productionMatch[2] + url.search, request));
+    let forwarded = new Request("https://production-store.internal/" + productionMatch[1] + "/" + productionMatch[2] + url.search, request);
+    const bearer = request.headers.get("Authorization")?.replace(/^Bearer\\s+/i, "") || "";
+    if (env.JAI_RUNNER_CALLBACK_SECRET && bearer === env.JAI_RUNNER_CALLBACK_SECRET) {
+      const internalHeaders = new Headers(forwarded.headers);
+      internalHeaders.set("X-JAI-Worker-Internal", String(env.JAI_RUNNER_CALLBACK_SECRET));
+      forwarded = new Request(forwarded, { headers: internalHeaders });
+    }
+    const stored = await stub.fetch(forwarded);
     const headers = new Headers(stored.headers);
     for (const [key, value] of corsHeaders(request, env)) headers.set(key, value);
     return new Response(stored.body, { status: stored.status, headers });
