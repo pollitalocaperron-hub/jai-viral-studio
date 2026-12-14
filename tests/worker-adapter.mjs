@@ -93,7 +93,7 @@ assert.equal(triggerAccepted.status, 202);
 assert.equal(dispatchCapture.url.startsWith("https://api.github.com/repos/pollitalocaperron-hub/jai-viral-studio/contents/.jai-runner-queue/jai_test-production-0001-"), true);
 assert.ok(dispatchCapture.url.endsWith(".json"));
 assert.equal(dispatchCapture.body.branch, "jai/build-production-checkpoint-recovery");
-assert.equal(dispatchCapture.body.message, "[JAI-AUTONOMOUS-RUNNER] jai_test-production-0001");
+assert.equal(dispatchCapture.body.message, "[JAI-AUTONOMOUS-RUNNER] " + dispatchCapture.url.split("/contents/")[1]);
 const queuedPayload = JSON.parse(Buffer.from(dispatchCapture.body.content, "base64").toString("utf8"));
 assert.equal(queuedPayload.topic, "Tema autónomo");
 assert.equal(queuedPayload.productionId, "jai_test-production-0001");
