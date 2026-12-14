@@ -60,7 +60,8 @@ try {
     }
     return null;
   }, topic);
-  assert.equal(credentials?.id, productionId, "The runner must use the production identity created by the Worker trigger.");\n  assert.equal(credentials?.token, runnerSecret, "The runner must use the protected callback capability, never a browser-generated token.");
+  assert.equal(credentials?.id, productionId, "The runner must use the production identity created by the Worker trigger.");
+  assert.equal(credentials?.token, runnerSecret, "The runner must use the protected callback capability, never a browser-generated token.");
   const downloadPromise = page.waitForEvent("download", { timeout: 60000 });
   await page.locator("#downloadVideo").click();
   const download = await downloadPromise;
