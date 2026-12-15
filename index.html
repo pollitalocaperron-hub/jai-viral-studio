@@ -417,7 +417,22 @@ async function restoreJaiRecovery(){
    $("downloadNarration").href=kokoroAudioUrl;
    $("downloadNarration").hidden=false;
   }
-  const savedRender=await readJaiRecovery("latest-render");
+  let savedRender=await readJaiRecovery("latest-render");
+  if((!savedRender?.blob||savedRender.topic!==snapshot.topic)&&snapshot.productionRun?.remoteRender){
+   try{
+    const remoteClient=await getJaiRemoteRecoveryClient();
+    if(remoteClient){
+     const remoteBlob=await remoteClient.loadMedia(snapshot.topic,snapshot.productionRun.remoteRender);
+     if(remoteBlob.type.startsWith("video/mp4")){
+      savedRender={topic:snapshot.topic,filename:"jai-viral-studio.mp4",blob:remoteBlob,savedAt:Date.now(),remote:true};
+      await writeJaiRecoveryKey("latest-render",savedRender);
+     }
+    }
+   }catch(remoteRenderError){
+    console.warn("[JAI] No se pudo recuperar el MP4 remoto:",remoteRenderError?.message||remoteRenderError);
+    $("renderStatus").textContent="El proyecto se recuperó, pero el MP4 remoto no pudo descargarse: "+(remoteRenderError?.message||"error de almacenamiento")+".";
+   }
+  }
   if(savedRender?.topic===snapshot.topic&&savedRender.blob instanceof Blob&&savedRender.blob.type.startsWith("video/mp4")){
    jaiRenderedVideoBlob=savedRender.blob;
    const oldUrl=$("downloadVideo").dataset.objectUrl;if(oldUrl)URL.revokeObjectURL(oldUrl);
