@@ -497,10 +497,18 @@ try {
     const manifest = await client.saveMedia(currentTopic, "render-mp4", saved.blob);
     const checkpoint = await client.load(currentTopic);
     await client.save({ ...checkpoint, remoteRender: manifest });
+    const roundTrip = await client.loadMedia(currentTopic, manifest);
+    if (roundTrip.size !== saved.blob.size || roundTrip.type !== saved.blob.type) {
+      throw new Error("Remote MP4 artifact round-trip mismatch: " + JSON.stringify({ expectedSize: saved.blob.size, actualSize: roundTrip.size, expectedType: saved.blob.type, actualType: roundTrip.type }));
+    }
     await deleteJaiRecoveryKey("latest-render");
-    return manifest;
+    return { ...manifest, verifiedByteLength: roundTrip.size, verifiedMimeType: roundTrip.type };
   });
   assert.ok(remoteRenderManifest.chunks.length > 0, "The real MP4 must be uploaded to remote artifact storage before browser reload.");
+  const remoteRenderCheckpoint = [...remoteCheckpointRecords.values()].find(record => record.checkpoint?.remoteRender?.mediaId === remoteRenderManifest.mediaId);
+  assert.ok(remoteRenderCheckpoint, "The remote checkpoint must retain the MP4 manifest after upload.");
+  assert.equal(remoteRenderManifest.verifiedByteLength, remoteRenderManifest.byteLength, "The remote MP4 must survive an exact binary round-trip.");
+  assert.equal(remoteRenderManifest.verifiedMimeType, "video/mp4");
   const preReloadRemote = [...remoteCheckpointRecords.values()][0];
   assert.ok(preReloadRemote?.checkpoint?.projectSnapshot?.data?.story?.length, "Remote checkpoint must contain the full project snapshot.");
   assert.ok(preReloadRemote.checkpoint.projectSnapshot.remoteMedia?.audio, "Remote project snapshot must contain the narration manifest.");
