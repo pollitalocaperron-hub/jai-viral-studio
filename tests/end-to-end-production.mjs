@@ -222,7 +222,9 @@ try {
     window.jaiForcedWebmFallbackTest = true;
   });
   const errors = [];
+  const consoleErrors = [];
   page.on("pageerror", error => errors.push("pageerror: " + error.message));
+  page.on("console", message => { if (message.type() === "error" || message.type() === "warning") consoleErrors.push(message.type() + ": " + message.text()); });
   page.on("response", response => { if (response.status() >= 400) errors.push("http: " + response.status() + " " + response.url()); });
   page.on("console", message => { if (message.type() === "error") errors.push("console: " + message.text() + (message.location()?.url ? " @ " + message.location().url : "")); });
   page.on("requestfailed", request => {
@@ -519,7 +521,22 @@ try {
   const recoveryStatus = await page.locator("#status").innerText();
   const recoveryDiagnostics = await page.evaluate(async () => { const saved=await readJaiRecovery("latest-render"); return {topic:document.querySelector("#topic")?.value||"",status:document.querySelector("#status")?.textContent||"",autosave:document.querySelector("#autosaveStatus")?.textContent||"",renderKey:!!saved,renderMime:saved?.blob?.type||null,renderSize:saved?.blob?.size||0,downloadVisible:!!document.querySelector("#downloadVideo")&&!document.querySelector("#downloadVideo").hidden}; });
   assert.match(recoveryStatus,/J\.A\.I\. recuperó tu último proyecto/i,"The app must restore the complete project after reload; diagnostics: "+JSON.stringify(recoveryDiagnostics)+"; page errors: "+JSON.stringify(errors.slice(-10)));
-  await page.waitForFunction(() => { const link=document.querySelector("#downloadVideo"); return !!link&&!link.hidden&&/^blob:/.test(link.href); }, null, { timeout: 15000 });
+  const remoteMp4Diagnostics = await page.evaluate(async () => {
+    try {
+      const client = await getJaiRemoteRecoveryClient();
+      const remote = await client.load(currentTopic || document.querySelector("#topic")?.value || "");
+      if (!remote?.remoteRender) return { topic: currentTopic, checkpointFound: !!remote, remoteRender: false };
+      const blob = await client.loadMedia(currentTopic, remote.remoteRender);
+      return { topic: currentTopic, checkpointFound: true, remoteRender: true, mediaSize: blob.size, mediaType: blob.type };
+    } catch (error) {
+      return { topic: currentTopic, error: error?.message || String(error), code: error?.code || null };
+    }
+  });
+  try {
+    await page.waitForFunction(() => { const link=document.querySelector("#downloadVideo"); return !!link&&!link.hidden&&/^blob:/.test(link.href); }, null, { timeout: 15000 });
+  } catch (error) {
+    throw new Error("Remote MP4 was not attached to the download UI after recovery. Diagnostics=" + JSON.stringify({ recoveryDiagnostics, remoteMp4Diagnostics, consoleErrors: consoleErrors.slice(-20), pageErrors: errors.slice(-10) }) + "; " + error.message);
+  }
   const restoredVideo = await page.locator("#downloadVideo").evaluate(async link => { const blob=await (await fetch(link.href)).blob(); return {type:blob.type,size:blob.size}; });
   assert.equal(restoredVideo.type.startsWith("video/mp4"),true,"A technically approved MP4 must survive page reload in local recovery");
   assert.ok(restoredVideo.size>20000,"Recovered MP4 must retain its actual binary data");
