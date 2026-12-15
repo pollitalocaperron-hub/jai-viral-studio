@@ -2312,8 +2312,8 @@ async function getJaiProductionOrchestrator(){
     /* Create the production row before writing any media artifacts. Preserve
        existing remote manifests on every later checkpoint so stage updates
        cannot erase an already uploaded MP4. */
-    await remoteClient.save(state);
     const priorRemote=await remoteClient.load(topic);
+    await remoteClient.save(state);
     const projectSnapshot=freshSnapshot?await remoteClient.saveProject(topic,freshSnapshot):(priorRemote?.projectSnapshot||null);
     let remoteRender=state.remoteRender||priorRemote?.remoteRender||null;
     if(state.completed.includes("render")&&jaiRenderedVideoBlob){
