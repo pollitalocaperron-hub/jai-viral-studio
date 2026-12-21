@@ -39,7 +39,7 @@ jobs:
           const file=process.argv[2];
           const payload=JSON.parse(fs.readFileSync(file,"utf8"));
           if(typeof payload.topic!=="string"||!payload.topic.trim()||typeof payload.productionId!=="string"||! /^[A-Za-z0-9_-]{8,100}$/.test(payload.productionId)) throw new Error("Invalid autonomous runner queue payload.");
-          fs.appendFileSync(process.env.GITHUB_OUTPUT,"topic="+payload.topic.trim().replace(/\n/g," ")+"\nproduction_id="+payload.productionId+"\nqueue_file="+file+"\n");
+          fs.appendFileSync(process.env.GITHUB_OUTPUT,"topic="+payload.topic.trim().replace(/[\r\n]/g," ")+"\nproduction_id="+payload.productionId+"\nqueue_file="+file+"\n");
           NODE
       - name: Validate runner secrets before downloading browser dependencies
         env:
