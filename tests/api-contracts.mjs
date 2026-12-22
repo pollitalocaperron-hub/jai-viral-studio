@@ -361,11 +361,11 @@ try {
 
     const overlappingMotionPlan = res.body.shots.map((shot, index) => index === 0 ? ({
       ...shot,
-      animation_steps: shot.animation_steps.map((step, stepIndex) => stepIndex === 0
-        ? { ...step, end_progress: 0.65 }
-        : stepIndex === 1
-          ? { ...step, target_id: "arm", start_progress: 0.6, end_progress: 1 }
-          : step)
+      animation_steps: [
+        { ...shot.animation_steps[0], end_progress: 0.65 },
+        shot.animation_steps[1],
+        { ...shot.animation_steps[0], start_progress: 0.6, end_progress: 1 }
+      ]
     }) : shot);
     const overlappingMotionResponse = mockResponse();
     await directScenesHandler({ method: "POST", body: {
@@ -378,9 +378,13 @@ try {
 
     const jumpingMotionPlan = res.body.shots.map((shot, index) => index === 0 ? ({
       ...shot,
-      animation_steps: shot.animation_steps.map((step, stepIndex) => stepIndex === 1
-        ? { ...step, target_id: "arm", start_progress: 0.65, end_progress: 1 }
-        : stepIndex === 0 ? { ...step, end_progress: 0.65 } : step)
+      animation_steps: [
+        { ...shot.animation_steps[0], end_progress: 0.65 },
+        shot.animation_steps[1],
+        { ...shot.animation_steps[0], start_progress: 0.65, end_progress: 1,
+          from_transform: { x: 0, y: 0, rotation: 0, scale: 1, opacity: 1 },
+          to_transform: { x: 30, y: 0, rotation: 0, scale: 1, opacity: 1 } }
+      ]
     }) : shot);
     const jumpingMotionResponse = mockResponse();
     await directScenesHandler({ method: "POST", body: {
