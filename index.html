@@ -622,7 +622,7 @@ async function designAnimationShots(internal=false){
    shot.animation_steps.every(step=>shot.layers.some(layer=>layer.id===step.target_id)&&step.from_transform&&step.to_transform)
   );
   if(!validShots)throw new Error("Una o más rutas vectoriales no se pueden dibujar o sus acciones no apuntan a objetos reales. Rediseña el plan; no se exportará una escena incompleta.");
-  currentVisualStyleProfileId=data.style_profile_id||"paper-craft-explainer";
+  currentVisualStyleProfileId=data.style_profile_id||"cinematic-cartoon-story";
   if(currentPlanData)currentPlanData.visual_style_profile_id=currentVisualStyleProfileId;
   currentShotPlan=data.shots;currentSceneContracts=Array.isArray(data.scene_contracts)?data.scene_contracts:[];currentCinematicReady=data.cinematic_ready===true;currentCharacterBible=Array.isArray(data.character_bible)?data.character_bible:[];currentReusableRigs=Array.isArray(data.reusable_rigs)?data.reusable_rigs:[];if(currentSeriesBible&&currentCharacterBible.length){currentSeriesBible.characters=currentCharacterBible.slice(0,30);scheduleJaiAutosave();}$("exportCharacterLayers").disabled=false;$("characterLayerExports").textContent="Piezas vectoriales listas para separar en PNG.";
   // A new direction invalidates previous previews and approvals; never reuse an audit from an older shot plan.
@@ -1238,7 +1238,7 @@ function getVectorPath(layer){
 }
 function interpolateNumber(a,b,t){return Number(a)+(Number(b)-Number(a))*t;}
 function paintReferenceBackdrop(ctx,w,h,shot){
- const profile=String(shot?.style_profile_id||"paper-craft-explainer");
+ const profile=String(shot?.style_profile_id||"cinematic-cartoon-story");
  const base=shot?.background_color||"#F2EEE4";
  ctx.save();
  if(profile==="jai-reference-motion-01"){
@@ -1575,7 +1575,7 @@ function drawVideoScene(item,index,progress,audioElapsed=0){
   drawMotionGraphics(item,index,p,audioElapsed);
  }
  const shade=ctx.createLinearGradient(0,0,0,h);shade.addColorStop(0,"rgba(2,8,18,.10)");shade.addColorStop(.68,"rgba(2,8,18,.04)");shade.addColorStop(1,"rgba(2,8,18,.72)");ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);
- const profileId=String(vectorShot?.style_profile_id||currentVisualStyleProfileId||"paper-craft-explainer");
+ const profileId=String(vectorShot?.style_profile_id||currentVisualStyleProfileId||"cinematic-cartoon-story");
  drawReferenceTitle(ctx,item.on_screen_text,w,h,profileId);
  if(Array.isArray(captionCues)&&captionCues.length){
   const subtitleTime=audioElapsed-subtitleTrackOffset;
