@@ -313,14 +313,21 @@ try {
       }
     });
     globalThis.fetch = async (url, options = {}) => {
-      assert.ok(String(url).includes("api.groq.com"));
-      const payload = JSON.parse(options.body || "{}");
-      assert.match(payload.messages?.[1]?.content || "", /path_d/);
-      return response({ choices: [{ message: { content: JSON.stringify({ shots }) } }] });
+      const target=String(url), payload=JSON.parse(options.body||"{}");
+      if(target.includes("api.groq.com")){
+        assert.match(payload.messages?.[1]?.content||"",/path_d/);
+        return response({choices:[{message:{content:JSON.stringify({shots})}}]});
+      }
+      if(target.includes("generativelanguage.googleapis.com")){
+        const repairPrompt=payload.contents?.[0]?.parts?.[0]?.text||"";
+        console.log("DIRECTOR_FIXTURE_REPAIR_DIAGNOSTIC",repairPrompt.slice(repairPrompt.indexOf("REPARACIÓN OBLIGATORIA"),repairPrompt.indexOf("JSON anterior a reparar")));
+        return response({candidates:[{content:{parts:[{text:JSON.stringify({shots})}]}}]});
+      }
+      throw new Error("Unexpected scene director request: "+target);
     };
     const res = mockResponse();
     await directScenesHandler({ method: "POST", body: { topic: "Proceso de prueba", script: "Una narración breve.", story, retention_map: [] } }, res);
-    assert.equal(res.statusCode, 200);
+    assert.equal(res.statusCode, 200, JSON.stringify(res.body));
     assert.equal(res.body.shot_count, 20, "The director must accept five continuous shots per conceptual scene");
     assert.equal(res.body.conceptual_scene_count, 4);
     assert.equal(res.body.animation_plan_validated, true);
