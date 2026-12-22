@@ -344,8 +344,11 @@ try {
 
     const oneShotPerScene = shots.filter((shot, index) => index % 5 === 0).map(shot => ({
       ...shot, start_seconds: 0, end_seconds: 4.5,
-      layers: shot.layers.map(layer => ["context", "detail", "prop"].includes(layer.id)
-        ? { ...layer, character_id: "hero", part_id: layer.id, parent_part_id: "torso" } : layer)
+      layers: shot.layers.map(layer => ({
+        ...layer, path_d: `<svg><path d="${layer.path_d}"/></svg>`,
+        ...(layer.id === "subject" ? { parent_part_id: "null" } : {}),
+        ...(["context", "detail", "prop"].includes(layer.id) ? { character_id: "hero", part_id: layer.id, parent_part_id: "torso" } : {})
+      }))
     }));
     globalThis.fetch = async () => response({ choices: [{ message: { content: JSON.stringify({ shots: oneShotPerScene }) } }] });
     const oneShotResponse = mockResponse();
@@ -357,6 +360,10 @@ try {
     assert.ok(oneShotResponse.body.shots.every(shot => shot.layers.filter(layer => ["context", "detail", "prop"].includes(layer.id)).every(layer => !layer.character_id && !layer.part_id && !layer.parent_part_id)),
       "Scene props and environments must not be misclassified as bones of the protagonist rig.");
     assert.deepEqual(oneShotResponse.body.character_bible[0].parts.map(part => part.part_id).sort(), ["arm", "head", "torso"]);
+    assert.ok(oneShotResponse.body.shots.every(shot => shot.layers.every(layer => !layer.path_d.includes("<svg") && /Z$/.test(layer.path_d))),
+      "Embedded SVG wrappers must be reduced to safe, closed path data.");
+    assert.ok(!oneShotResponse.body.shots[0].layers.find(layer => layer.id === "subject").parent_part_id,
+      "The literal null string must not become a parent bone.");
 
     // A non-quota Groq outage must route to Gemini and accept a complete, validated real-format shot payload.
     {
