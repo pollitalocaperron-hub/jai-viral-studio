@@ -216,7 +216,7 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
       if (!characterId || clean(torso.part_id, 80) !== "torso" ||
           clean(head.character_id, 80) !== characterId || clean(head.part_id, 80) !== "head" || !headParent || !characterParts.has(headParent) || headParent === "head" ||
           clean(arm.character_id, 80) !== characterId || clean(arm.part_id, 80) !== "arm" || !armParent || !characterParts.has(armParent) || armParent === "arm") {
-        return "La toma " + (index + 1) + " necesita torso, cabeza y brazo en un mismo rig, con cada parte vinculada a un padre que aparece junto al personaje en esa toma.";
+        return "La toma " + (index + 1) + " necesita torso, cabeza y brazo en un mismo rig, con cada parte vinculada a un padre válido; una pieza sin padre no aparece junto al personaje en esa toma.";
       }
     }
     if (!Array.isArray(shot.animation_steps) || shot.animation_steps.length < 2 || shot.animation_steps.length > 3) return "La toma " + (index + 1) + " necesita entre 2 y 3 acciones de animación.";
