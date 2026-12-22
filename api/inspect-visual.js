@@ -22,7 +22,7 @@ export default async function handler(req, res) {
   }
   const styleProfile = resolveVisualStyleProfile(req.body?.style_profile_id || images[0]?.style_profile_id, req.body?.topic || "", req.body?.script || "");
   const requestedStyles = [req.body?.style_profile_id, ...images.map(item => item?.style_profile_id)].filter(Boolean);
-  if (requestedStyles.some(id => id !== styleProfile.id)) return res.status(400).json({ error: "Esta producción utiliza un único estilo visual fijo. Regenera las tomas con jai-reference-motion-01." });
+  if (requestedStyles.some(id => id !== styleProfile.id)) return res.status(400).json({ error: "Esta producción utiliza un único estilo visual fijo. Regenera las tomas con cinematic-cartoon-story." });
   const totalImageChars = images.reduce((sum, item) => sum + (typeof item?.image_base64 === "string" ? item.image_base64.length : 0), 0);
   if (totalImageChars > 1100000) return res.status(413).json({ error: "Las imágenes superan 1.1 MB de datos codificados. Reduce la resolución o divide la auditoría en lotes." });
 
