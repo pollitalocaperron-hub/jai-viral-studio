@@ -22,10 +22,10 @@ const direct = readFileSync(new URL("../api/direct-scenes.js", import.meta.url),
 assert.match(direct, /function buildCharacterBible\(shots\)/);
 assert.match(direct, /const characterBible = buildCharacterBible\(normalized\)/);
 assert.match(direct, /character_bible: characterBible/);
-assert.match(direct, /CALIDAD DE ILUSTRACIÓN OBLIGATORIA/);
-assert.match(direct, /seis claves exactas/);
+assert.match(direct, /Dibuja el mismo protagonista cartoon/);
+assert.match(direct, /character_rig es un objeto global/);
 assert.match(direct, /jai-protagonist/);
-assert.match(direct, /l es un OBJETO/);
+assert.match(direct, /Cada toma l contiene solo context\/detail\/prop/);
 assert.match(direct, /step_1 apunta arm y step_2 a prop/);
 assert.match(direct, /step_1 anima arm y step_2 anima prop/);
 assert.match(direct, /no produce un cambio visible/);
@@ -33,11 +33,11 @@ assert.match(direct, /layer.character_id \?\? layer.c/);
 assert.match(direct, /La toma .* debe animar tanto el brazo del personaje como el objeto que manipula/);
 assert.match(renderer, /requiredNarrativeLayers=\["subject","head","arm","context","detail","prop"\]/);
 assert.match(renderer, /delta>=8/, "The browser must reject motion that does not visibly change the character or prop.");
-assert.match(direct, /No uses un rectángulo, círculo, cápsula o polígono genérico/);
+assert.match(direct, /No sustituyas objetos por geometría genérica/);
 assert.match(direct, /shot\.layers\.length > 6/, "The director contract must reject more than six vector layers");
 assert.match(direct, /shot\.animation_steps\.length > 3/, "The director contract must reject more than three animation steps");
 assert.match(direct, /entre 2 y 3 acciones de animación/);
-assert.match(direct, /Cada toma debe ser visualmente distinta según el avance narrativo/);
+assert.match(direct, /Cada toma avanza el proceso con un estado o acción diferente/);
 assert.doesNotMatch(direct, /const characterBible\s*=\s*parsed\?\.character_bible/);
 
 const endpoint = readFileSync(new URL("../api/search-visual-assets.js", import.meta.url), "utf8");
