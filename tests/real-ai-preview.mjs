@@ -65,7 +65,7 @@ if (!response.ok) {
   if (response.status === 429 || data.diagnosticCode === "FREE_QUOTA_EXHAUSTED" || /cuota|rate.?limit/i.test(message)) {
     throw new Error("STOP: Groq free quota limit HTTP " + response.status + ": " + message + "; provider_failures=" + JSON.stringify(data.providerFailures || []));
   }
-  throw new Error("Scene direction failed HTTP " + response.status + ": " + message + "; providerDiagnostics=" + JSON.stringify({provider:data.provider,fallbackReason:data.fallbackReason,providerFailures:data.providerFailures,groq:data.groqResponseMeta,gemini:data.geminiResponseMeta,outputLength:data.outputLength,outputPreview:data.outputPreview,outputTail:data.outputTail}) + "; sceneDiagnostics=" + JSON.stringify(data.sceneDiagnostics || []));
+  throw new Error("Scene direction failed HTTP " + response.status + ": " + message + "; providerDiagnostics=" + JSON.stringify({provider:data.provider,fallbackReason:data.fallbackReason,providerFailures:data.providerFailures,groq:data.groqResponseMeta,gemini:data.geminiResponseMeta,outputLength:data.outputLength,outputPreview:data.outputPreview,outputTail:data.outputTail,directorOutputSummary:data.directorOutputSummary}) + "; sceneDiagnostics=" + JSON.stringify(data.sceneDiagnostics || []));
 }
 if (data.fallback_mode || !/^(Groq|Gemini)/.test(String(data.provider || ""))) {
   throw new Error("SCENE DIRECTOR NOT VALIDATED: provider=" + (data.provider || "unknown") + ", fallback=" + Boolean(data.fallback_mode) + ", reason=" + (data.fallback_reason || "none") + ", provider_failures=" + JSON.stringify(data.provider_failures || []));
