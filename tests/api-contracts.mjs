@@ -319,7 +319,7 @@ try {
     globalThis.fetch = async (url, options = {}) => {
       const target=String(url), payload=JSON.parse(options.body||"{}");
       if(target.includes("api.groq.com")){
-        assert.match(payload.messages?.[1]?.content||"",/path_d/);
+        assert.match(payload.messages?.[1]?.content||"",/l es un objeto con seis claves exactas/);
         return response({choices:[{message:{content:JSON.stringify({shots:providerShots})}}]});
       }
       if(target.includes("generativelanguage.googleapis.com")){
