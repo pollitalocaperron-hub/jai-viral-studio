@@ -365,7 +365,7 @@ export default async function handler(req, res) {
       const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
         headers: { Authorization: "Bearer " + process.env.GROQ_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "openai/gpt-oss-120b", messages: [{ role: "system", content: "Devuelve exclusivamente JSON válido." }, { role: "user", content: prompt }], response_format: { type: "json_object" }, temperature: 0.25, reasoning_effort: "low", max_completion_tokens: 9000 }),
+        body: JSON.stringify({ model: "openai/gpt-oss-120b", messages: [{ role: "system", content: "Devuelve exclusivamente JSON válido." }, { role: "user", content: prompt }], response_format: { type: "json_object" }, temperature: 0.25, reasoning_effort: "low", max_completion_tokens: 12000 }),
         signal: AbortSignal.timeout(24000)
       });
       const raw = await response.text();
@@ -676,7 +676,15 @@ export default async function handler(req, res) {
   const shots = parsed?.shots;
   if (validationError) {
     const diagnostics = provider.startsWith("Groq") ? " Groq finish_reason=" + String(groqResponseMeta?.finishReason || "unknown") + ", completion_tokens=" + String(groqResponseMeta?.completionTokens ?? "unknown") + ", total_tokens=" + String(groqResponseMeta?.totalTokens ?? "unknown") + "." : "";
-    return res.status(502).json({ error: validationError + diagnostics, diagnosticCode: "SCENE_DIRECTOR_INVALID_SHOTS" });
+    const sceneDiagnostics = (Array.isArray(shots) ? shots : []).slice(0, 2).map(shot => ({
+      shot_id: clean(shot?.shot_id, 80),
+      layers: (Array.isArray(shot?.layers) ? shot.layers : []).map(layer => ({
+        id: clean(layer?.id, 40), character_id: clean(layer?.character_id, 80),
+        part_id: clean(layer?.part_id, 40), parent_part_id: clean(layer?.parent_part_id, 40)
+      })),
+      animation_targets: (Array.isArray(shot?.animation_steps) ? shot.animation_steps : []).map(step => clean(step?.target_id, 40))
+    }));
+    return res.status(502).json({ error: validationError + diagnostics, diagnosticCode: "SCENE_DIRECTOR_INVALID_SHOTS", sceneDiagnostics });
   }
   const normalized = shots.map((shot, index) => ({
     ...shot, shot_id: "shot-" + String(index + 1).padStart(2, "0"), style_profile_id: styleProfile.id,
