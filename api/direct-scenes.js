@@ -618,7 +618,7 @@ export default async function handler(req, res) {
               const byId = new Map([...sharedRigLayers, ...(Array.isArray(normalized.layers) ? normalized.layers : [])].map(layer => [layer.id, layer]));
               normalized.layers = ["subject", "head", "arm", "context", "detail", "prop"].map(id => byId.get(id)).filter(Boolean);
             }
-            if (!Array.isArray(normalized.animation_steps) && normalized.m && typeof normalized.m === "object") {
+            if (!Array.isArray(normalized.animation_steps) && normalized.m && typeof normalized.m === "object" && !Array.isArray(normalized.m)) {
               normalized.animation_steps = ["step_1", "step_2"].map(key => normalized.m[key]).filter(Boolean).map(step => ({
                 ...step, target_id: step.target_id ?? step.i, action: step.action ?? step.a,
                 from_state: step.from_state ?? step.f, to_state: step.to_state ?? step.t,
