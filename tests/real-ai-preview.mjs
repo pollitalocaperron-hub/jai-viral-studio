@@ -54,7 +54,7 @@ const story = [
 const response = await fetch(base + "/api/direct-scenes", {
   method: "POST",
   headers: { "content-type": "application/json", "x-vercel-protection-bypass": bypass },
-  body: JSON.stringify({ topic, script: narration, story, retention_map: [], style_profile_id: "paper-craft-explainer", preview_provider_test: "groq" }),
+  body: JSON.stringify({ topic, script: narration, story, retention_map: [], style_profile_id: "paper-craft-explainer" }),
   signal: AbortSignal.timeout(65000)
 });
 const raw = await response.text();
@@ -65,10 +65,10 @@ if (!response.ok) {
   if (response.status === 429 || data.diagnosticCode === "FREE_QUOTA_EXHAUSTED" || /cuota|rate.?limit/i.test(message)) {
     throw new Error("STOP: Groq free quota limit HTTP " + response.status + ": " + message + "; provider_failures=" + JSON.stringify(data.providerFailures || []));
   }
-  throw new Error("Groq scene direction failed HTTP " + response.status + ": " + message + "; sceneDiagnostics=" + JSON.stringify(data.sceneDiagnostics || []));
+  throw new Error("Scene direction failed HTTP " + response.status + ": " + message + "; sceneDiagnostics=" + JSON.stringify(data.sceneDiagnostics || []));
 }
-if (data.fallback_mode || !String(data.provider || "").startsWith("Groq")) {
-  throw new Error("GROQ SCENE DIRECTION NOT VALIDATED: provider=" + (data.provider || "unknown") + ", fallback=" + Boolean(data.fallback_mode) + ", reason=" + (data.fallback_reason || "none") + ", provider_failures=" + JSON.stringify(data.provider_failures || []));
+if (data.fallback_mode || !/^(Groq|Gemini)/.test(String(data.provider || ""))) {
+  throw new Error("SCENE DIRECTOR NOT VALIDATED: provider=" + (data.provider || "unknown") + ", fallback=" + Boolean(data.fallback_mode) + ", reason=" + (data.fallback_reason || "none") + ", provider_failures=" + JSON.stringify(data.provider_failures || []));
 }
 if (data.vector_preview_ready !== true || !Array.isArray(data.shots) || data.shots.length !== story.length * 2) {
   throw new Error("The real provider did not return the complete eight-shot plan.");
@@ -99,4 +99,4 @@ if (!Array.isArray(data.reusable_rigs) || !data.reusable_rigs.some(rig => rig.ch
 fs.mkdirSync("artifacts", { recursive: true });
 fs.writeFileSync("artifacts/jai-real-scene-plan.json", JSON.stringify(data, null, 2));
 
-console.log("PASS independent Groq scene direction: " + data.provider + "; " + data.shots.length + " validated vector shots; fallback=false");
+console.log("PASS production scene director: " + data.provider + "; " + data.shots.length + " validated vector shots; fallback=false");
