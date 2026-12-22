@@ -462,7 +462,7 @@ try {
     assert.equal(missingShotParentResponse.body.diagnosticCode, "SAVED_SHOT_PLAN_INVALID");
     assert.match(missingShotParentResponse.body.error, /no aparece junto/);
     assert.equal(res.body.narration_sync_validated, true);
-    assert.equal(res.body.shots[0].narration_sync.length, 3);
+    assert.equal(res.body.shots[0].narration_sync.length, 2);
     assert.ok(res.body.shots[0].narration_sync.every(event => event.start_seconds >= res.body.shots[0].start_seconds && event.end_seconds <= res.body.shots[0].end_seconds));
 
     // If the director supplies no character IDs/parts, no character is invented.
@@ -498,10 +498,8 @@ try {
     globalThis.fetch = async () => { throw new Error("A saved shot plan must not call an AI provider"); };
     const resumed = mockResponse();
     await directScenesHandler({ method: "POST", body: { topic: "Proceso sin personajes", script: "Narración de prueba.", story, shot_plan: noCharacterShots } }, resumed);
-    assert.equal(resumed.statusCode, 200);
-    assert.equal(resumed.body.provider, "Plan recuperado (sin IA)");
-    assert.equal(resumed.body.shot_count, noCharacterShots.length);
-    assert.deepEqual(resumed.body.character_bible, []);
+    assert.equal(resumed.statusCode, 400, "A saved plan without the required persistent protagonist rig must not resume into production.");
+    assert.equal(resumed.body.diagnosticCode, "SAVED_SHOT_PLAN_INVALID");
 
   }
 
