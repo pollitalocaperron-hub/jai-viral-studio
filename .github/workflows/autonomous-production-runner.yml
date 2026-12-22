@@ -48,7 +48,7 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$VERCEL_AUTOMATION_BYPASS_SECRET" || { echo "Missing GitHub Actions secret: VERCEL_AUTOMATION_BYPASS_SECRET"; exit 1; }
-          [[ "$JAI_RUNNER_CALLBACK_SECRET" =~ ^[A-Fa-f0-9]{64}$ ]] || { echo "JAI_RUNNER_CALLBACK_SECRET must be exactly 64 hexadecimal characters."; exit 1; }
+          [[ "$JAI_RUNNER_CALLBACK_SECRET" =~ ^[A-Za-z0-9_-]{64}$ ]] || { echo "JAI_RUNNER_CALLBACK_SECRET must be exactly 64 URL-safe characters (letters, digits, _ or -)."; exit 1; }
           echo "PASS: required runner credentials are present and correctly formatted."
 
       - name: Install project and browser dependencies
