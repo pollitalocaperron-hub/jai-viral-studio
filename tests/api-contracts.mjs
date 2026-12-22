@@ -467,11 +467,14 @@ try {
 
     // If the director supplies no character IDs/parts, no character is invented.
     const noCharacterShots = shots.map(shot => ({ ...shot, layers: shot.layers.map(layer => ({ ...layer, character_id: "", part_id: "" })) }));
-    globalThis.fetch = async () => response({ choices: [{ message: { content: JSON.stringify({ shots: noCharacterShots }) } }] });
+    globalThis.fetch = async url => String(url).includes("generativelanguage.googleapis.com")
+      ? response({ candidates: [{ content: { parts: [{ text: JSON.stringify({ shots: noCharacterShots }) }] } }] })
+      : response({ choices: [{ message: { content: JSON.stringify({ shots: noCharacterShots }) } }] });
     const emptyBibleResponse = mockResponse();
     await directScenesHandler({ method: "POST", body: { topic: "Proceso sin personajes", script: "Narración de prueba.", story, retention_map: [] } }, emptyBibleResponse);
-    assert.equal(emptyBibleResponse.statusCode, 200);
-    assert.deepEqual(emptyBibleResponse.body.character_bible, [], "No character bible entries may be invented when shot layers contain no characters.");
+    assert.equal(emptyBibleResponse.statusCode, 502, "A provider response without the required protagonist rig must fail closed.");
+    assert.equal(emptyBibleResponse.body.diagnosticCode, "SCENE_DIRECTOR_INVALID_SHOTS");
+    assert.match(emptyBibleResponse.body.error, /personaje persistente/);
 
     // Subject-role aliases emitted by the director must be normalized consistently.
     const aliasedRolePlan = shots.map(shot => ({ ...shot, layers: shot.layers.map((layer, index) => index === 0 ? { ...layer, role: "main-subject" } : layer) }));
