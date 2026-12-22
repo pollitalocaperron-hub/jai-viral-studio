@@ -3,16 +3,18 @@ import { readFileSync } from "node:fs";
 import { resolveVisualStyleProfile, getVisualStyleProfileIds } from "../api/visual-style-profiles.js";
 
 const locked = resolveVisualStyleProfile("paper-craft-explainer", "un tema cualquiera", "texto");
-assert.equal(locked.id, "jai-reference-motion-01");
-assert.deepEqual(getVisualStyleProfileIds(), ["jai-reference-motion-01"]);
-assert.match(locked.prompt, /fixed visual language/i);
-assert.match(locked.prompt, /Never switch to anime/i);
+assert.equal(locked.id, "cinematic-cartoon-story");
+assert.deepEqual(getVisualStyleProfileIds(), ["cinematic-cartoon-story"]);
+assert.match(locked.prompt, /character-led 2D cartoon narrative/i);
+assert.match(locked.prompt, /same character across the whole video/i);
+assert.match(locked.prompt, /friendly cartoon chef/i);
+assert.match(locked.prompt, /Do not use the old navy\/cyan technology tunnel look/i);
 
 const renderer = readFileSync(new URL("../index.html", import.meta.url), "utf8");
-assert.match(renderer, /profile==="jai-reference-motion-01"/);
-assert.match(renderer, /#071426/);
-assert.match(renderer, /#36DDF4/);
-assert.match(renderer, /#95613D/);
+assert.match(renderer, /profile==="cinematic-cartoon-story"/);
+assert.match(renderer, /profile==="cinematic-cartoon-story"/);
+assert.match(renderer, /J\.A\.I\. Narrative Cartoon/);
+assert.match(renderer, /personajes expresivos y consistentes/);
 assert.match(renderer, /const orderedLayers=layers\.map\(\(layer,index\)=>\(\{layer,index\}\)\)/);
 assert.match(renderer, /role==="environment"\|\|role==="setting"/, "Environment layers must render behind the main subject");
 
