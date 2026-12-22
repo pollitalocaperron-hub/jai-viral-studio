@@ -118,15 +118,25 @@ const server = http.createServer((req, res) => {
           shots.push({
             scene_index: sceneIndex, start_seconds: shotStart, end_seconds: shotEnd,
             shot_id: "shot-" + String(shots.length + 1).padStart(2, "0"),
-            style_profile_id: "jai-reference-motion-01",
+            style_profile_id: "cinematic-cartoon-story",
             narration_segment: "La explicación muestra esta etapa del proceso.",
             subtitle: "Etapa " + (part + 1), subject: "El objeto principal del proceso",
             visual_state: "Estado " + (part + 1) + " del objeto",
             visual_action: part === 0 ? "El objeto inicia su transformación" : "El resultado de la transformación queda visible",
             visual_prompt_en: "A polished educational 2D editorial illustration showing the exact subject, its physical state and one clear teaching action, portrait composition, coherent color palette, separated recognizable objects and clean outlines.",
             continuity_anchor: "Preserve the same object identity, geometry, scale and palette between adjacent shots.",
-            background_color: "#F2EEE4", layers: [{"id":"main-object","description":"Objeto principal","role":"subject","path_d":"M 220 420 C 250 350 470 350 500 420 L 500 760 C 470 830 250 830 220 760 Z","fill":"#E7A65A","stroke":"#25364A","stroke_width":9,"pivot_x":360,"pivot_y":640},{"id":"environment","description":"Entorno pertinente","role":"environment","path_d":"M 100 280 L 620 280 L 620 960 L 100 960 Z","fill":"#D8E1E8","stroke":"#25364A","stroke_width":8,"pivot_x":360,"pivot_y":640},{"id":"detail","description":"Detalle funcional","role":"detail","path_d":"M 300 500 C 330 470 390 470 420 500 L 420 600 L 300 600 Z","fill":"#E9D16C","stroke":"#25364A","stroke_width":7,"pivot_x":360,"pivot_y":550}],
-            animation_steps: [{"target_id":"main-object","action":"move","from_state":"initial","to_state":"changed","start_progress":0,"end_progress":1,"from_transform":{"x":0,"y":0,"rotation":0,"scale":1,"opacity":1},"to_transform":{"x":0,"y":-60,"rotation":0,"scale":1,"opacity":1}},{"target_id":"environment","action":"hold","from_state":"fixed","to_state":"fixed","start_progress":0,"end_progress":1,"from_transform":{"x":0,"y":0,"rotation":0,"scale":1,"opacity":1},"to_transform":{"x":0,"y":0,"rotation":0,"scale":1,"opacity":1}},{"target_id":"detail","action":"reveal","from_state":"hidden","to_state":"visible","start_progress":0,"end_progress":1,"from_transform":{"x":0,"y":15,"rotation":0,"scale":0.85,"opacity":0},"to_transform":{"x":0,"y":0,"rotation":0,"scale":1,"opacity":1}}],
+            background_color: "#F2EEE4", layers: [
+              {"id":"subject","description":"Torso del chef con chaqueta crema","role":"subject","character_id":"jai-chef","part_id":"torso","parent_part_id":null,"path_d":"M 220 420 C 250 350 470 350 500 420 L 500 760 C 470 830 250 830 220 760 Z","fill":"#E7A65A","stroke":"#25364A","stroke_width":9,"pivot_x":360,"pivot_y":640},
+              {"id":"head","description":"Cabeza del chef con gorro","role":"character","character_id":"jai-chef","part_id":"head","parent_part_id":"torso","path_d":"M 285 245 C 305 195 415 195 435 245 L 450 370 C 430 425 290 425 270 370 Z","fill":"#F0C49A","stroke":"#25364A","stroke_width":8,"pivot_x":360,"pivot_y":330},
+              {"id":"arm","description":"Brazo del chef con manga","role":"character","character_id":"jai-chef","part_id":"arm","parent_part_id":"torso","path_d":"M 420 500 C 500 475 555 540 545 610 L 505 690 C 465 700 430 665 445 625 L 465 575 L 400 560 Z","fill":"#E7A65A","stroke":"#25364A","stroke_width":8,"pivot_x":430,"pivot_y":550},
+              {"id":"context","description":"Encimera y cocina al fondo","role":"environment","path_d":"M 100 900 L 620 900 L 590 1060 L 130 1060 Z","fill":"#D8E1E8","stroke":"#25364A","stroke_width":8,"pivot_x":360,"pivot_y":980},
+              {"id":"detail","description":"Llama visible bajo la sartén","role":"detail","path_d":"M 300 760 C 330 700 350 730 360 680 C 410 740 420 780 390 820 L 330 820 Z","fill":"#E9D16C","stroke":"#25364A","stroke_width":7,"pivot_x":360,"pivot_y":760},
+              {"id":"prop","description":"Espátula que manipula la carne","role":"prop","path_d":"M 485 560 L 570 480 L 600 510 L 520 590 L 540 740 L 500 745 Z","fill":"#8FA9C4","stroke":"#25364A","stroke_width":7,"pivot_x":520,"pivot_y":600}
+            ],
+            animation_steps: [
+              {"target_id":"arm","action":"Levantar el brazo para señalar","from_state":"brazo abajo","to_state":"brazo elevado","start_progress":0,"end_progress":0.5,"from_transform":{"x":0,"y":0,"rotation":0,"scale":1,"opacity":1},"to_transform":{"x":18,"y":-18,"rotation":-24,"scale":1,"opacity":1}},
+              {"target_id":"prop","action":"Mover la espátula hacia la carne","from_state":"espátula alejada","to_state":"espátula junto a carne","start_progress":0.5,"end_progress":1,"from_transform":{"x":0,"y":12,"rotation":0,"scale":1,"opacity":1},"to_transform":{"x":-28,"y":-20,"rotation":18,"scale":1,"opacity":1}}
+            ],
             narration_sync:[{event_id:"sync-"+shots.length,target_id:"main-object",narration_segment:"El objeto cambia en este instante.",subtitle:"Cambio visible",action:"move",start_seconds:shotStart+1,end_seconds:shotStart+1.4,sound_cue:"movement_whoosh",camera_change:"shot_entry"}]
           });
         }
@@ -272,7 +282,7 @@ try {
   assert.equal(counters.inspect, localPreflightCallsBefore, "Local visual preflight must not call Gemini or any other provider.");
   await page.locator("#exportCharacterLayers").click();
   const pngCount=await page.locator('#characterLayerExports a[data-png-validated="true"]').count();
-  assert.equal(pngCount,24,"The PNG exporter must create a validated transparent file for every unique vector part.");
+  assert.equal(pngCount,48,"The PNG exporter must create a validated transparent file for all six independent layers in each of eight shots.");
   const pngAudit=await page.locator('#characterLayerExports a[data-png-validated="true"]').evaluateAll(async links=>Promise.all(links.map(async link=>{
     const image=new Image();image.src=link.href;await image.decode();
     const canvas=document.createElement("canvas");canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
