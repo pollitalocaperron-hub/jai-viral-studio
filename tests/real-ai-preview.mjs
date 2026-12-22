@@ -68,7 +68,7 @@ if (!response.ok) {
   throw new Error("Scene direction failed HTTP " + response.status + ": " + message + "; providerDiagnostics=" + JSON.stringify({provider:data.provider,fallbackReason:data.fallbackReason,providerFailures:data.providerFailures,groq:data.groqResponseMeta,gemini:data.geminiResponseMeta,outputLength:data.outputLength,outputPreview:data.outputPreview,outputTail:data.outputTail,directorOutputSummary:data.directorOutputSummary}) + "; sceneDiagnostics=" + JSON.stringify(data.sceneDiagnostics || []));
 }
 if (data.fallback_mode || !/^(Groq|Gemini)/.test(String(data.provider || ""))) {
-  throw new Error("SCENE DIRECTOR NOT VALIDATED: provider=" + (data.provider || "unknown") + ", fallback=" + Boolean(data.fallback_mode) + ", diagnostics=" + JSON.stringify({providerFailures:data.providerFailures,groq:data.groqResponseMeta,gemini:data.geminiResponseMeta,directorOutputSummary:data.directorOutputSummary}));
+  throw new Error("SCENE DIRECTOR NOT VALIDATED: provider=" + (data.provider || "unknown") + ", fallback=" + Boolean(data.fallback_mode) + ", diagnostics=" + JSON.stringify({providerFailures:data.providerFailures,groq:data.groqResponseMeta,gemini:data.geminiResponseMeta,directorOutputSummary:data.directorOutputSummary,validationError:data.validationError,fallbackReason:data.fallbackReason}));
 }
 if (data.vector_preview_ready !== true || !Array.isArray(data.shots) || data.shots.length !== story.length) {
   throw new Error("The real provider did not return the complete eight-shot plan.");
