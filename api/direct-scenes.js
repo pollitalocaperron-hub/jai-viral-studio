@@ -709,8 +709,9 @@ export default async function handler(req, res) {
     shot_id: clean(shot?.shot_id, 80), scene_index: shot?.scene_index, start_seconds: shot?.start_seconds, end_seconds: shot?.end_seconds,
     layer_ids: (Array.isArray(shot?.layers) ? shot.layers : []).map(layer => clean(layer?.id, 40)),
     character_parts: (Array.isArray(shot?.layers) ? shot.layers : []).map(layer => ({
-      id: clean(layer?.id, 40), character_id: clean(layer?.character_id, 80),
-      part_id: clean(layer?.part_id, 40), parent_part_id: clean(layer?.parent_part_id, 40)
+      id: clean(layer?.id, 40), role: clean(layer?.role, 40), character_id: clean(layer?.character_id, 80),
+      part_id: clean(layer?.part_id, 40), parent_part_id: clean(layer?.parent_part_id, 40),
+      path_length: String(layer?.path_d ?? "").length, path_tail: String(layer?.path_d ?? "").slice(-18)
     })),
     animation_targets: (Array.isArray(shot?.animation_steps) ? shot.animation_steps : []).map(step => clean(step?.target_id, 40))
   }));
@@ -743,8 +744,9 @@ export default async function handler(req, res) {
         directorOutputSummary = (Array.isArray(parsed.shots) ? parsed.shots : []).slice(0, 2).map(shot => ({
           shot_id: clean(shot?.shot_id, 80), scene_index: shot?.scene_index, start_seconds: shot?.start_seconds, end_seconds: shot?.end_seconds, layer_ids: (Array.isArray(shot?.layers) ? shot.layers : []).map(layer => clean(layer?.id, 40)),
           character_parts: (Array.isArray(shot?.layers) ? shot.layers : []).map(layer => ({
-            id: clean(layer?.id, 40), character_id: clean(layer?.character_id, 80),
-            part_id: clean(layer?.part_id, 40), parent_part_id: clean(layer?.parent_part_id, 40)
+            id: clean(layer?.id, 40), role: clean(layer?.role, 40), character_id: clean(layer?.character_id, 80),
+            part_id: clean(layer?.part_id, 40), parent_part_id: clean(layer?.parent_part_id, 40),
+            path_length: String(layer?.path_d ?? "").length, path_tail: String(layer?.path_d ?? "").slice(-18)
           })),
           animation_targets: (Array.isArray(shot?.animation_steps) ? shot.animation_steps : []).map(step => clean(step?.target_id, 40))
         }));
@@ -804,8 +806,9 @@ export default async function handler(req, res) {
     const sceneDiagnostics = (Array.isArray(shots) ? shots : []).slice(0, 2).map(shot => ({
       shot_id: clean(shot?.shot_id, 80),
       layers: (Array.isArray(shot?.layers) ? shot.layers : []).map(layer => ({
-        id: clean(layer?.id, 40), character_id: clean(layer?.character_id, 80),
-        part_id: clean(layer?.part_id, 40), parent_part_id: clean(layer?.parent_part_id, 40)
+        id: clean(layer?.id, 40), role: clean(layer?.role, 40), character_id: clean(layer?.character_id, 80),
+        part_id: clean(layer?.part_id, 40), parent_part_id: clean(layer?.parent_part_id, 40),
+        path_length: String(layer?.path_d ?? "").length, path_tail: String(layer?.path_d ?? "").slice(-18)
       })),
       animation_targets: (Array.isArray(shot?.animation_steps) ? shot.animation_steps : []).map(step => clean(step?.target_id, 40))
     }));
