@@ -741,6 +741,7 @@ export default async function handler(req, res) {
     outputPreview: String(output || "").slice(0, 220),
     outputTail: String(output || "").slice(-220)
   });
+  validationError = validateShots(parsed?.shots, story, { requireNarrativeCharacter: !fallbackMode });
   const shots = parsed?.shots;
   if (validationError) {
     const diagnostics = provider.startsWith("Groq") ? " Groq finish_reason=" + String(groqResponseMeta?.finishReason || "unknown") + ", completion_tokens=" + String(groqResponseMeta?.completionTokens ?? "unknown") + ", total_tokens=" + String(groqResponseMeta?.totalTokens ?? "unknown") + "." : "";
