@@ -27,7 +27,7 @@ assert.match(direct, /seis claves exactas/);
 assert.match(direct, /jai-protagonist/);
 assert.match(direct, /l es un OBJETO/);
 assert.match(direct, /step_1 apunta arm y step_2 a prop/);
-assert.match(direct, /obligatoriamente arm y prop/);
+assert.match(direct, /step_1 anima arm y step_2 anima prop/);
 assert.match(direct, /no produce un cambio visible/);
 assert.match(direct, /layer.character_id \?\? layer.c/);
 assert.match(direct, /La toma .* debe animar tanto el brazo del personaje como el objeto que manipula/);
