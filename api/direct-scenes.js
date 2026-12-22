@@ -389,7 +389,7 @@ export default async function handler(req, res) {
     "Dirige un corto cartoon 2D vertical. Devuelve solo JSON con 4 escenas y una toma por escena.",
     "No cambies el guion ni el orden. Ilustra las escenas entregadas; conserva el mismo protagonista.",
     "El objeto scenes contiene scene_0 hasta scene_" + (story.length - 1) + "; cada escena contiene solo shot_1, que cubre todo su intervalo. No incluyas scene_index: se deduce de scene_N.",
-    "Toma: claves compactas id,a,b,n,sub,u,v,x,p,c,bg,l,m. p contiene 15 palabras; n 8–12; sub 2–5; c 5–8. No añadas campos.",
+    "Cada toma usa campos explícitos shot_id,start_seconds,end_seconds,narration_segment,subtitle,subject,visual_state,visual_action,visual_prompt_en,continuity_anchor,background_color,l,m. visual_prompt_en 15 palabras; narración 8–12; subtítulo 2–5; continuidad 5–8. No abrevies campos de toma.",
     "character_rig es un objeto global con subject/head/arm, cada capa usa d,r,p,f,s,w,x,y,c,b,q; c=jai-protagonist, b=torso/head/arm, q=null/torso/torso. Cada toma l contiene solo context/detail/prop con las mismas claves y c,b,q=null. Reutiliza el rig global; no lo repitas. d 2–4 palabras; p SVG cerrada 45–100 caracteres.",
     "Cada p debe ser una silueta cerrada reconocible, no una línea. context representa el entorno; detail una evidencia distinta; prop el objeto manipulado. Usa rellenos visibles.",
     "Dibuja el mismo protagonista cartoon: torso con ropa, cabeza con ojos/boca y brazo separado. En cocina, el mismo chef con gorro y chaqueta; cocina, sartén, ingredientes y espátula reconocibles. En otros temas adapta guía y entorno. No uses símbolos genéricos.",
