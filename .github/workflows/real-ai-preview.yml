@@ -11,6 +11,7 @@ on:
       - 'tests/triggers/real-ai-preview'
       - '.github/workflows/real-ai-preview.yml'
       - 'api/direct-scenes.js'
+      - 'api/build-info.js'
       - 'api/visual-style-profiles.js'
       - 'index.html'
       - 'tests/real-ai-preview.mjs'
@@ -32,18 +33,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Wait for the branch Preview deployment
+      - name: Wait for the exact branch Preview commit
         run: |
           for attempt in $(seq 1 30); do
-            status="$(curl -L -sS -o /dev/null -w '%{http_code}' "$JAI_PREVIEW_URL" || true)"
-            if [ "$status" = "200" ]; then
-              echo "Preview is responding."
+            response="$(curl -L -sS -H "x-vercel-protection-bypass: $VERCEL_AUTOMATION_BYPASS_SECRET" "$JAI_PREVIEW_URL/api/build-info" || true)"
+            deployed_commit="$(printf '%s' "$response" | jq -r '.commit // empty' 2>/dev/null || true)"
+            if [ "$deployed_commit" = "$GITHUB_SHA" ]; then
+              echo "Preview is running the exact tested commit $GITHUB_SHA."
               exit 0
             fi
-            echo "Preview not ready yet (HTTP $status); waiting 20 seconds."
+            echo "Preview commit is '$deployed_commit'; expected '$GITHUB_SHA'. Waiting 20 seconds."
             sleep 20
           done
-          echo "Preview did not become ready in 10 minutes."
+          echo "The Preview did not deploy the exact tested commit within 10 minutes."
           exit 1
       - name: Install renderer test browser
         run: |
@@ -56,9 +58,9 @@ jobs:
           FFPROBE_DIR="$(dirname "$FFPROBE_BIN")"
           echo "$FFMPEG_DIR" >> "$GITHUB_PATH"
           echo "$FFPROBE_DIR" >> "$GITHUB_PATH"
-      - name: Exercise Groq scene direction and save real narrative scene plan
+      - name: Exercise the production scene director and save the real narrative scene plan
         run: node tests/real-ai-preview.mjs
-      - name: Render real Groq-directed scenes through J.A.I. and verify final MP4
+      - name: Render real AI-directed scenes through J.A.I. and verify final MP4
         env:
           JAI_REAL_SCENE_PLAN_PATH: artifacts/jai-real-scene-plan.json
           JAI_REQUIRE_FFPROBE: '1'
