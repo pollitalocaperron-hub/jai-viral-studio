@@ -393,7 +393,7 @@ export default async function handler(req, res) {
       const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
         headers: { Authorization: "Bearer " + process.env.GROQ_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "openai/gpt-oss-120b", messages: [{ role: "system", content: "Eres un director de animación 2D. Devuelve solo JSON válido. CADA toma debe incluir seis capas independientes como objeto: subject, head, arm, context, detail y prop. subject/head/arm deben pertenecer al mismo personaje con character_id jai-protagonist y part_id torso/head/arm; head y arm tienen parent_part_id torso. CADA toma debe incluir exactamente dos acciones: step_1 anima arm y step_2 anima prop, con transformaciones que cambian visiblemente. Está prohibido el esquema antiguo de tres capas subject/context/detail y las acciones solo de cámara." }, { role: "user", content: prompt }], response_format: { type: "json_object" }, temperature: 0.25, reasoning_effort: "low", max_completion_tokens: 5000 }),
+        body: JSON.stringify({ model: "openai/gpt-oss-120b", messages: [{ role: "system", content: "Eres un director de animación 2D. Devuelve solo JSON válido. CADA toma debe incluir seis capas independientes como objeto: subject, head, arm, context, detail y prop. subject/head/arm deben pertenecer al mismo personaje con character_id jai-protagonist y part_id torso/head/arm; head y arm tienen parent_part_id torso. CADA toma debe incluir exactamente dos acciones: step_1 anima arm y step_2 anima prop, con transformaciones que cambian visiblemente. Está prohibido el esquema antiguo de tres capas subject/context/detail y las acciones solo de cámara." }, { role: "user", content: prompt }], response_format: { type: "json_object" }, temperature: 0.25, reasoning_effort: "low", max_completion_tokens: 6000 }),
         signal: AbortSignal.timeout(24000)
       });
       const raw = await response.text();
@@ -419,7 +419,7 @@ export default async function handler(req, res) {
       const requestGemini = timeoutMs => fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
         method: "POST",
         headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 5500, thinkingConfig: { thinkingLevel: "MINIMAL" } } }),
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 7000, thinkingConfig: { thinkingLevel: "MINIMAL" } } }),
         signal: AbortSignal.timeout(timeoutMs)
       });
       const { response, deferredRetryAfterSeconds } = await fetchGeminiWithRetry(
@@ -689,7 +689,7 @@ export default async function handler(req, res) {
       const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
         method: "POST",
         headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt + "\\n\\nREPARACIÓN OBLIGATORIA: el plan anterior incumplió esta validación: " + validationError + ". Repara el JSON anterior, no empieces de cero. Debes devolver scenes con las claves scene_0 hasta scene_" + (story.length - 1) + "; cada escena contiene exactamente shot_1 y shot_2. No incluyas scene_index. Cada toma usa layers como objeto con exactamente seis claves subject/head/arm/context/detail/prop y animation_steps como objeto step_1/step_2; subject/head/arm comparten character_id jai-protagonist y part_id torso/head/arm, con head y arm parent_part_id torso. step_1 apunta a arm y step_2 a prop con movimiento visible. Está prohibido el esquema de tres capas. Conserva las partes válidas y corrige las faltantes. JSON anterior a reparar: " + String(output).slice(0, 18000) }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 6000 } }),
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt + "\\n\\nREPARACIÓN OBLIGATORIA: el plan anterior incumplió esta validación: " + validationError + ". Repara el JSON anterior, no empieces de cero. Debes devolver scenes con las claves scene_0 hasta scene_" + (story.length - 1) + "; cada escena contiene exactamente shot_1 y shot_2. No incluyas scene_index. Cada toma usa layers como objeto con exactamente seis claves subject/head/arm/context/detail/prop y animation_steps como objeto step_1/step_2; subject/head/arm comparten character_id jai-protagonist y part_id torso/head/arm, con head y arm parent_part_id torso. step_1 apunta a arm y step_2 a prop con movimiento visible. Está prohibido el esquema de tres capas. Conserva las partes válidas y corrige las faltantes. JSON anterior a reparar: " + String(output).slice(0, 18000) }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 7500 } }),
         signal: AbortSignal.timeout(45000)
       });
       const raw = await response.text();
