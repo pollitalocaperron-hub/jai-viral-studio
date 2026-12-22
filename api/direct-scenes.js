@@ -158,7 +158,7 @@ function buildNarrationSync(shot) {
       from_transform: step.from_transform, to_transform: step.to_transform };
   });
 }
-function validateShots(shots, story) {
+function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) {
   if (!Array.isArray(shots) || shots.length < story.length * 2 || shots.length > story.length * 5) {
     return "El director debe entregar entre 2 y 5 tomas visuales por cada escena conceptual; llegaron " + (Array.isArray(shots) ? shots.length : "un formato inválido") + ".";
   }
@@ -175,7 +175,7 @@ function validateShots(shots, story) {
     for (const key of required) if (!clean(shot[key], key === "visual_prompt_en" ? 1800 : 700)) return "La toma " + (index + 1) + " no incluye " + key + ".";
     if (clean(shot.visual_prompt_en, 1800).split(/\s+/).length < 25) return "El prompt de la toma " + (index + 1) + " necesita describir un fotograma concreto con mayor precisión.";
     if (!/^#[0-9a-fA-F]{6}$/.test(clean(shot.background_color, 16))) return "La toma " + (index + 1) + " necesita un color de fondo hexadecimal válido.";
-    if (!Array.isArray(shot.layers) || shot.layers.length < 3 || shot.layers.length > 6) return "La toma " + (index + 1) + " necesita entre 3 y 6 capas vectoriales independientes.";
+    if (!Array.isArray(shot.layers) || shot.layers.length < (requireNarrativeCharacter ? 6 : 3) || shot.layers.length > 6) return "La toma " + (index + 1) + " necesita " + (requireNarrativeCharacter ? "seis capas narrativas independientes" : "entre 3 y 6 capas vectoriales independientes") + ".";
     const layerIds = new Set(), layerPaths = new Set(), layerDescriptions = new Set(), subjectBounds = [];
     for (const [layerIndex, layer] of shot.layers.entries()) {
       const id = clean(layer?.id, 60), path = typeof layer?.path_d === "string" ? layer.path_d.trim() : "";
@@ -203,6 +203,19 @@ function validateShots(shots, story) {
     if (!subjectBounds.length || !subjectBounds.some(bounds => bounds.areaRatio >= 0.06 && bounds.areaRatio <= 0.78)) {
       return "La toma " + (index + 1) + " no tiene un sujeto principal con tamaño legible: la silueta debe ocupar entre 6% y 78% del lienzo.";
     }
+    if (requireNarrativeCharacter) {
+      const byId = new Map(shot.layers.map(layer => [String(layer.id), layer]));
+      for (const id of ["subject", "head", "arm", "context", "detail", "prop"]) {
+        if (!byId.has(id)) return "La toma " + (index + 1) + " no contiene la capa narrativa obligatoria " + id + ".";
+      }
+      const torso = byId.get("subject"), head = byId.get("head"), arm = byId.get("arm");
+      const characterId = clean(torso.character_id, 80);
+      if (!characterId || clean(torso.part_id, 80) !== "torso" ||
+          clean(head.character_id, 80) !== characterId || clean(head.part_id, 80) !== "head" || clean(head.parent_part_id, 80) !== "torso" ||
+          clean(arm.character_id, 80) !== characterId || clean(arm.part_id, 80) !== "arm" || clean(arm.parent_part_id, 80) !== "torso") {
+        return "La toma " + (index + 1) + " necesita un personaje persistente con torso, cabeza y brazo vinculados al mismo rig.";
+      }
+    }
     if (!Array.isArray(shot.animation_steps) || shot.animation_steps.length < 2 || shot.animation_steps.length > 3) return "La toma " + (index + 1) + " necesita entre 2 y 3 acciones de animación.";
     const validTransform = value => value && ["x", "y", "rotation", "scale", "opacity"].every(key => Number.isFinite(Number(value[key]))) &&
       Number(value.x) >= -300 && Number(value.x) <= 300 && Number(value.y) >= -300 && Number(value.y) <= 300 &&
@@ -215,6 +228,17 @@ function validateShots(shots, story) {
       if (!action) return "La acción " + (stepIndex + 1) + " de la toma " + (index + 1) + " no incluye una descripción de acción.";
       if (!Number.isFinite(from) || !Number.isFinite(to) || from < 0 || to > 1 || to <= from) return "La acción " + (stepIndex + 1) + " de la toma " + (index + 1) + " tiene una progresión inválida: start_progress y end_progress deben estar entre 0 y 1 y aumentar.";
       if (!validTransform(step?.from_transform) || !validTransform(step?.to_transform)) return "La acción " + (stepIndex + 1) + " de la toma " + (index + 1) + " tiene transformaciones inválidas: x, y, rotation, scale y opacity deben ser numéricos y estar dentro de los límites.";
+      if (requireNarrativeCharacter) {
+        const from = step.from_transform, to = step.to_transform;
+        const delta = Math.max(Math.abs(Number(to.x)-Number(from.x)), Math.abs(Number(to.y)-Number(from.y)),
+          Math.abs(Number(to.rotation)-Number(from.rotation))*1.5, Math.abs(Number(to.scale)-Number(from.scale))*100,
+          Math.abs(Number(to.opacity)-Number(from.opacity))*100);
+        if (delta < 8) return "La acción " + (stepIndex + 1) + " de la toma " + (index + 1) + " no produce un cambio visible: una etiqueta de acción sin movimiento real no es suficiente.";
+      }
+    }
+    if (requireNarrativeCharacter) {
+      const motionTargets = new Set(shot.animation_steps.map(step => String(step.target_id)));
+      if (!motionTargets.has("arm") || !motionTargets.has("prop")) return "La toma " + (index + 1) + " debe animar tanto el brazo del personaje como el objeto que manipula.";
     }
     const motionContinuityError = validateMotionStepContinuity([shot]);
     if (motionContinuityError) return motionContinuityError;
@@ -316,14 +340,14 @@ export default async function handler(req, res) {
     "No reescribas el guion, no crees escenas conceptuales, no generes personajes por defecto ni repitas la investigación. Ejecuta visualmente cada escena entregada.",
     "El objeto scenes debe contener exactamente scene_0 hasta scene_" + (story.length - 1) + "; cada escena contiene exactamente shot_1 y shot_2. Crea 2 tomas por escena, sin huecos ni solapamientos. No incluyas scene_index: se deduce de la clave scene_N.",
     "Cada toma usa SOLO estas claves compactas: id,a,b,n,sub,u,v,x,p,c,bg,l,m. id es shot_id; a/b son start_seconds/end_seconds; n narration_segment literal; sub subtitle; u subject; v visual_state; x visual_action; p visual_prompt_en de exactamente 25 palabras; c continuity_anchor; bg background_color.",
-    "l es un array con exactamente 3 capas, cada una usa SOLO claves compactas i,d,r,p,f,s,w,x,y: id, description, role, path_d, fill, stroke, stroke_width, pivot_x, pivot_y. i debe ser subject, context o detail. r debe ser subject, environment o detail. p es una ruta SVG cerrada compacta de 60–120 caracteres con comandos absolutos M/L/C/Q/Z.",
+    "l es un array con exactamente 6 capas, cada una usa SOLO claves compactas i,d,r,p,f,s,w,x,y,c,b,q: id, description, role, path_d, fill, stroke, stroke_width, pivot_x, pivot_y, character_id, part_id, parent_part_id. i debe ser exactamente subject, head, arm, context, detail o prop. r debe ser subject, character, character, environment, detail o prop respectivamente. En subject/head/arm usa c=\\"jai-protagonist\\", b=torso/head/arm, q=null/torso/torso. En context/detail/prop deja c,b,q como null. p es una ruta SVG cerrada compacta de 60–120 caracteres con comandos absolutos M/L/C/Q/Z.",
     "GEOMETRÍA OBLIGATORIA POR CAPA: cada ruta debe formar una silueta cerrada bidimensional con al menos tres puntos no colineales; nunca devuelvas una línea horizontal/vertical, un trazo abierto ni un contorno de ancho o alto cero. context debe tener ancho y alto mínimos de 40 unidades y ocupar al menos 0.2% del lienzo; representa un elemento ambiental reconocible relacionado con la escena (por ejemplo nube, ola, superficie de agua o vapor), no una línea de suelo. detail debe tener ancho y alto mínimos de 20 unidades y ser un detalle visible distinto. Usa relleno visible distinto de none para las siluetas. Comprueba visualmente cada ruta antes de responder.",
-    "CALIDAD DE ILUSTRACIÓN OBLIGATORIA: dibuja el sujeto específico del tema con siluetas reconocibles y anatomía/estructura coherente; descompón objetos en componentes funcionales reales (por ejemplo recipiente, contenido, herramienta, fuente de calor y detalles pertinentes), no en formas geométricas decorativas.",
+    "CALIDAD DE ILUSTRACIÓN OBLIGATORIA: construye un protagonista cartoon reconocible y persistente en todas las tomas: subject es torso/cuerpo con vestuario identificable, head es una cabeza con rostro (ojos, cejas, nariz/boca sugeridos por geometría), arm es un brazo separado con pivote anatómico; conserva exactamente character_id, part_id, parent_part_id, proporciones, ropa y colores. Para cocina, el protagonista es el mismo chef amigable con gorro y chaqueta en una cocina reconocible. Para otros temas, adapta el vestuario y entorno al tema, pero conserva el mismo personaje guía. context es el escenario, detail una evidencia visible y prop el utensilio/objeto/ingrediente que el personaje manipula. Dibuja siluetas concretas y anatomía/estructura coherente; no uses símbolos genéricos.",
     "ECONOMÍA DE SALIDA: narration_segment de 8–15 palabras literales, subtitle de 2–6 palabras, descripción de cada capa de 4–8 palabras y cada action de animación de 4–8 palabras. Mantén path_d entre 60–120 caracteres.",
     "LEGIBILIDAD DEL SUJETO: la capa con i=subject debe ocupar aproximadamente 15%–35% del lienzo 720x1280, con anchura 40%–70% y altura 45%–80%, centrada alrededor de x=360,y=640. Evita sujetos diminutos o recortados; context y detail no deben taparlo.",
     "No uses un rectángulo, círculo, cápsula o polígono genérico como sustituto del objeto principal. No permitas que una capa de entorno cubra al sujeto. Cada capa debe aportar una pieza visual distinta y legible; usa curvas y contornos detallados, escala protagonista y composición vertical equilibrada.",
     "Cada toma debe ser visualmente distinta según el avance narrativo: cambia estado, acción, encuadre o evidencia del proceso; conserva la identidad del objeto entre tomas. Evita fondos vacíos, sujetos diminutos, composiciones repetidas y texto dentro del dibujo.",
-    "m es un array con exactamente 2 pasos, cada uno usa SOLO claves i,a,f,t,s,e,from,to: i target_id (subject/context/detail), a action, f from_state, t to_state, s start_progress, e end_progress, from/to arrays [x,y,rotation,scale,opacity]. Los target_id deben coincidir exactamente con i de una capa de l. Progreso 0 <= s < e <= 1; x/y entre -300 y 300, rotation entre -360 y 360, scale entre 0.2 y 3, opacity entre 0 y 1.",
+    "m es un array con exactamente 2 pasos, cada uno usa SOLO claves i,a,f,t,s,e,from,to: i target_id (obligatoriamente arm y prop, uno por paso), a acción física concreta de 4–8 palabras (señalar, tomar, cortar, mezclar, verter, levantar, girar, abrir, comparar o demostrar), f from_state, t to_state, s start_progress, e end_progress, from/to arrays [x,y,rotation,scale,opacity]. Los target_id deben coincidir exactamente con i de una capa de l. Cada paso debe cambiar visiblemente la pose: al menos 8 px, 6 grados, 0.08 de escala o 0.15 de opacidad; no uses hold, static ni solo zoom/paneo. Progreso 0 <= s < e <= 1; x/y entre -300 y 300, rotation entre -360 y 360, scale entre 0.2 y 3, opacity entre 0 y 1.",
     "Mantén identidad, geometría, escala, orientación y paleta entre tomas. Lienzo 720x1280. Sin texto incrustado, interfaz social, marcas de agua ni elementos ajenos.",
     "ESTILO FIJO J.A.I.: " + styleProfile.label + ". " + styleProfile.prompt + " Paleta: " + styleProfile.palette + ". Movimiento: " + styleProfile.motion,
     "Escenas editoriales ya aprobadas (no modificar): " + JSON.stringify(directorStoryboard),
@@ -341,7 +365,7 @@ export default async function handler(req, res) {
       const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
         headers: { Authorization: "Bearer " + process.env.GROQ_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "openai/gpt-oss-120b", messages: [{ role: "system", content: "Devuelve exclusivamente JSON válido." }, { role: "user", content: prompt }], response_format: { type: "json_object" }, temperature: 0.25, reasoning_effort: "low", max_completion_tokens: 6000 }),
+        body: JSON.stringify({ model: "openai/gpt-oss-120b", messages: [{ role: "system", content: "Devuelve exclusivamente JSON válido." }, { role: "user", content: prompt }], response_format: { type: "json_object" }, temperature: 0.25, reasoning_effort: "low", max_completion_tokens: 9000 }),
         signal: AbortSignal.timeout(24000)
       });
       const raw = await response.text();
@@ -401,7 +425,7 @@ export default async function handler(req, res) {
       ? "free_provider_quota"
       : (!process.env.GROQ_API_KEY && !process.env.GEMINI_API_KEY ? "no_ai_provider_configured" : "free_provider_unavailable");
     const localShots = buildLocalFallbackShots(topic, script, story);
-    const localValidationError = validateShots(localShots, story);
+    const localValidationError = validateShots(localShots, story, { requireNarrativeCharacter: false });
     if (!localValidationError) {
       output = JSON.stringify({ shots: localShots });
       provider = "Director vectorial local (sin IA)";
@@ -534,7 +558,7 @@ export default async function handler(req, res) {
                 id: layer.id ?? layer.i, description: layer.description ?? layer.d, role: layer.role ?? layer.r,
                 path_d: layer.path_d ?? layer.p, fill: layer.fill ?? layer.f, stroke: layer.stroke ?? layer.s,
                 stroke_width: layer.stroke_width ?? layer.w, pivot_x: layer.pivot_x ?? layer.x, pivot_y: layer.pivot_y ?? layer.y,
-                character_id: layer.character_id ?? null, part_id: layer.part_id ?? null, parent_part_id: layer.parent_part_id ?? null
+                character_id: layer.character_id ?? layer.c ?? null, part_id: layer.part_id ?? layer.b ?? null, parent_part_id: layer.parent_part_id ?? layer.q ?? null
               }));
             }
             if (!Array.isArray(normalized?.layers) && normalized?.layers && typeof normalized.layers === "object") {
