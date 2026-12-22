@@ -364,7 +364,7 @@ try {
       animation_steps: shot.animation_steps.map((step, stepIndex) => stepIndex === 0
         ? { ...step, end_progress: 0.65 }
         : stepIndex === 1
-          ? { ...step, target_id: "component", start_progress: 0.6, end_progress: 1 }
+          ? { ...step, target_id: "arm", start_progress: 0.6, end_progress: 1 }
           : step)
     }) : shot);
     const overlappingMotionResponse = mockResponse();
@@ -379,7 +379,7 @@ try {
     const jumpingMotionPlan = res.body.shots.map((shot, index) => index === 0 ? ({
       ...shot,
       animation_steps: shot.animation_steps.map((step, stepIndex) => stepIndex === 1
-        ? { ...step, target_id: "component", start_progress: 0.65, end_progress: 1 }
+        ? { ...step, target_id: "arm", start_progress: 0.65, end_progress: 1 }
         : stepIndex === 0 ? { ...step, end_progress: 0.65 } : step)
     }) : shot);
     const jumpingMotionResponse = mockResponse();
