@@ -184,7 +184,7 @@ function applyMinimumVisibleActionMotion(shots) {
   }
 }
 function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) {
-  if (!Array.isArray(shots) || shots.length < story.length * 2 || shots.length > story.length * 5) {
+  if (!Array.isArray(shots) || shots.length < story.length || shots.length > story.length * 5) {
     return "El director debe entregar al menos una toma visual por cada escena conceptual; llegaron " + (Array.isArray(shots) ? shots.length : "un formato inválido") + ".";
   }
   const byScene = new Map();
@@ -700,7 +700,7 @@ export default async function handler(req, res) {
       const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
         method: "POST",
         headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt + "\\n\\nREPARACIÓN OBLIGATORIA: el plan anterior incumplió esta validación: " + validationError + ". Repara el JSON anterior, no empieces de cero. Debes devolver scenes con las claves scene_0 hasta scene_" + (story.length - 1) + "; cada escena contiene exactamente shot_1 y shot_2. No incluyas scene_index. Cada toma usa layers como objeto con exactamente seis claves subject/head/arm/context/detail/prop y animation_steps como objeto step_1/step_2; subject/head/arm comparten character_id jai-protagonist y part_id torso/head/arm, con head y arm parent_part_id torso. step_1 apunta a arm y step_2 a prop con movimiento visible. Está prohibido el esquema de tres capas. Conserva las partes válidas y corrige las faltantes. JSON anterior a reparar: " + String(output).slice(0, 18000) }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 7500 } }),
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt + "\\n\\nREPARACIÓN OBLIGATORIA: el plan anterior incumplió esta validación: " + validationError + ". Repara el JSON anterior, no empieces de cero. Debes devolver scenes con las claves scene_0 hasta scene_" + (story.length - 1) + "; cada escena contiene solo shot_1. Incluye un character_rig global con subject/head/arm una sola vez; cada toma l contiene context/detail/prop y reutiliza el rig global. El rig usa character_id jai-protagonist y part_id torso/head/arm, con head y arm parent_part_id torso. m contiene step_1 para arm y step_2 para prop, ambos con movimiento visible. Conserva tiempos y narración; repara el JSON anterior sin añadir tomas. JSON anterior a reparar: " + String(output).slice(0, 18000) }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 7500 } }),
         signal: AbortSignal.timeout(45000)
       });
       const raw = await response.text();
