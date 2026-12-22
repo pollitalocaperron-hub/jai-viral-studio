@@ -75,17 +75,20 @@ function makeValidDirectorShots(story) {
         subject: "Componente principal del proceso",
         visual_state: "Estado inicial y resultado visibles",
         visual_action: "El componente cambia durante la explicación",
-        visual_prompt_en: "A detailed educational vector illustration of the exact process component, with three independent readable layers, coherent portrait framing, balanced palette, and a visible change that supports the narration.",
+        visual_prompt_en: "A detailed character-led educational cartoon with a persistent protagonist, articulated head and arm, recognizable environment, functional prop, coherent portrait framing, balanced palette, and visible physical action supporting narration.",
         continuity_anchor: "Conservar identidad, proporciones y paleta del mismo componente.",
         background_color: "#F2EEE4",
         layers: [
-          { id: "subject", description: "Silueta principal del componente", role: "subject", path_d: "M 200 300 L 520 300 L 520 850 L 200 850 Z", fill: "#E7A65A", stroke: "#25364A", stroke_width: 8, pivot_x: 360, pivot_y: 575 },
-          { id: "context", description: "Base contextual separada", role: "environment", path_d: "M 100 950 L 620 950 L 620 1100 L 100 1100 Z", fill: "#D8E1E8", stroke: "#25364A", stroke_width: 6, pivot_x: 360, pivot_y: 1025 },
-          { id: "detail", description: "Detalle funcional independiente", role: "detail", path_d: "M 250 500 L 350 500 L 350 600 L 250 600 Z", fill: "#E9D16C", stroke: "#25364A", stroke_width: 5, pivot_x: 300, pivot_y: 550 }
+          { id: "subject", description: "Torso del personaje guía", role: "subject", character_id: "hero", part_id: "torso", path_d: "M 240 420 C 260 360 460 360 480 420 L 480 760 C 460 820 260 820 240 760 Z", fill: "#E7A65A", stroke: "#25364A", stroke_width: 9, pivot_x: 360, pivot_y: 640 },
+          { id: "head", description: "Cabeza reconocible del personaje", role: "character", character_id: "hero", part_id: "head", parent_part_id: "torso", path_d: "M 285 245 C 305 195 415 195 435 245 L 450 370 C 430 425 290 425 270 370 Z", fill: "#F0C49A", stroke: "#25364A", stroke_width: 8, pivot_x: 360, pivot_y: 330 },
+          { id: "arm", description: "Brazo articulado del personaje", role: "character", character_id: "hero", part_id: "arm", parent_part_id: "torso", path_d: "M 420 500 C 500 475 555 540 545 610 L 505 690 C 465 700 430 665 445 625 L 465 575 L 400 560 Z", fill: "#E7A65A", stroke: "#25364A", stroke_width: 8, pivot_x: 430, pivot_y: 550 },
+          { id: "context", description: "Escenario ambiental del proceso", role: "environment", path_d: "M 100 950 L 620 950 L 620 1100 L 100 1100 Z", fill: "#D8E1E8", stroke: "#25364A", stroke_width: 6, pivot_x: 360, pivot_y: 1025 },
+          { id: "detail", description: "Detalle funcional independiente", role: "detail", path_d: "M 250 500 L 350 500 L 350 600 L 250 600 Z", fill: "#E9D16C", stroke: "#25364A", stroke_width: 5, pivot_x: 300, pivot_y: 550 },
+          { id: "prop", description: "Herramienta manipulada por el personaje", role: "prop", path_d: "M 485 560 L 570 480 L 600 510 L 520 590 L 540 740 L 500 745 Z", fill: "#8FA9C4", stroke: "#25364A", stroke_width: 7, pivot_x: 520, pivot_y: 600 }
         ],
         animation_steps: [
-          { target_id: "subject", action: "Presentar el componente", from_state: "Inicial", to_state: "Destacado", start_progress: 0, end_progress: 0.5, from_transform: neutral, to_transform: { x: 0, y: -10, rotation: 0, scale: 1.04, opacity: 1 } },
-          { target_id: "detail", action: "Revelar el detalle", from_state: "Discreto", to_state: "Visible", start_progress: 0.5, end_progress: 1, from_transform: { x: 0, y: 8, rotation: 0, scale: 0.9, opacity: 0.7 }, to_transform: neutral }
+          { target_id: "arm", action: "Levantar el brazo para señalar", from_state: "Brazo abajo", to_state: "Brazo elevado", start_progress: 0, end_progress: 0.5, from_transform: neutral, to_transform: { x: 18, y: -18, rotation: -24, scale: 1, opacity: 1 } },
+          { target_id: "prop", action: "Mover la herramienta hacia el componente", from_state: "Herramienta alejada", to_state: "Herramienta junto al componente", start_progress: 0.5, end_progress: 1, from_transform: { x: 0, y: 12, rotation: 0, scale: 1, opacity: 1 }, to_transform: { x: -28, y: -20, rotation: 18, scale: 1, opacity: 1 } }
         ]
       });
     }
