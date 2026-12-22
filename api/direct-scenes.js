@@ -851,5 +851,6 @@ export default async function handler(req, res) {
     shot_count: normalized.length, conceptual_scene_count: story.length, provider, fallback_mode: fallbackMode, fallback_reason: fallbackReason,
     fallback_notice: fallbackMode ? "Modo de continuidad local gratuito: plan vectorial simbólico y simplificado; no equivale a una dirección generada por IA." : null,
     style_profile_id: styleProfile.id, style_profile_label: styleProfile.label, animation_plan_validated: true, vector_preview_ready: true, animation_ready: false,
-    provider_failures: [groqFailure, geminiFailure].filter(Boolean) });
+    provider_failures: [groqFailure, geminiFailure].filter(Boolean),
+    providerFailures: [groqFailure, geminiFailure].filter(Boolean), groqResponseMeta, geminiResponseMeta, directorOutputSummary });
 }
