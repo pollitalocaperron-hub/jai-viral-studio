@@ -210,10 +210,13 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
       }
       const torso = byId.get("subject"), head = byId.get("head"), arm = byId.get("arm");
       const characterId = clean(torso.character_id, 80);
+      const characterParts = new Map(shot.layers.filter(layer => clean(layer.character_id, 80) === characterId)
+        .map(layer => [clean(layer.part_id, 80), layer]));
+      const headParent = clean(head.parent_part_id, 80), armParent = clean(arm.parent_part_id, 80);
       if (!characterId || clean(torso.part_id, 80) !== "torso" ||
-          clean(head.character_id, 80) !== characterId || clean(head.part_id, 80) !== "head" || clean(head.parent_part_id, 80) !== "torso" ||
-          clean(arm.character_id, 80) !== characterId || clean(arm.part_id, 80) !== "arm" || clean(arm.parent_part_id, 80) !== "torso") {
-        return "La toma " + (index + 1) + " necesita un personaje persistente con torso, cabeza y brazo vinculados al mismo rig.";
+          clean(head.character_id, 80) !== characterId || clean(head.part_id, 80) !== "head" || !headParent || !characterParts.has(headParent) || headParent === "head" ||
+          clean(arm.character_id, 80) !== characterId || clean(arm.part_id, 80) !== "arm" || !armParent || !characterParts.has(armParent) || armParent === "arm") {
+        return "La toma " + (index + 1) + " necesita torso, cabeza y brazo en un mismo rig, con cada parte vinculada a un padre que aparece junto al personaje en esa toma.";
       }
     }
     if (!Array.isArray(shot.animation_steps) || shot.animation_steps.length < 2 || shot.animation_steps.length > 3) return "La toma " + (index + 1) + " necesita entre 2 y 3 acciones de animación.";
