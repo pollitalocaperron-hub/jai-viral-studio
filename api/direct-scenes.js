@@ -730,7 +730,7 @@ export default async function handler(req, res) {
         });
       }
       const localShots = buildLocalFallbackShots(topic, script, story);
-      const localValidationError = validateShots(localShots, story);
+      const localValidationError = validateShots(localShots, story, { requireNarrativeCharacter: false });
       if (localValidationError) {
         return res.status(502).json({
           error: "El plan vectorial no superó la validación y el respaldo local tampoco: " + localValidationError + ". No se exportará una animación incompleta.",
@@ -738,7 +738,7 @@ export default async function handler(req, res) {
           provider: "Director vectorial local (sin IA)",
           fallbackReason: fallbackReason || "provider_repair_unavailable",
           providerFailures: [groqFailure, geminiFailure, { status: fallbackStatus, message: fallbackMessage }].filter(Boolean),
-          groqResponseMeta, geminiResponseMeta
+          groqResponseMeta, geminiResponseMeta, directorOutputSummary
         });
       }
       output = JSON.stringify({ shots: localShots });
