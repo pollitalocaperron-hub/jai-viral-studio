@@ -5,8 +5,18 @@ import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import inspectVisualHandler from "../api/inspect-visual.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+function apiResponse() {
+  return {
+    statusCode: 200, body: null, headers: {},
+    setHeader(name, value) { this.headers[name] = value; },
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; },
+    end() { return this; }
+  };
+}
 const realScenePlan = process.env.JAI_REAL_SCENE_PLAN_PATH ? JSON.parse(fs.readFileSync(process.env.JAI_REAL_SCENE_PLAN_PATH, "utf8")) : null;
 const html = fs.readFileSync(path.join(root, "index.html"));
 const counters = { generate: 0, directScenes: 0, narrate: 0, inspect: 0, inspectedImages: 0, images: 0, assetSearch: 0 };
@@ -453,17 +463,13 @@ try {
       const shot=realScenePlan.shots[sceneIndex];
       visionImages.push({image_base64:fs.readFileSync(framePath).toString("base64"),subject:shot.subject,state:shot.visual_state,action:shot.visual_action,proof:shot.visual_prompt_en});
     }
-    const previewBase=String(process.env.JAI_PREVIEW_URL||"").replace(/\/+$/,"");
-    const visionResponse=await fetch(previewBase+"/api/inspect-visual",{
-      method:"POST",
-      headers:{"content-type":"application/json","x-vercel-protection-bypass":process.env.VERCEL_AUTOMATION_BYPASS_SECRET},
-      body:JSON.stringify({topic:"Cómo preparar una hamburguesa jugosa en sartén",script:"El chef prepara, sazona, cocina y presenta una hamburguesa.",style_profile_id:"cinematic-cartoon-story",images:visionImages}),
-      signal:AbortSignal.timeout(65000)
-    });
-    const visionRaw=await visionResponse.text();
-    let visionData;
-    try{visionData=JSON.parse(visionRaw);}catch{throw new Error("Gemini Vision could not inspect final MP4 frames (HTTP "+visionResponse.status+"): "+visionRaw.slice(0,400));}
-    assert.equal(visionResponse.ok,true,"Gemini Vision must inspect the actual exported MP4 frames: "+JSON.stringify(visionData));
+    const visionResponse=apiResponse();
+    await inspectVisualHandler({
+      method:"POST", headers:{},
+      body:{topic:"Cómo preparar una hamburguesa jugosa en sartén",script:"El chef prepara, sazona, cocina y presenta una hamburguesa.",style_profile_id:"cinematic-cartoon-story",images:visionImages}
+    },visionResponse);
+    const visionData=visionResponse.body || {};
+    assert.equal(visionResponse.statusCode,200,"Gemini Vision must inspect the actual exported MP4 frames: "+JSON.stringify(visionData));
     assert.equal(visionData.results?.length,4,"Gemini Vision must inspect one frame from each conceptual scene.");
     assert.ok(visionData.results.every(item=>item.status==="pass"&&Number(item.score)>=80&&(item.issues||[]).length===0),"Every final MP4 scene must pass independent Gemini Vision inspection: "+JSON.stringify(visionData.results));
     fs.writeFileSync(path.join(root,"artifacts","jai-final-mp4-vision-report.json"),JSON.stringify({model:visionData.model,results:visionData.results,motionFrames:motionFrames.map(({bytes,...rest})=>rest),frameDifferences:differences},null,2));
