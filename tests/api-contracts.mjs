@@ -319,7 +319,7 @@ try {
     globalThis.fetch = async (url, options = {}) => {
       const target=String(url), payload=JSON.parse(options.body||"{}");
       if(target.includes("api.groq.com")){
-        assert.match(payload.messages?.[1]?.content||"",/l es un objeto con seis claves exactas/);
+        assert.match(payload.messages?.[1]?.content||"",/character_rig es un objeto global/);
         return response({choices:[{message:{content:JSON.stringify({shots:providerShots})}}]});
       }
       if(target.includes("generativelanguage.googleapis.com")){
@@ -351,7 +351,7 @@ try {
         if (target.includes("api.groq.com")) return response({ error: { message: "Temporary Groq service unavailable" } }, 503);
         if (target.includes("generativelanguage.googleapis.com")) {
           const payload = JSON.parse(options.body || "{}");
-          assert.match(payload.contents?.[0]?.parts?.[0]?.text || "", /l es un objeto con seis claves exactas/);
+          assert.match(payload.contents?.[0]?.parts?.[0]?.text || "", /character_rig es un objeto global/);
           return response({ candidates: [{ content: { parts: [{ text: JSON.stringify({ shots }) }] } }] });
         }
         throw new Error("Unexpected provider in Gemini scene-director fallback test: " + target);
@@ -729,7 +729,7 @@ try {
       const request = JSON.parse(options.body);
       assert.equal(request.response_format.type, "json_object");
       assert.ok(request.messages[1].content.includes("scene_0") && request.messages[1].content.includes("shot_1"));
-      assert.ok(request.messages[1].content.includes("l es un objeto con seis claves exactas") && request.messages[1].content.includes("m es un objeto"));
+      assert.ok(request.messages[1].content.includes("character_rig es un objeto global") && request.messages[1].content.includes("m es un objeto"));
       assert.ok(request.max_completion_tokens <= 6300, "Groq request stays within the free TPM budget.");
       return response({ choices: [{ message: { content: JSON.stringify({ scenes }) } }] });
     };
