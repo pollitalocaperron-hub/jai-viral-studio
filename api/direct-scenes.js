@@ -672,6 +672,15 @@ export default async function handler(req, res) {
     return null;
   };
   let parsed = parseDirectorOutput(output, story);
+  let directorOutputSummary = (Array.isArray(parsed?.shots) ? parsed.shots : []).slice(0, 2).map(shot => ({
+    shot_id: clean(shot?.shot_id, 80),
+    layer_ids: (Array.isArray(shot?.layers) ? shot.layers : []).map(layer => clean(layer?.id, 40)),
+    character_parts: (Array.isArray(shot?.layers) ? shot.layers : []).map(layer => ({
+      id: clean(layer?.id, 40), character_id: clean(layer?.character_id, 80),
+      part_id: clean(layer?.part_id, 40), parent_part_id: clean(layer?.parent_part_id, 40)
+    })),
+    animation_targets: (Array.isArray(shot?.animation_steps) ? shot.animation_steps : []).map(step => clean(step?.target_id, 40))
+  }));
   if (parsed && !reusableShotPlan) applyMinimumVisibleActionMotion(parsed.shots);
   let validationError = parsed ? validateShots(parsed?.shots, story) : "El director no devolvió JSON válido. Metadatos Gemini: " + JSON.stringify(geminiResponseMeta);
   // Strict structured output fixes the cross-layer target contract before application validation.
@@ -694,7 +703,17 @@ export default async function handler(req, res) {
       }
       output = data.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "";
       parsed = parseDirectorOutput(output, story);
-      if (parsed) applyMinimumVisibleActionMotion(parsed.shots);
+      if (parsed) {
+        directorOutputSummary = (Array.isArray(parsed.shots) ? parsed.shots : []).slice(0, 2).map(shot => ({
+          shot_id: clean(shot?.shot_id, 80), layer_ids: (Array.isArray(shot?.layers) ? shot.layers : []).map(layer => clean(layer?.id, 40)),
+          character_parts: (Array.isArray(shot?.layers) ? shot.layers : []).map(layer => ({
+            id: clean(layer?.id, 40), character_id: clean(layer?.character_id, 80),
+            part_id: clean(layer?.part_id, 40), parent_part_id: clean(layer?.parent_part_id, 40)
+          })),
+          animation_targets: (Array.isArray(shot?.animation_steps) ? shot.animation_steps : []).map(step => clean(step?.target_id, 40))
+        }));
+        applyMinimumVisibleActionMotion(parsed.shots);
+      }
       validationError = parsed ? validateShots(parsed?.shots, story) : "Gemini no devolvió JSON válido.";
       provider = "Gemini 3.5 Flash-Lite (respaldo por validación)";
     } catch (error) {
@@ -754,7 +773,7 @@ export default async function handler(req, res) {
       animation_targets: (Array.isArray(shot?.animation_steps) ? shot.animation_steps : []).map(step => clean(step?.target_id, 40))
     }));
     return res.status(502).json({ error: validationError + diagnostics, diagnosticCode: "SCENE_DIRECTOR_INVALID_SHOTS", sceneDiagnostics,
-      provider, providerFailures: [groqFailure, geminiFailure].filter(Boolean), groqResponseMeta, geminiResponseMeta });
+      provider, providerFailures: [groqFailure, geminiFailure].filter(Boolean), groqResponseMeta, geminiResponseMeta, directorOutputSummary });
   }
   const normalized = shots.map((shot, index) => ({
     ...shot, shot_id: "shot-" + String(index + 1).padStart(2, "0"), style_profile_id: styleProfile.id,
