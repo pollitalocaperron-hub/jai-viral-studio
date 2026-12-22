@@ -70,7 +70,7 @@ if (!response.ok) {
 if (data.fallback_mode || !/^(Groq|Gemini)/.test(String(data.provider || ""))) {
   throw new Error("SCENE DIRECTOR NOT VALIDATED: provider=" + (data.provider || "unknown") + ", fallback=" + Boolean(data.fallback_mode) + ", diagnostics=" + JSON.stringify({providerFailures:data.providerFailures,groq:data.groqResponseMeta,gemini:data.geminiResponseMeta,directorOutputSummary:data.directorOutputSummary}));
 }
-if (data.vector_preview_ready !== true || !Array.isArray(data.shots) || data.shots.length !== story.length * 2) {
+if (data.vector_preview_ready !== true || !Array.isArray(data.shots) || data.shots.length !== story.length) {
   throw new Error("The real provider did not return the complete eight-shot plan.");
 }
 const requiredLayers = ["subject", "head", "arm", "context", "detail", "prop"];
