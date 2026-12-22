@@ -361,25 +361,25 @@ export default async function handler(req, res) {
   const reusableShotPlan = Array.isArray(shot_plan) ? shot_plan : null;
   const savedPlanValidationError = reusableShotPlan ? validateShots(reusableShotPlan, story) : null;
   if (savedPlanValidationError) return res.status(400).json({ error: "El plan de tomas guardado no supera la validación: " + savedPlanValidationError + " No se volverá a generar automáticamente.", diagnosticCode: "SAVED_SHOT_PLAN_INVALID" });
-  const directorStoryboard = story.map((scene, index) => ({ scene_index: index, time: scene.time, objective: clean(scene.objective, 100), teaching_point: clean(scene.teaching_point, 120), visual_proof: clean(scene.visual_proof, 100), visual_subject: clean(scene.visual_subject || scene.visual, 100), visual_state: clean(scene.visual_state, 100), visual_action: clean(scene.visual_action || scene.animation, 120), visual_composition: clean(scene.visual_composition, 80), continuity_anchor: clean(scene.continuity_anchor, 100) }));
+  const directorStoryboard = story.map((scene, index) => ({ scene_index: index, time: scene.time, objective: clean(scene.objective, 70), teaching_point: clean(scene.teaching_point, 80), visual_subject: clean(scene.visual_subject || scene.visual, 70), visual_state: clean(scene.visual_state, 70), visual_action: clean(scene.visual_action || scene.animation, 80), continuity_anchor: clean(scene.continuity_anchor, 60) }));
 
   const prompt = [
-    "Eres el director visual 2D de J.A.I. Convierte el storyboard existente en tomas vectoriales listas para animación. Devuelve SOLO JSON con la propiedad scenes.",
-    "No reescribas el guion, no crees escenas conceptuales, no generes personajes por defecto ni repitas la investigación. Ejecuta visualmente cada escena entregada.",
+    "Dirige un corto cartoon 2D vertical. Devuelve solo JSON scenes con 4 escenas y 2 tomas por escena.",
+    "No cambies el guion ni el orden. Ilustra las escenas entregadas; conserva el mismo protagonista.",
     "El objeto scenes debe contener exactamente scene_0 hasta scene_" + (story.length - 1) + "; cada escena contiene exactamente shot_1 y shot_2. Crea 2 tomas por escena, sin huecos ni solapamientos. No incluyas scene_index: se deduce de la clave scene_N.",
-    "Cada toma usa SOLO estas claves compactas: id,a,b,n,sub,u,v,x,p,c,bg,l,m. id es shot_id; a/b son start_seconds/end_seconds; n narration_segment literal; sub subtitle; u subject; v visual_state; x visual_action; p visual_prompt_en de exactamente 25 palabras; c continuity_anchor; bg background_color.",
-    "l es un OBJETO con exactamente seis claves: subject, head, arm, context, detail y prop. Cada valor usa SOLO claves compactas d,r,p,f,s,w,x,y,c,b,q: description, role, path_d, fill, stroke, stroke_width, pivot_x, pivot_y, character_id, part_id, parent_part_id. En subject usa c=jai-protagonist, b=torso, q=null; en head usa c=jai-protagonist, b=head, q=torso; en arm usa c=jai-protagonist, b=arm, q=torso. context, detail y prop usan c,b,q=null. No omitas ninguna de las seis claves. p es una ruta SVG cerrada de 80–220 caracteres con comandos absolutos M/L/C/Q/Z.",
-    "GEOMETRÍA OBLIGATORIA POR CAPA: cada ruta debe formar una silueta cerrada bidimensional con al menos tres puntos no colineales; nunca devuelvas una línea horizontal/vertical, un trazo abierto ni un contorno de ancho o alto cero. context debe tener ancho y alto mínimos de 40 unidades y ocupar al menos 0.2% del lienzo; representa un elemento ambiental reconocible relacionado con la escena (por ejemplo nube, ola, superficie de agua o vapor), no una línea de suelo. detail debe tener ancho y alto mínimos de 20 unidades y ser un detalle visible distinto. Usa relleno visible distinto de none para las siluetas. Comprueba visualmente cada ruta antes de responder.",
-    "CALIDAD DE ILUSTRACIÓN OBLIGATORIA: construye un protagonista cartoon reconocible y persistente en todas las tomas: subject es torso/cuerpo con vestuario identificable, head es una cabeza con rostro (ojos, cejas, nariz/boca sugeridos por geometría), arm es un brazo separado con pivote anatómico; conserva exactamente character_id, part_id, parent_part_id, proporciones, ropa y colores. Para cocina, el protagonista es el mismo chef amigable con gorro y chaqueta en una cocina reconocible. Para otros temas, adapta el vestuario y entorno al tema, pero conserva el mismo personaje guía. context es el escenario, detail una evidencia visible y prop el utensilio/objeto/ingrediente que el personaje manipula. Dibuja siluetas concretas y anatomía/estructura coherente; no uses símbolos genéricos.",
-    "ECONOMÍA DE SALIDA: narration_segment de 8–15 palabras literales, subtitle de 2–6 palabras, descripción de cada capa de 4–8 palabras y cada action de animación de 4–8 palabras. Mantén path_d entre 60–120 caracteres.",
-    "LEGIBILIDAD DEL SUJETO: la capa con i=subject debe ocupar aproximadamente 15%–35% del lienzo 720x1280, con anchura 40%–70% y altura 45%–80%, centrada alrededor de x=360,y=640. Evita sujetos diminutos o recortados; context y detail no deben taparlo.",
-    "No uses un rectángulo, círculo, cápsula o polígono genérico como sustituto del objeto principal. No permitas que una capa de entorno cubra al sujeto. Cada capa debe aportar una pieza visual distinta y legible; usa curvas y contornos detallados, escala protagonista y composición vertical equilibrada.",
-    "Cada toma debe ser visualmente distinta según el avance narrativo: cambia estado, acción, encuadre o evidencia del proceso; conserva la identidad del objeto entre tomas. Evita fondos vacíos, sujetos diminutos, composiciones repetidas y texto dentro del dibujo.",
-    "m es un OBJETO con exactamente step_1 y step_2. Cada paso usa SOLO claves i,a,f,t,s,e,from,to: i target_id (step_1 debe ser arm y step_2 debe ser prop), a acción física concreta de 4–8 palabras, f from_state, t to_state, s start_progress, e end_progress, from/to arrays [x,y,rotation,scale,opacity]. Cada paso debe cambiar visiblemente la pose: al menos 8 px, 6 grados, 0.08 de escala o 0.15 de opacidad; no uses hold, static ni solo zoom/paneo. Progreso 0 <= s < e <= 1; x/y entre -300 y 300, rotation entre -360 y 360, scale entre 0.2 y 3, opacity entre 0 y 1.",
-    "Mantén identidad, geometría, escala, orientación y paleta entre tomas. Lienzo 720x1280. Sin texto incrustado, interfaz social, marcas de agua ni elementos ajenos.",
+    "Toma: claves compactas id,a,b,n,sub,u,v,x,p,c,bg,l,m. p contiene 15 palabras; n 8–12; sub 2–5; c 5–8. No añadas campos.",
+    "l es un objeto con seis claves exactas subject/head/arm/context/detail/prop. Cada capa usa d,r,p,f,s,w,x,y,c,b,q. subject: c=jai-protagonist,b=torso,q=null; head: c=jai-protagonist,b=head,q=torso; arm: c=jai-protagonist,b=arm,q=torso; las otras c,b,q=null. d 2–4 palabras; p ruta SVG cerrada de 45–100 caracteres M/L/C/Q/Z. No omitas capas.",
+    "Cada p debe ser una silueta cerrada reconocible, no una línea. context representa el entorno; detail una evidencia distinta; prop el objeto manipulado. Usa rellenos visibles.",
+    "Dibuja el mismo protagonista cartoon: torso con ropa, cabeza con ojos/boca y brazo separado. En cocina, el mismo chef con gorro y chaqueta; cocina, sartén, ingredientes y espátula reconocibles. En otros temas adapta guía y entorno. No uses símbolos genéricos.",
+    "Salida breve: 8–12 palabras de narración, 2–5 de subtítulo, 2–4 por descripción y 4–7 por acción.",
+    "subject es torso legible, centrado y sin recorte; head y arm separados. El entorno y los detalles no cubren al personaje.",
+    "No sustituyas objetos por geometría genérica. Cada capa aporta una pieza distinta y legible.",
+    "Cada toma avanza el proceso con un estado o acción diferente; conserva personaje, utilería y paleta.",
+    "m es un objeto con step_1 y step_2. Cada paso usa i,a,f,t,s,e,from,to; step_1 apunta arm y step_2 prop. Acción física 4–7 palabras; from/to son [x,y,rotation,scale,opacity]. Cambia al menos 8 px o 6 grados; nunca uses hold ni solo cámara.",
+    "Lienzo 720x1280. Mantén identidad, geometría y paleta. Sin texto incrustado ni marcas de agua.",
     "ESTILO FIJO J.A.I.: " + styleProfile.label + ". " + styleProfile.prompt + " Paleta: " + styleProfile.palette + ". Movimiento: " + styleProfile.motion,
-    "Escenas editoriales ya aprobadas (no modificar): " + JSON.stringify(directorStoryboard),
-    "Guion fuente para extraer literalmente fragmentos de narración: " + script.slice(0, 500),
+    "Storyboard compacto aprobado: " + JSON.stringify(directorStoryboard),
+    "Guion literal: " + script.slice(0, 300),
     "Tema: " + topic.trim()
   ].join("\n\n");
 
@@ -393,7 +393,7 @@ export default async function handler(req, res) {
       const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
         headers: { Authorization: "Bearer " + process.env.GROQ_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "openai/gpt-oss-120b", messages: [{ role: "system", content: "Eres un director de animación 2D. Devuelve solo JSON válido. CADA toma debe incluir seis capas independientes como objeto: subject, head, arm, context, detail y prop. subject/head/arm deben pertenecer al mismo personaje con character_id jai-protagonist y part_id torso/head/arm; head y arm tienen parent_part_id torso. CADA toma debe incluir exactamente dos acciones: step_1 anima arm y step_2 anima prop, con transformaciones que cambian visiblemente. Está prohibido el esquema antiguo de tres capas subject/context/detail y las acciones solo de cámara." }, { role: "user", content: prompt }], response_format: { type: "json_object" }, temperature: 0.25, reasoning_effort: "low", max_completion_tokens: 12000 }),
+        body: JSON.stringify({ model: "openai/gpt-oss-120b", messages: [{ role: "system", content: "Eres un director de animación 2D. Devuelve solo JSON válido. CADA toma debe incluir seis capas independientes como objeto: subject, head, arm, context, detail y prop. subject/head/arm deben pertenecer al mismo personaje con character_id jai-protagonist y part_id torso/head/arm; head y arm tienen parent_part_id torso. CADA toma debe incluir exactamente dos acciones: step_1 anima arm y step_2 anima prop, con transformaciones que cambian visiblemente. Está prohibido el esquema antiguo de tres capas subject/context/detail y las acciones solo de cámara." }, { role: "user", content: prompt }], response_format: { type: "json_object" }, temperature: 0.25, reasoning_effort: "low", max_completion_tokens: 5000 }),
         signal: AbortSignal.timeout(24000)
       });
       const raw = await response.text();
@@ -419,7 +419,7 @@ export default async function handler(req, res) {
       const requestGemini = timeoutMs => fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
         method: "POST",
         headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 10000, thinkingConfig: { thinkingLevel: "MINIMAL" } } }),
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 5500, thinkingConfig: { thinkingLevel: "MINIMAL" } } }),
         signal: AbortSignal.timeout(timeoutMs)
       });
       const { response, deferredRetryAfterSeconds } = await fetchGeminiWithRetry(
@@ -656,7 +656,7 @@ export default async function handler(req, res) {
               if (fittedBounds) { layer.pivot_x = (fittedBounds.minX + fittedBounds.maxX) / 2; layer.pivot_y = (fittedBounds.minY + fittedBounds.maxY) / 2; }
             }
             const promptText = clean(normalized?.visual_prompt_en, 1800);
-            if (promptText.split(/\\s+/).filter(Boolean).length < 25) {
+            if (promptText.split(/\\s+/).filter(Boolean).length < 15) {
               const subjectText = clean(normalized?.subject, 140) || "the main subject";
               const actionText = clean(normalized?.visual_action, 180) || "the described process";
               normalized.visual_prompt_en = (promptText + " Show " + subjectText + " clearly in portrait framing, depicting " + actionText + ", with distinct functional parts, readable contours, coherent scale, balanced lighting, and a visible teaching result.").trim();
@@ -689,7 +689,7 @@ export default async function handler(req, res) {
       const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
         method: "POST",
         headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt + "\\n\\nREPARACIÓN OBLIGATORIA: el plan anterior incumplió esta validación: " + validationError + ". Repara el JSON anterior, no empieces de cero. Debes devolver scenes con las claves scene_0 hasta scene_" + (story.length - 1) + "; cada escena contiene exactamente shot_1 y shot_2. No incluyas scene_index. Cada toma usa layers como objeto con exactamente seis claves subject/head/arm/context/detail/prop y animation_steps como objeto step_1/step_2; subject/head/arm comparten character_id jai-protagonist y part_id torso/head/arm, con head y arm parent_part_id torso. step_1 apunta a arm y step_2 a prop con movimiento visible. Está prohibido el esquema de tres capas. Conserva las partes válidas y corrige las faltantes. JSON anterior a reparar: " + String(output).slice(0, 18000) }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 12000 } }),
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt + "\\n\\nREPARACIÓN OBLIGATORIA: el plan anterior incumplió esta validación: " + validationError + ". Repara el JSON anterior, no empieces de cero. Debes devolver scenes con las claves scene_0 hasta scene_" + (story.length - 1) + "; cada escena contiene exactamente shot_1 y shot_2. No incluyas scene_index. Cada toma usa layers como objeto con exactamente seis claves subject/head/arm/context/detail/prop y animation_steps como objeto step_1/step_2; subject/head/arm comparten character_id jai-protagonist y part_id torso/head/arm, con head y arm parent_part_id torso. step_1 apunta a arm y step_2 a prop con movimiento visible. Está prohibido el esquema de tres capas. Conserva las partes válidas y corrige las faltantes. JSON anterior a reparar: " + String(output).slice(0, 18000) }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 6000 } }),
         signal: AbortSignal.timeout(45000)
       });
       const raw = await response.text();
