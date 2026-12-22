@@ -732,7 +732,15 @@ export default async function handler(req, res) {
       console.warn("[JAI][Scene Director] Se activa el plan local validado tras fallar la reparación IA:", fallbackMessage);
     }
   }
-  if (!parsed) return res.status(502).json({ error: "El director de escenas no devolvió JSON válido.", diagnosticCode: "SCENE_DIRECTOR_INVALID_JSON" });
+  if (!parsed) return res.status(502).json({
+    error: "El director de escenas no devolvió JSON válido.",
+    diagnosticCode: "SCENE_DIRECTOR_INVALID_JSON",
+    provider, providerFailures: [groqFailure, geminiFailure].filter(Boolean),
+    groqResponseMeta, geminiResponseMeta,
+    outputLength: String(output || "").length,
+    outputPreview: String(output || "").slice(0, 220),
+    outputTail: String(output || "").slice(-220)
+  });
   const shots = parsed?.shots;
   if (validationError) {
     const diagnostics = provider.startsWith("Groq") ? " Groq finish_reason=" + String(groqResponseMeta?.finishReason || "unknown") + ", completion_tokens=" + String(groqResponseMeta?.completionTokens ?? "unknown") + ", total_tokens=" + String(groqResponseMeta?.totalTokens ?? "unknown") + "." : "";
