@@ -2,14 +2,54 @@ const base = (process.env.JAI_PREVIEW_URL || "").replace(/\/$/, "");
 if (!base) throw new Error("JAI_PREVIEW_URL is required");
 const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
 if (!bypass) throw new Error("VERCEL_AUTOMATION_BYPASS_SECRET is required to reach the protected Preview.");
-const topic = "El ciclo del agua: evaporación, condensación y precipitación";
-const narration = "El sol calienta el agua de los océanos y provoca su evaporación. El vapor asciende, se enfría y se condensa formando nubes. Cuando las gotas se unen y pesan más, caen como lluvia y regresan a ríos y océanos.";
+const topic = "Cómo preparar una hamburguesa jugosa en sartén";
+const narration = "El chef prepara la cocina y coloca la carne sobre la tabla. Sazona la carne y la lleva a una sartén caliente. La voltea cuando aparece una costra dorada y añade queso para que se derrita. Finalmente monta la hamburguesa con pan, vegetales y la presenta lista para comer.";
 const story = [
-  { time: "00:00–00:08", objective: "Mostrar el agua del océano calentada por el sol", teaching_point: "El calor solar inicia la evaporación", visual_proof: "El agua pasa a vapor", visual_subject: "Océano y sol", visual_state: "Agua líquida calentándose", visual_action: "El vapor asciende desde el mar", visual_composition: "Plano vertical amplio", continuity_anchor: "Mantener la misma masa de agua y paleta" },
-  { time: "00:08–00:16", objective: "Explicar el ascenso y enfriamiento del vapor", teaching_point: "El vapor se enfría al ascender", visual_proof: "Vapor que llega a una zona fría", visual_subject: "Vapor de agua ascendente", visual_state: "Vapor elevándose", visual_action: "El vapor asciende y se enfría", visual_composition: "Seguimiento vertical", continuity_anchor: "Conservar el origen oceánico del vapor" },
-  { time: "00:16–00:23", objective: "Mostrar la condensación en nubes", teaching_point: "El vapor forma pequeñas gotas", visual_proof: "Nube con gotas visibles", visual_subject: "Nube de gotas de agua", visual_state: "Gotas agrupadas", visual_action: "Las gotas se condensan y forman nubes", visual_composition: "Detalle de la nube", continuity_anchor: "Mantener la continuidad del agua" },
-  { time: "00:23–00:30", objective: "Mostrar la precipitación y el retorno del agua", teaching_point: "La lluvia devuelve el agua a la superficie", visual_proof: "Gotas de lluvia que llegan a tierra y ríos", visual_subject: "Lluvia y río", visual_state: "Agua precipitando", visual_action: "La lluvia cae y fluye hacia el océano", visual_composition: "Plano vertical de ciclo", continuity_anchor: "Cerrar el ciclo hacia el océano inicial" }
-];
+  {
+    "time": "00:00–00:08",
+    "objective": "Presentar al mismo chef y preparar los ingredientes",
+    "teaching_point": "El chef organiza ingredientes y utensilios",
+    "visual_proof": "Chef, tabla, carne y cocina reconocibles",
+    "visual_subject": "Chef cartoon preparando carne",
+    "visual_state": "Ingredientes y utensilios listos",
+    "visual_action": "El chef toma la carne y la coloca sobre la tabla",
+    "visual_composition": "Plano vertical medio de cocina",
+    "continuity_anchor": "Mismo chef con gorro blanco, chaqueta crema y pañuelo rojo"
+  },
+  {
+    "time": "00:08–00:16",
+    "objective": "Sazonar la carne y calentar la sartén",
+    "teaching_point": "La carne se sazona antes de cocinar",
+    "visual_proof": "La mano del chef añade especias a la carne",
+    "visual_subject": "Chef sazonando una hamburguesa",
+    "visual_state": "Carne cruda con especias",
+    "visual_action": "El chef espolvorea especias y acerca la sartén",
+    "visual_composition": "Plano medio con detalle de manos",
+    "continuity_anchor": "Mismo rostro, gorro, chaqueta, pañuelo, cocina y tabla"
+  },
+  {
+    "time": "00:16–00:23",
+    "objective": "Cocinar y voltear la carne para dorarla",
+    "teaching_point": "El calor forma una costra dorada",
+    "visual_proof": "La espátula voltea la carne en la sartén",
+    "visual_subject": "Chef cocinando carne en sartén",
+    "visual_state": "Carne dorada sobre superficie caliente",
+    "visual_action": "El chef desliza la espátula y voltea la carne",
+    "visual_composition": "Detalle dinámico de sartén y chef",
+    "continuity_anchor": "Conservar el mismo chef y la misma sartén con la carne en progreso"
+  },
+  {
+    "time": "00:23–00:30",
+    "objective": "Añadir queso y presentar la hamburguesa terminada",
+    "teaching_point": "El queso se derrite y se monta el pan",
+    "visual_proof": "Queso fundido y hamburguesa completa",
+    "visual_subject": "Chef montando hamburguesa terminada",
+    "visual_state": "Hamburguesa caliente lista para servir",
+    "visual_action": "El chef coloca queso, monta el pan y presenta el plato",
+    "visual_composition": "Plano final vertical de presentación",
+    "continuity_anchor": "Mismo chef, vestuario, cocina y utensilios; resultado coherente con la carne cocinada"
+  }
+]
 const response = await fetch(base + "/api/direct-scenes", {
   method: "POST",
   headers: { "content-type": "application/json", "x-vercel-protection-bypass": bypass },
@@ -29,7 +69,31 @@ if (!response.ok) {
 if (data.fallback_mode || !String(data.provider || "").startsWith("Groq")) {
   throw new Error("GROQ SCENE DIRECTION NOT VALIDATED: provider=" + (data.provider || "unknown") + ", fallback=" + Boolean(data.fallback_mode) + ", reason=" + (data.fallback_reason || "none") + ", provider_failures=" + JSON.stringify(data.provider_failures || []));
 }
-if (data.vector_preview_ready !== true || !Array.isArray(data.shots) || data.shots.length < story.length * 2) {
-  throw new Error("Groq did not return a complete validated vector scene plan.");
+if (data.vector_preview_ready !== true || !Array.isArray(data.shots) || data.shots.length !== story.length * 2) {
+  throw new Error("The real provider did not return the complete eight-shot plan.");
 }
+const requiredLayers = ["subject", "head", "arm", "context", "detail", "prop"];
+const characterIds = new Set();
+for (const shot of data.shots) {
+  const layers = new Map((shot.layers || []).map(layer => [layer.id, layer]));
+  if (requiredLayers.some(id => !layers.has(id))) throw new Error("A provider shot is missing a required narrative layer.");
+  const torso = layers.get("subject"), head = layers.get("head"), arm = layers.get("arm");
+  if (!torso.character_id || torso.part_id !== "torso" || head.character_id !== torso.character_id ||
+      head.part_id !== "head" || head.parent_part_id !== "torso" ||
+      arm.character_id !== torso.character_id || arm.part_id !== "arm" || arm.parent_part_id !== "torso") {
+    throw new Error("The protagonist character rig is missing or inconsistent.");
+  }
+  characterIds.add(torso.character_id);
+  const targets = new Set((shot.animation_steps || []).map(step => step.target_id));
+  if (!targets.has("arm") || !targets.has("prop")) throw new Error("The shot does not animate the character arm and manipulated prop.");
+}
+if (characterIds.size !== 1) throw new Error("The protagonist identity changes between shots.");
+const characterId = [...characterIds][0];
+if (!Array.isArray(data.character_bible) || !data.character_bible.some(character => character.character_id === characterId)) {
+  throw new Error("The director did not return a reusable character bible.");
+}
+if (!Array.isArray(data.reusable_rigs) || !data.reusable_rigs.some(rig => rig.character_id === characterId && rig.bones?.length >= 3)) {
+  throw new Error("The director did not return a reusable character rig.");
+}
+
 console.log("PASS independent Groq scene direction: " + data.provider + "; " + data.shots.length + " validated vector shots; fallback=false");
