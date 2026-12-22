@@ -474,7 +474,7 @@ try {
     await directScenesHandler({ method: "POST", body: { topic: "Proceso sin personajes", script: "Narración de prueba.", story, retention_map: [] } }, emptyBibleResponse);
     assert.equal(emptyBibleResponse.statusCode, 502, "A provider response without the required protagonist rig must fail closed.");
     assert.equal(emptyBibleResponse.body.diagnosticCode, "SCENE_DIRECTOR_INVALID_SHOTS");
-    assert.match(emptyBibleResponse.body.error, /personaje persistente/);
+    assert.match(emptyBibleResponse.body.error, /torso, cabeza y brazo/);
 
     // Subject-role aliases emitted by the director must be normalized consistently.
     const aliasedRolePlan = shots.map(shot => ({ ...shot, layers: shot.layers.map((layer, index) => index === 0 ? { ...layer, role: "main-subject" } : layer) }));
