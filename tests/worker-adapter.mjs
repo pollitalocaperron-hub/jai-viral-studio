@@ -57,7 +57,7 @@ const triggerPreflight = await handleRequest(new Request("https://jai-api.exampl
 }), env);
 assert.equal(triggerPreflight.status, 204);
 assert.match(triggerPreflight.headers.get("Access-Control-Allow-Headers") || "", /Authorization/i);
-const runnerSecret = "b".repeat(64);
+const runnerSecret = "Z".repeat(64);
 const validProductionStore = {
   idFromName(id) { return id; },
   get(id) { return { async fetch(_url, init) {
