@@ -1,8 +1,14 @@
 import fs from "node:fs";
-const base = (process.env.JAI_PREVIEW_URL || "").replace(/\/$/, "");
-if (!base) throw new Error("JAI_PREVIEW_URL is required");
-const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
-if (!bypass) throw new Error("VERCEL_AUTOMATION_BYPASS_SECRET is required to reach the protected Preview.");
+import directScenesHandler from "../api/direct-scenes.js";
+function apiResponse() {
+  return {
+    statusCode: 200, body: null, headers: {},
+    setHeader(name, value) { this.headers[name] = value; },
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; },
+    end() { return this; }
+  };
+}
 const topic = "Cómo preparar una hamburguesa jugosa en sartén";
 const narration = "El chef prepara la cocina y coloca la carne sobre la tabla. Sazona la carne y la lleva a una sartén caliente. La voltea cuando aparece una costra dorada y añade queso para que se derrita. Finalmente monta la hamburguesa con pan, vegetales y la presenta lista para comer.";
 const story = [
@@ -51,27 +57,24 @@ const story = [
     "continuity_anchor": "Mismo chef, vestuario, cocina y utensilios; resultado coherente con la carne cocinada"
   }
 ]
-const response = await fetch(base + "/api/direct-scenes", {
-  method: "POST",
-  headers: { "content-type": "application/json", "x-vercel-protection-bypass": bypass },
-  body: JSON.stringify({ topic, script: narration, story, retention_map: [], style_profile_id: "paper-craft-explainer" }),
-  signal: AbortSignal.timeout(65000)
-});
-const raw = await response.text();
-let data;
-try { data = JSON.parse(raw); } catch { throw new Error("Groq scene direction returned non-JSON HTTP " + response.status + ": " + raw.slice(0, 300)); }
-if (!response.ok) {
+const response = apiResponse();
+await directScenesHandler({
+  method: "POST", headers: {},
+  body: { topic, script: narration, story, retention_map: [], style_profile_id: "cinematic-cartoon-story" }
+}, response);
+const data = response.body || {};
+if (response.statusCode < 200 || response.statusCode >= 300) {
   const message = String(data.error || "request failed");
-  if (response.status === 429 || data.diagnosticCode === "FREE_QUOTA_EXHAUSTED" || /cuota|rate.?limit/i.test(message)) {
-    throw new Error("STOP: Groq free quota limit HTTP " + response.status + ": " + message + "; provider_failures=" + JSON.stringify(data.providerFailures || []));
+  if (response.statusCode === 429 || data.diagnosticCode === "FREE_QUOTA_EXHAUSTED" || /cuota|rate.?limit/i.test(message)) {
+    throw new Error("STOP: free provider quota limit HTTP " + response.statusCode + ": " + message + "; provider_failures=" + JSON.stringify(data.providerFailures || []));
   }
-  throw new Error("Scene direction failed HTTP " + response.status + ": " + message + "; providerDiagnostics=" + JSON.stringify({provider:data.provider,fallbackReason:data.fallbackReason,providerFailures:data.providerFailures,groq:data.groqResponseMeta,gemini:data.geminiResponseMeta,outputLength:data.outputLength,outputPreview:data.outputPreview,outputTail:data.outputTail,directorOutputSummary:data.directorOutputSummary}) + "; sceneDiagnostics=" + JSON.stringify(data.sceneDiagnostics || []));
+  throw new Error("Scene direction failed HTTP " + response.statusCode + ": " + message + "; providerDiagnostics=" + JSON.stringify({provider:data.provider,fallbackReason:data.fallbackReason,providerFailures:data.providerFailures,groq:data.groqResponseMeta,gemini:data.geminiResponseMeta,validationError:data.validationError,directorOutputSummary:data.directorOutputSummary}) + "; sceneDiagnostics=" + JSON.stringify(data.sceneDiagnostics || []));
 }
 if (data.fallback_mode || !/^(Groq|Gemini)/.test(String(data.provider || ""))) {
   throw new Error("SCENE DIRECTOR NOT VALIDATED: provider=" + (data.provider || "unknown") + ", fallback=" + Boolean(data.fallback_mode) + ", diagnostics=" + JSON.stringify({providerFailures:data.providerFailures,groq:data.groqResponseMeta,gemini:data.geminiResponseMeta,directorOutputSummary:data.directorOutputSummary,validationError:data.validationError,fallbackReason:data.fallbackReason}));
 }
 if (data.vector_preview_ready !== true || !Array.isArray(data.shots) || data.shots.length !== story.length) {
-  throw new Error("The real provider did not return the complete eight-shot plan.");
+  throw new Error("The real provider did not return one complete animated shot per conceptual scene.");
 }
 const requiredLayers = ["subject", "head", "arm", "context", "detail", "prop"];
 const characterIds = new Set();
