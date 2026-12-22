@@ -5,6 +5,11 @@ on:
     branches: [jai/build-production-checkpoint-recovery]
     paths:
       - 'tests/triggers/real-ai-preview'
+      - 'api/direct-scenes.js'
+      - 'api/visual-style-profiles.js'
+      - 'index.html'
+      - 'tests/real-ai-preview.mjs'
+      - 'tests/end-to-end-production.mjs'
   workflow_dispatch:
 
 permissions:
@@ -39,5 +44,15 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           npx playwright install --with-deps chromium
-      - name: Exercise Groq scene direction independently (no Gemini or generation calls)
+          npm install --no-save --no-package-lock ffmpeg-static ffprobe-static
+          FFMPEG_DIR="$(dirname "$(node -p \"require('ffmpeg-static')\")")"
+          FFPROBE_DIR="$(dirname "$(node -p \"require('ffprobe-static').path\")")"
+          echo "$FFMPEG_DIR" >> "$GITHUB_PATH"
+          echo "$FFPROBE_DIR" >> "$GITHUB_PATH"
+      - name: Exercise Groq scene direction and save real narrative scene plan
         run: node tests/real-ai-preview.mjs
+      - name: Render real Groq-directed scenes through J.A.I. and verify final MP4
+        env:
+          JAI_REAL_SCENE_PLAN_PATH: artifacts/jai-real-scene-plan.json
+          JAI_REQUIRE_FFPROBE: '1'
+        run: node tests/end-to-end-production.mjs
