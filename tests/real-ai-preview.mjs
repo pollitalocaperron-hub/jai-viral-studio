@@ -78,7 +78,13 @@ if (data.vector_preview_ready !== true || !Array.isArray(data.shots) || data.sho
 }
 const requiredLayers = ["subject", "head", "arm", "context", "detail", "prop"];
 const characterIds = new Set();
-for (const shot of data.shots) {
+for (const [sceneIndex, shot] of data.shots.entries()) {
+  if (shot.scene_index !== sceneIndex || shot.start_seconds !== sceneIndex * 9 || shot.end_seconds !== (sceneIndex + 1) * 9) {
+    throw new Error("The director shot must cover exactly its approved nine-second story scene.");
+  }
+  if (!Array.isArray(shot.narration_sync) || shot.narration_sync.length < 2) {
+    throw new Error("Each shot must synchronize both physical animation actions.");
+  }
   const layers = new Map((shot.layers || []).map(layer => [layer.id, layer]));
   if (requiredLayers.some(id => !layers.has(id))) throw new Error("A provider shot is missing a required narrative layer.");
   const torso = layers.get("subject"), head = layers.get("head"), arm = layers.get("arm");
@@ -90,6 +96,17 @@ for (const shot of data.shots) {
   characterIds.add(torso.character_id);
   const targets = new Set((shot.animation_steps || []).map(step => step.target_id));
   if (!targets.has("arm") || !targets.has("prop")) throw new Error("The shot does not animate the character arm and manipulated prop.");
+  for (const layer of shot.layers) {
+    if (typeof layer.path_d !== "string" || !/[zZ]$/.test(layer.path_d) || /<svg|<path/i.test(layer.path_d)) {
+      throw new Error("Every exported scene layer must contain normalized, closed SVG path data.");
+    }
+    if (!/^#[0-9a-fA-F]{6}$/.test(layer.fill) || !/^#[0-9a-fA-F]{6}$/.test(layer.stroke)) {
+      throw new Error("Every scene layer must retain a valid illustrated fill and stroke.");
+    }
+  }
+  if (shot.layers.filter(layer => ["context", "detail", "prop"].includes(layer.id)).some(layer => layer.character_id || layer.part_id || layer.parent_part_id)) {
+    throw new Error("Environment and props must remain separate from the protagonist's articulated rig.");
+  }
 }
 if (characterIds.size !== 1) throw new Error("The protagonist identity changes between shots.");
 const characterId = [...characterIds][0];
