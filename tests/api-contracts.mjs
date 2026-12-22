@@ -312,6 +312,7 @@ try {
         });
       }
     });
+    shots[2].animation_steps[1].to_transform = { ...shots[2].animation_steps[1].from_transform };
     globalThis.fetch = async (url, options = {}) => {
       const target=String(url), payload=JSON.parse(options.body||"{}");
       if(target.includes("api.groq.com")){
@@ -329,6 +330,10 @@ try {
     await directScenesHandler({ method: "POST", body: { topic: "Proceso de prueba", script: "Una narración breve.", story, retention_map: [] } }, res);
     assert.equal(res.statusCode, 200, JSON.stringify(res.body));
     assert.equal(res.body.shot_count, 20, "The director must accept five continuous shots per conceptual scene");
+    assert.equal(res.body.shots[2].animation_steps[1].motion_autocorrected, true,
+      "A meaningful prop action with an undersized transform must receive the documented minimum visible displacement.");
+    assert.ok(Math.abs(res.body.shots[2].animation_steps[1].to_transform.x - res.body.shots[2].animation_steps[1].from_transform.x) >= 8,
+      "The corrected prop action must have a visible physical-layer displacement.");
     assert.equal(res.body.conceptual_scene_count, 4);
     assert.equal(res.body.animation_plan_validated, true);
     assert.equal(res.body.vector_preview_ready, true, "Validated independent vector layers and transforms must be renderable as a vector preview");
