@@ -185,10 +185,10 @@ function applyMinimumVisibleActionMotion(shots) {
 }
 function normalizeDirectorVectorPath(value) {
   let path = String(value ?? "").trim();
-  const embedded = path.match(/<path\\b[^>]*\\bd\\s*=\\s*["']([^"']+)["'][^>]*\\/?\\s*>/i);
+  const embedded = path.match(/<path\b[^>]*\bd\s*=\s*["']([^"']+)["'][^>]*\/?\s*>/i);
   if (embedded) path = embedded[1];
-  path = path.replace(/\\s+/g, " ").trim();
-  if (path && !/[zZ]\\s*$/.test(path)) path += " Z";
+  path = path.replace(/\s+/g, " ").trim();
+  if (path && !/[zZ]\s*$/.test(path)) path += " Z";
   return path;
 }
 function alignSingleShotScenesToStoryboard(shots, story) {
