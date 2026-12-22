@@ -976,9 +976,9 @@ try {
 
   // Every topic and every shot must use the one locked J.A.I. visual identity.
   {
-    assert.equal(resolveVisualStyleProfile("", "Relato de un misterio histórico", "").id, "jai-reference-motion-01");
-    assert.equal(resolveVisualStyleProfile("paper-craft-explainer", "Cómo usar una app", "").id, "jai-reference-motion-01");
-    assert.equal(resolveVisualStyleProfile("cinematic-desk-tech", "Lista de plugins", "").id, "jai-reference-motion-01");
+    assert.equal(resolveVisualStyleProfile("", "Relato de un misterio histórico", "").id, "cinematic-cartoon-story");
+    assert.equal(resolveVisualStyleProfile("paper-craft-explainer", "Cómo usar una app", "").id, "cinematic-cartoon-story");
+    assert.equal(resolveVisualStyleProfile("cinematic-desk-tech", "Lista de plugins", "").id, "cinematic-cartoon-story");
   }
 
   // Mixed visual profiles in one audit batch are rejected before the Gemini provider is contacted.
