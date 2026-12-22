@@ -46,8 +46,10 @@ jobs:
           npm install --no-audit --no-fund
           npx playwright install --with-deps chromium
           npm install --no-save --no-package-lock ffmpeg-static ffprobe-static
-          FFMPEG_DIR="$(dirname "$(node -p \"require('ffmpeg-static')\")")"
-          FFPROBE_DIR="$(dirname "$(node -p \"require('ffprobe-static').path\")")"
+          FFMPEG_BIN="$(node -e 'process.stdout.write(require("ffmpeg-static"))')"
+          FFPROBE_BIN="$(node -e 'process.stdout.write(require("ffprobe-static").path)')"
+          FFMPEG_DIR="$(dirname "$FFMPEG_BIN")"
+          FFPROBE_DIR="$(dirname "$FFPROBE_BIN")"
           echo "$FFMPEG_DIR" >> "$GITHUB_PATH"
           echo "$FFPROBE_DIR" >> "$GITHUB_PATH"
       - name: Exercise Groq scene direction and save real narrative scene plan
