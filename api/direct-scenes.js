@@ -735,6 +735,7 @@ export default async function handler(req, res) {
     applyMinimumVisibleActionMotion(parsed.shots);
   }
   let validationError = parsed ? validateShots(parsed?.shots, story) : "El director no devolvió JSON válido. Metadatos Gemini: " + JSON.stringify(geminiResponseMeta);
+  let providerValidationError = validationError;
   // Strict structured output fixes the cross-layer target contract before application validation.
   if ((!parsed || validationError) && provider.startsWith("Groq") && process.env.GEMINI_API_KEY && !isolatedGroqPreviewTest) {
     try {
@@ -769,6 +770,7 @@ export default async function handler(req, res) {
         applyMinimumVisibleActionMotion(parsed.shots);
       }
       validationError = parsed ? validateShots(parsed?.shots, story) : "Gemini no devolvió JSON válido.";
+      providerValidationError = validationError;
       provider = "Gemini 3.5 Flash-Lite (respaldo por validación)";
     } catch (error) {
       const fallbackStatus = Number(error?.status || 0);
@@ -828,7 +830,7 @@ export default async function handler(req, res) {
       animation_targets: (Array.isArray(shot?.animation_steps) ? shot.animation_steps : []).map(step => clean(step?.target_id, 40))
     }));
     return res.status(502).json({ error: validationError + diagnostics, diagnosticCode: "SCENE_DIRECTOR_INVALID_SHOTS", sceneDiagnostics,
-      provider, providerFailures: [groqFailure, geminiFailure].filter(Boolean), groqResponseMeta, geminiResponseMeta, directorOutputSummary, validationError, fallbackReason });
+      provider, providerFailures: [groqFailure, geminiFailure].filter(Boolean), groqResponseMeta, geminiResponseMeta, directorOutputSummary, validationError: providerValidationError, fallbackReason });
   }
   const normalized = shots.map((shot, index) => ({
     ...shot, shot_id: "shot-" + String(index + 1).padStart(2, "0"), style_profile_id: styleProfile.id,
