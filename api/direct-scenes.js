@@ -716,7 +716,10 @@ export default async function handler(req, res) {
         return res.status(502).json({
           error: "El plan vectorial no superó la validación y el respaldo local tampoco: " + localValidationError + ". No se exportará una animación incompleta.",
           diagnosticCode: "SCENE_DIRECTOR_FALLBACK_FAILED",
-          providerFailures: [groqFailure, { status: fallbackStatus, message: fallbackMessage }].filter(Boolean)
+          provider: "Director vectorial local (sin IA)",
+          fallbackReason: fallbackReason || "provider_repair_unavailable",
+          providerFailures: [groqFailure, geminiFailure, { status: fallbackStatus, message: fallbackMessage }].filter(Boolean),
+          groqResponseMeta, geminiResponseMeta
         });
       }
       output = JSON.stringify({ shots: localShots });
@@ -741,7 +744,8 @@ export default async function handler(req, res) {
       })),
       animation_targets: (Array.isArray(shot?.animation_steps) ? shot.animation_steps : []).map(step => clean(step?.target_id, 40))
     }));
-    return res.status(502).json({ error: validationError + diagnostics, diagnosticCode: "SCENE_DIRECTOR_INVALID_SHOTS", sceneDiagnostics });
+    return res.status(502).json({ error: validationError + diagnostics, diagnosticCode: "SCENE_DIRECTOR_INVALID_SHOTS", sceneDiagnostics,
+      provider, providerFailures: [groqFailure, geminiFailure].filter(Boolean), groqResponseMeta, geminiResponseMeta });
   }
   const normalized = shots.map((shot, index) => ({
     ...shot, shot_id: "shot-" + String(index + 1).padStart(2, "0"), style_profile_id: styleProfile.id,
