@@ -395,34 +395,34 @@ try {
     assert.equal(res.body.scene_contracts[0].schema_version, "jai.scene.v1");
     assert.equal(res.body.scene_contracts[0].visual.source_type, "vector_scene");
     assert.equal(res.body.shots[0].shot_id, "shot-01");
-    assert.equal(res.body.shots[0].layers.length, 3, "Each shot must contain multiple independently rendered vector layers");
+    assert.equal(res.body.shots[0].layers.length, 6, "Each shot must contain six independently rendered narrative layers");
     // Exercise the real director response through the exact shared transform resolver used by the canvas renderer.
     const directedShot = res.body.shots[0];
-    const characterHead = directedShot.layers.find(layer => layer.part_id === "head");
+    const characterArm = directedShot.layers.find(layer => layer.part_id === "arm");
     const characterTorso = directedShot.layers.find(layer => layer.part_id === "torso");
-    assert.ok(characterHead && characterTorso, "The director must preserve character part IDs through normalization");
-    assert.equal(directedShot.animation_steps.find(step => step.target_id === characterHead.id).to_transform.opacity, 1,
+    assert.ok(characterArm && characterTorso, "The director must preserve character part IDs through normalization");
+    assert.equal(directedShot.animation_steps.find(step => step.target_id === characterArm.id).to_transform.opacity, 1,
       "Normalized keyframes must retain numeric transform values for the renderer");
-    const rendererParents = resolvePartParentsFromRigs(res.body.reusable_rigs, characterHead.character_id,
+    const rendererParents = resolvePartParentsFromRigs(res.body.reusable_rigs, characterArm.character_id,
       { head: "torso", hair: "head", eyes: "head", mouth: "head", face: "head", upper_arm: "torso", arm_upper: "torso", forearm: "upper_arm", lower_arm: "upper_arm", hand: "forearm", upper_leg: "torso", thigh: "torso", lower_leg: "upper_leg", shin: "upper_leg", foot: "lower_leg" });
-    const rigChain = resolveLayerMotionChain(characterHead, directedShot.layers, directedShot.animation_steps, 0.5, rendererParents);
-    assert.deepEqual(rigChain.map(item => item.bone.id), [characterTorso.id, characterHead.id],
+    const rigChain = resolveLayerMotionChain(characterArm, directedShot.layers, directedShot.animation_steps, 0.25, rendererParents);
+    assert.deepEqual(rigChain.map(item => item.bone.id), [characterTorso.id, characterArm.id],
       "A director-generated head layer must inherit its matching character torso before rendering");
-    assert.equal(rigChain[0].transform.y, -35, "The parent bone must interpolate its own director keyframe at the requested progress");
-    assert.equal(rigChain[1].transform.opacity, 0.5, "The child layer must interpolate its own reveal keyframe");
-    assert.deepEqual(resolveMotionTransform(directedShot.animation_steps.filter(step => step.target_id === characterHead.id), 0.5),
-      { x: 0, y: 10, rotation: 0, scale: 0.925, opacity: 0.5 },
+    assert.equal(rigChain[0].transform.y, 0, "The character torso must remain the stable parent while its arm moves independently.");
+    assert.equal(rigChain[1].transform.y, -9, "The articulated arm must interpolate its visible movement keyframe.");
+    assert.deepEqual(resolveMotionTransform(directedShot.animation_steps.filter(step => step.target_id === characterArm.id), 0.25),
+      { x: 9, y: -9, rotation: -12, scale: 1, opacity: 1 },
       "The director's reveal keyframe must resolve to the renderer's interpolated numeric transform contract");
     assert.equal(res.body.reusable_rigs.length, 1, "Repeated character parts must be consolidated into one reusable rig");
     assert.equal(res.body.character_bible.length, 1, "The character bible must only contain characters present in actual shot layers");
     assert.equal(res.body.character_bible[0].character_id, "hero");
-    assert.deepEqual(res.body.character_bible[0].parts.map(part => part.part_id).sort(), ["head", "torso"]);
-    assert.deepEqual(res.body.reusable_rigs[0].bones.map(bone => bone.bone_id).sort(), ["head", "torso"]);
+    assert.deepEqual(res.body.character_bible[0].parts.map(part => part.part_id).sort(), ["arm", "head", "torso"]);
+    assert.deepEqual(res.body.reusable_rigs[0].bones.map(bone => bone.bone_id).sort(), ["arm", "head", "torso"]);
     assert.equal(res.body.reusable_rigs[0].bones.find(bone => bone.bone_id === "head").parent_bone_id, "torso");
 
     // Explicit director-authored rig links take precedence over inferred anatomical defaults.
     const customRigPlan = shots.map(shot => ({ ...shot, layers: shot.layers.map(layer =>
-      layer.id === "housing" ? { ...layer, character_id: "hero", part_id: "housing" } :
+      layer.id === "context" ? { ...layer, character_id: "hero", part_id: "housing" } :
       layer.part_id === "head" ? { ...layer, parent_part_id: "housing" } : layer
     ) }));
     const customRigResponse = mockResponse();
