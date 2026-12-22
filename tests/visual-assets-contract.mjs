@@ -5,9 +5,9 @@ import { resolveVisualStyleProfile, getVisualStyleProfileIds } from "../api/visu
 const locked = resolveVisualStyleProfile("paper-craft-explainer", "un tema cualquiera", "texto");
 assert.equal(locked.id, "cinematic-cartoon-story");
 assert.deepEqual(getVisualStyleProfileIds(), ["cinematic-cartoon-story"]);
-assert.match(locked.prompt, /character-led 2D cartoon narrative/i);
-assert.match(locked.prompt, /same character across the whole video/i);
-assert.match(locked.prompt, /friendly cartoon chef/i);
+assert.match(locked.prompt, /Polished educational 2D cartoon/i);
+assert.match(locked.prompt, /identical protagonist in every shot/i);
+assert.match(locked.prompt, /same friendly chef/i);
 assert.match(locked.prompt, /Do not use the old navy\/cyan technology tunnel look/i);
 
 const renderer = readFileSync(new URL("../index.html", import.meta.url), "utf8");
