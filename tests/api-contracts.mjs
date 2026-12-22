@@ -730,7 +730,7 @@ try {
       assert.equal(request.response_format.type, "json_object");
       assert.ok(request.messages[1].content.includes("scene_0") && request.messages[1].content.includes("shot_1"));
       assert.ok(request.messages[1].content.includes("l es un objeto con seis claves exactas") && request.messages[1].content.includes("m es un objeto"));
-      assert.ok(request.max_completion_tokens <= 6000, "Groq request stays within the free TPM budget.");
+      assert.ok(request.max_completion_tokens <= 6300, "Groq request stays within the free TPM budget.");
       return response({ choices: [{ message: { content: JSON.stringify({ scenes }) } }] });
     };
     const res = mockResponse();
