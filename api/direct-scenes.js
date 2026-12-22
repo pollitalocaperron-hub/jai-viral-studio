@@ -183,14 +183,59 @@ function applyMinimumVisibleActionMotion(shots) {
     step.motion_correction_reason = "minimum_visible_physical_layer_displacement";
   }
 }
+function readDirectorSvgAttribute(markup, name) {
+  return String(markup || "").match(new RegExp("\\b" + String(name) + "\\s*=\\s*[\"']([^\"']+)[\"']", "i"))?.[1] ?? null;
+}
 function normalizeDirectorVectorPath(value) {
-  let path = String(value ?? "").trim();
-  const embedded = path.match(/<path\b[^>]*\bd\s*=\s*["']([^"']+)["'][^>]*\/?\s*>/i);
-  if (embedded) path = embedded[1];
+  const raw = String(value ?? "").trim();
+  const embedded = raw.match(/<path\b[^>]*\bd\s*=\s*["']([^"']+)["'][^>]*\/?\s*>/i);
+  let path = embedded?.[1] || "";
+  if (!path) {
+    const rect = raw.match(/<rect\b[^>]*>/i)?.[0];
+    const ellipse = raw.match(/<ellipse\b[^>]*>/i)?.[0];
+    const circle = raw.match(/<circle\b[^>]*>/i)?.[0];
+    const polygon = raw.match(/<polygon\b[^>]*>/i)?.[0];
+    const number = (tag, key, fallback = 0) => {
+      const value = Number(readDirectorSvgAttribute(tag, key));
+      return Number.isFinite(value) ? value : fallback;
+    };
+    if (rect) {
+      const x=number(rect,"x"), y=number(rect,"y"), w=number(rect,"width",40), h=number(rect,"height",40);
+      path = "M " + x + " " + y + " L " + (x+w) + " " + y + " L " + (x+w) + " " + (y+h) + " L " + x + " " + (y+h) + " Z";
+    } else if (ellipse || circle) {
+      const tag = ellipse || circle, cx=number(tag,"cx",360), cy=number(tag,"cy",640);
+      const r=number(tag,"r",30), rx=number(tag,"rx",r), ry=number(tag,"ry",r), k=0.5522847498;
+      path = "M " + (cx-rx) + " " + cy +
+        " C " + (cx-rx) + " " + (cy-k*ry) + " " + (cx-k*rx) + " " + (cy-ry) + " " + cx + " " + (cy-ry) +
+        " C " + (cx+k*rx) + " " + (cy-ry) + " " + (cx+rx) + " " + (cy-k*ry) + " " + (cx+rx) + " " + cy +
+        " C " + (cx+rx) + " " + (cy+k*ry) + " " + (cx+k*rx) + " " + (cy+ry) + " " + cx + " " + (cy+ry) +
+        " C " + (cx-k*rx) + " " + (cy+ry) + " " + (cx-rx) + " " + (cy+k*ry) + " " + (cx-rx) + " " + cy + " Z";
+    } else if (polygon) {
+      const points=(readDirectorSvgAttribute(polygon,"points")||"").trim().split(/[,\s]+/).map(Number);
+      if(points.length>=6 && points.length%2===0 && points.every(Number.isFinite)) {
+        path="M "+points[0]+" "+points[1];
+        for(let i=2;i<points.length;i+=2) path+=" L "+points[i]+" "+points[i+1];
+        path+=" Z";
+      }
+    }
+  }
+  if (!path) path = raw;
   path = path.replace(/\s+/g, " ").trim();
   if (path && !/[zZ]\s*$/.test(path)) path += " Z";
   return path;
 }
+function normalizeDirectorLayer(layer) {
+  const raw = String(layer?.path_d ?? "");
+  const palette = { subject:"#E7A65A", head:"#F0C49A", arm:"#E7A65A", context:"#D8E1E8", detail:"#E9D16C", prop:"#8FA9C4" };
+  const validPaint = value => /^#[0-9a-fA-F]{6}$/.test(String(value || "")) || value === "none";
+  if (!validPaint(layer.fill)) layer.fill = readDirectorSvgAttribute(raw,"fill") || palette[layer.id] || "#D8E1E8";
+  if (!validPaint(layer.stroke)) layer.stroke = readDirectorSvgAttribute(raw,"stroke") || "#25364A";
+  if (!Number.isFinite(Number(layer.stroke_width))) layer.stroke_width = Number(readDirectorSvgAttribute(raw,"stroke-width")) || 3;
+  if (!Number.isFinite(Number(layer.pivot_x))) layer.pivot_x = 360;
+  if (!Number.isFinite(Number(layer.pivot_y))) layer.pivot_y = 640;
+  layer.path_d = normalizeDirectorVectorPath(raw);
+}
+
 function alignSingleShotScenesToStoryboard(shots, story) {
   if (!Array.isArray(shots) || shots.length !== story.length) return;
   const sceneIndexes = shots.map(shot => Number(shot?.scene_index));
@@ -205,7 +250,7 @@ function alignSingleShotScenesToStoryboard(shots, story) {
       shot.timing_correction_reason = "single_shot_covers_approved_story_scene";
     }
     for (const layer of Array.isArray(shot.layers) ? shot.layers : []) {
-      layer.path_d = normalizeDirectorVectorPath(layer.path_d);
+      normalizeDirectorLayer(layer);
       for (const key of ["character_id", "part_id", "parent_part_id"]) {
         if (String(layer[key] ?? "").trim().toLowerCase() === "null") layer[key] = null;
       }
