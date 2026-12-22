@@ -11,8 +11,8 @@ const productionId = String(process.env.JAI_PRODUCTION_ID || "").trim();
 const runnerSecret = String(process.env.JAI_RUNNER_CALLBACK_SECRET || "").trim();
 const worker = String(process.env.JAI_REMOTE_WORKER_URL || "https://jai-viral-studio-api-dev.cesarjulio21hdz.workers.dev").replace(/\/+$/, "");
 const outputDir = path.resolve("artifacts/autonomous-production");
-if (!preview.startsWith("https://") || bypass.length < 16 || !topic || !/^[A-Za-z0-9_-]{8,100}$/.test(productionId) || !/^[a-fA-F0-9]{64}$/.test(runnerSecret)) {
-  throw new Error("Faltan URL/credencial de Preview, tema, ID de producción o secreto de runner de 64 caracteres hexadecimales.");
+if (!preview.startsWith("https://") || bypass.length < 16 || !topic || !/^[A-Za-z0-9_-]{8,100}$/.test(productionId) || !/^[A-Za-z0-9_-]{64}$/.test(runnerSecret)) {
+  throw new Error("Faltan URL/credencial de Preview, tema, ID de producción o secreto de runner de 64 caracteres URL-safe.");
 }
 fs.mkdirSync(outputDir, { recursive: true });
 const browser = await chromium.launch({ headless: true, channel: "chrome", args: ["--no-sandbox"] });
