@@ -619,7 +619,7 @@ async function designAnimationShots(internal=false){
   const requiredNarrativeLayers=["subject","head","arm","context","detail","prop"];
   const validShots=data.shots.every(shot=>{
    const layers=new Map((shot.layers||[]).map(layer=>[layer.id,layer]));
-   if(requiredNarrativeLayers.some(id=>!layers.has(id))||!Array.isArray(shot.animation_steps)||shot.animation_steps.length!==2)return false;
+   if(requiredNarrativeLayers.some(id=>!layers.has(id))||!Array.isArray(shot.animation_steps)||shot.animation_steps.length<2||shot.animation_steps.length>3)return false;
    const torso=layers.get("subject"),head=layers.get("head"),arm=layers.get("arm");
    if(!torso?.character_id||torso.part_id!=="torso"||head?.character_id!==torso.character_id||head.part_id!=="head"||head.parent_part_id!=="torso"||arm?.character_id!==torso.character_id||arm.part_id!=="arm"||arm.parent_part_id!=="torso")return false;
    const targets=new Set(shot.animation_steps.map(step=>step.target_id));
