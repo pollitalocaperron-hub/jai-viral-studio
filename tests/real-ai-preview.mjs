@@ -1,3 +1,4 @@
+import fs from "node:fs";
 const base = (process.env.JAI_PREVIEW_URL || "").replace(/\/$/, "");
 if (!base) throw new Error("JAI_PREVIEW_URL is required");
 const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
@@ -6,7 +7,7 @@ const topic = "Cómo preparar una hamburguesa jugosa en sartén";
 const narration = "El chef prepara la cocina y coloca la carne sobre la tabla. Sazona la carne y la lleva a una sartén caliente. La voltea cuando aparece una costra dorada y añade queso para que se derrita. Finalmente monta la hamburguesa con pan, vegetales y la presenta lista para comer.";
 const story = [
   {
-    "time": "00:00–00:08",
+    "time": "00:00–00:09",
     "objective": "Presentar al mismo chef y preparar los ingredientes",
     "teaching_point": "El chef organiza ingredientes y utensilios",
     "visual_proof": "Chef, tabla, carne y cocina reconocibles",
@@ -17,7 +18,7 @@ const story = [
     "continuity_anchor": "Mismo chef con gorro blanco, chaqueta crema y pañuelo rojo"
   },
   {
-    "time": "00:08–00:16",
+    "time": "00:09–00:18",
     "objective": "Sazonar la carne y calentar la sartén",
     "teaching_point": "La carne se sazona antes de cocinar",
     "visual_proof": "La mano del chef añade especias a la carne",
@@ -28,7 +29,7 @@ const story = [
     "continuity_anchor": "Mismo rostro, gorro, chaqueta, pañuelo, cocina y tabla"
   },
   {
-    "time": "00:16–00:23",
+    "time": "00:18–00:27",
     "objective": "Cocinar y voltear la carne para dorarla",
     "teaching_point": "El calor forma una costra dorada",
     "visual_proof": "La espátula voltea la carne en la sartén",
@@ -39,7 +40,7 @@ const story = [
     "continuity_anchor": "Conservar el mismo chef y la misma sartén con la carne en progreso"
   },
   {
-    "time": "00:23–00:30",
+    "time": "00:27–00:36",
     "objective": "Añadir queso y presentar la hamburguesa terminada",
     "teaching_point": "El queso se derrite y se monta el pan",
     "visual_proof": "Queso fundido y hamburguesa completa",
@@ -95,5 +96,7 @@ if (!Array.isArray(data.character_bible) || !data.character_bible.some(character
 if (!Array.isArray(data.reusable_rigs) || !data.reusable_rigs.some(rig => rig.character_id === characterId && rig.bones?.length >= 3)) {
   throw new Error("The director did not return a reusable character rig.");
 }
+fs.mkdirSync("artifacts", { recursive: true });
+fs.writeFileSync("artifacts/jai-real-scene-plan.json", JSON.stringify(data, null, 2));
 
 console.log("PASS independent Groq scene direction: " + data.provider + "; " + data.shots.length + " validated vector shots; fallback=false");
