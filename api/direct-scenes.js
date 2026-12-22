@@ -340,14 +340,14 @@ export default async function handler(req, res) {
     "No reescribas el guion, no crees escenas conceptuales, no generes personajes por defecto ni repitas la investigación. Ejecuta visualmente cada escena entregada.",
     "El objeto scenes debe contener exactamente scene_0 hasta scene_" + (story.length - 1) + "; cada escena contiene exactamente shot_1 y shot_2. Crea 2 tomas por escena, sin huecos ni solapamientos. No incluyas scene_index: se deduce de la clave scene_N.",
     "Cada toma usa SOLO estas claves compactas: id,a,b,n,sub,u,v,x,p,c,bg,l,m. id es shot_id; a/b son start_seconds/end_seconds; n narration_segment literal; sub subtitle; u subject; v visual_state; x visual_action; p visual_prompt_en de exactamente 25 palabras; c continuity_anchor; bg background_color.",
-    "l es un array con exactamente 6 capas, cada una usa SOLO claves compactas i,d,r,p,f,s,w,x,y,c,b,q: id, description, role, path_d, fill, stroke, stroke_width, pivot_x, pivot_y, character_id, part_id, parent_part_id. i debe ser exactamente subject, head, arm, context, detail o prop. r debe ser subject, character, character, environment, detail o prop respectivamente. En subject/head/arm usa c=jai-protagonist, b=torso/head/arm, q=null/torso/torso. En context/detail/prop deja c,b,q como null. p es una ruta SVG cerrada compacta de 60–120 caracteres con comandos absolutos M/L/C/Q/Z.",
+    "l es un OBJETO con exactamente seis claves: subject, head, arm, context, detail y prop. Cada valor usa SOLO claves compactas d,r,p,f,s,w,x,y,c,b,q: description, role, path_d, fill, stroke, stroke_width, pivot_x, pivot_y, character_id, part_id, parent_part_id. En subject usa c=jai-protagonist, b=torso, q=null; en head usa c=jai-protagonist, b=head, q=torso; en arm usa c=jai-protagonist, b=arm, q=torso. context, detail y prop usan c,b,q=null. No omitas ninguna de las seis claves. p es una ruta SVG cerrada de 80–220 caracteres con comandos absolutos M/L/C/Q/Z.",
     "GEOMETRÍA OBLIGATORIA POR CAPA: cada ruta debe formar una silueta cerrada bidimensional con al menos tres puntos no colineales; nunca devuelvas una línea horizontal/vertical, un trazo abierto ni un contorno de ancho o alto cero. context debe tener ancho y alto mínimos de 40 unidades y ocupar al menos 0.2% del lienzo; representa un elemento ambiental reconocible relacionado con la escena (por ejemplo nube, ola, superficie de agua o vapor), no una línea de suelo. detail debe tener ancho y alto mínimos de 20 unidades y ser un detalle visible distinto. Usa relleno visible distinto de none para las siluetas. Comprueba visualmente cada ruta antes de responder.",
     "CALIDAD DE ILUSTRACIÓN OBLIGATORIA: construye un protagonista cartoon reconocible y persistente en todas las tomas: subject es torso/cuerpo con vestuario identificable, head es una cabeza con rostro (ojos, cejas, nariz/boca sugeridos por geometría), arm es un brazo separado con pivote anatómico; conserva exactamente character_id, part_id, parent_part_id, proporciones, ropa y colores. Para cocina, el protagonista es el mismo chef amigable con gorro y chaqueta en una cocina reconocible. Para otros temas, adapta el vestuario y entorno al tema, pero conserva el mismo personaje guía. context es el escenario, detail una evidencia visible y prop el utensilio/objeto/ingrediente que el personaje manipula. Dibuja siluetas concretas y anatomía/estructura coherente; no uses símbolos genéricos.",
     "ECONOMÍA DE SALIDA: narration_segment de 8–15 palabras literales, subtitle de 2–6 palabras, descripción de cada capa de 4–8 palabras y cada action de animación de 4–8 palabras. Mantén path_d entre 60–120 caracteres.",
     "LEGIBILIDAD DEL SUJETO: la capa con i=subject debe ocupar aproximadamente 15%–35% del lienzo 720x1280, con anchura 40%–70% y altura 45%–80%, centrada alrededor de x=360,y=640. Evita sujetos diminutos o recortados; context y detail no deben taparlo.",
     "No uses un rectángulo, círculo, cápsula o polígono genérico como sustituto del objeto principal. No permitas que una capa de entorno cubra al sujeto. Cada capa debe aportar una pieza visual distinta y legible; usa curvas y contornos detallados, escala protagonista y composición vertical equilibrada.",
     "Cada toma debe ser visualmente distinta según el avance narrativo: cambia estado, acción, encuadre o evidencia del proceso; conserva la identidad del objeto entre tomas. Evita fondos vacíos, sujetos diminutos, composiciones repetidas y texto dentro del dibujo.",
-    "m es un array con exactamente 2 pasos, cada uno usa SOLO claves i,a,f,t,s,e,from,to: i target_id (obligatoriamente arm y prop, uno por paso), a acción física concreta de 4–8 palabras (señalar, tomar, cortar, mezclar, verter, levantar, girar, abrir, comparar o demostrar), f from_state, t to_state, s start_progress, e end_progress, from/to arrays [x,y,rotation,scale,opacity]. Los target_id deben coincidir exactamente con i de una capa de l. Cada paso debe cambiar visiblemente la pose: al menos 8 px, 6 grados, 0.08 de escala o 0.15 de opacidad; no uses hold, static ni solo zoom/paneo. Progreso 0 <= s < e <= 1; x/y entre -300 y 300, rotation entre -360 y 360, scale entre 0.2 y 3, opacity entre 0 y 1.",
+    "m es un OBJETO con exactamente step_1 y step_2. Cada paso usa SOLO claves i,a,f,t,s,e,from,to: i target_id (step_1 debe ser arm y step_2 debe ser prop), a acción física concreta de 4–8 palabras, f from_state, t to_state, s start_progress, e end_progress, from/to arrays [x,y,rotation,scale,opacity]. Cada paso debe cambiar visiblemente la pose: al menos 8 px, 6 grados, 0.08 de escala o 0.15 de opacidad; no uses hold, static ni solo zoom/paneo. Progreso 0 <= s < e <= 1; x/y entre -300 y 300, rotation entre -360 y 360, scale entre 0.2 y 3, opacity entre 0 y 1.",
     "Mantén identidad, geometría, escala, orientación y paleta entre tomas. Lienzo 720x1280. Sin texto incrustado, interfaz social, marcas de agua ni elementos ajenos.",
     "ESTILO FIJO J.A.I.: " + styleProfile.label + ". " + styleProfile.prompt + " Paleta: " + styleProfile.palette + ". Movimiento: " + styleProfile.motion,
     "Escenas editoriales ya aprobadas (no modificar): " + JSON.stringify(directorStoryboard),
@@ -365,7 +365,7 @@ export default async function handler(req, res) {
       const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
         headers: { Authorization: "Bearer " + process.env.GROQ_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "openai/gpt-oss-120b", messages: [{ role: "system", content: "Devuelve exclusivamente JSON válido." }, { role: "user", content: prompt }], response_format: { type: "json_object" }, temperature: 0.25, reasoning_effort: "low", max_completion_tokens: 12000 }),
+        body: JSON.stringify({ model: "openai/gpt-oss-120b", messages: [{ role: "system", content: "Eres un director de animación 2D. Devuelve solo JSON válido. CADA toma debe incluir seis capas independientes como objeto: subject, head, arm, context, detail y prop. subject/head/arm deben pertenecer al mismo personaje con character_id jai-protagonist y part_id torso/head/arm; head y arm tienen parent_part_id torso. CADA toma debe incluir exactamente dos acciones: step_1 anima arm y step_2 anima prop, con transformaciones que cambian visiblemente. Está prohibido el esquema antiguo de tres capas subject/context/detail y las acciones solo de cámara." }, { role: "user", content: prompt }], response_format: { type: "json_object" }, temperature: 0.25, reasoning_effort: "low", max_completion_tokens: 12000 }),
         signal: AbortSignal.timeout(24000)
       });
       const raw = await response.text();
@@ -553,16 +553,23 @@ export default async function handler(req, res) {
             for (const [field, compact] of Object.entries(aliases)) {
               if (normalized[field] == null && normalized[compact] != null) normalized[field] = normalized[compact];
             }
-            if (!Array.isArray(normalized.layers) && Array.isArray(normalized.l)) {
-              normalized.layers = normalized.l.map(layer => ({
-                id: layer.id ?? layer.i, description: layer.description ?? layer.d, role: layer.role ?? layer.r,
-                path_d: layer.path_d ?? layer.p, fill: layer.fill ?? layer.f, stroke: layer.stroke ?? layer.s,
-                stroke_width: layer.stroke_width ?? layer.w, pivot_x: layer.pivot_x ?? layer.x, pivot_y: layer.pivot_y ?? layer.y,
-                character_id: layer.character_id ?? layer.c ?? null, part_id: layer.part_id ?? layer.b ?? null, parent_part_id: layer.parent_part_id ?? layer.q ?? null
-              }));
+            if (!Array.isArray(normalized.layers) && normalized.l && typeof normalized.l === "object") {
+              normalized.layers = ["subject", "head", "arm", "context", "detail", "prop"].map(id => {
+                const layer = normalized.l[id] && typeof normalized.l[id] === "object" ? normalized.l[id] : {};
+                return { id, description: layer.description ?? layer.d, role: layer.role ?? layer.r,
+                  path_d: layer.path_d ?? layer.p, fill: layer.fill ?? layer.f, stroke: layer.stroke ?? layer.s,
+                  stroke_width: layer.stroke_width ?? layer.w, pivot_x: layer.pivot_x ?? layer.x, pivot_y: layer.pivot_y ?? layer.y,
+                  character_id: layer.character_id ?? layer.c ?? null, part_id: layer.part_id ?? layer.b ?? null, parent_part_id: layer.parent_part_id ?? layer.q ?? null };
+              });
             }
             if (!Array.isArray(normalized?.layers) && normalized?.layers && typeof normalized.layers === "object") {
-              normalized.layers = ["subject", "context", "detail"].map(id => ({ id, ...(normalized.layers[id] && typeof normalized.layers[id] === "object" ? normalized.layers[id] : {}) }));
+              normalized.layers = ["subject", "head", "arm", "context", "detail", "prop"].map(id => {
+                const layer = normalized.layers[id] && typeof normalized.layers[id] === "object" ? normalized.layers[id] : {};
+                return { id, description: layer.description ?? layer.d, role: layer.role ?? layer.r,
+                  path_d: layer.path_d ?? layer.p, fill: layer.fill ?? layer.f, stroke: layer.stroke ?? layer.s,
+                  stroke_width: layer.stroke_width ?? layer.w, pivot_x: layer.pivot_x ?? layer.x, pivot_y: layer.pivot_y ?? layer.y,
+                  character_id: layer.character_id ?? layer.c ?? null, part_id: layer.part_id ?? layer.b ?? null, parent_part_id: layer.parent_part_id ?? layer.q ?? null };
+              });
             }
             if (!Array.isArray(normalized.animation_steps) && Array.isArray(normalized.m)) {
               normalized.animation_steps = normalized.m.map(step => ({
@@ -588,14 +595,17 @@ export default async function handler(req, res) {
             }
             const layerProfiles = {
               subject: { role: "subject", options: {} },
+              head: { role: "character", options: { targetAreaRatio: 0.045, minAreaRatio: 0.001, maxAreaRatio: 0.18, maxWidth: 260, maxHeight: 280, centerX: 360, centerY: 340 } },
+              arm: { role: "character", options: { targetAreaRatio: 0.045, minAreaRatio: 0.001, maxAreaRatio: 0.2, maxWidth: 340, maxHeight: 420, centerX: 430, centerY: 610 } },
               context: { role: "environment", options: { targetAreaRatio: 0.04, minAreaRatio: 0.001, maxAreaRatio: 0.78, maxWidth: 600, maxHeight: 400, centerX: 360, centerY: 1000 } },
-              detail: { role: "detail", options: { targetAreaRatio: 0.012, minAreaRatio: 0.001, maxAreaRatio: 0.08, maxWidth: 180, maxHeight: 180, centerX: 520, centerY: 430 } }
+              detail: { role: "detail", options: { targetAreaRatio: 0.012, minAreaRatio: 0.001, maxAreaRatio: 0.08, maxWidth: 180, maxHeight: 180, centerX: 520, centerY: 430 } },
+              prop: { role: "prop", options: { targetAreaRatio: 0.04, minAreaRatio: 0.001, maxAreaRatio: 0.22, maxWidth: 320, maxHeight: 360, centerX: 520, centerY: 720 } }
             };
             for (const layer of normalized.layers || []) {
               const profile = layerProfiles[layer.id];
               if (!profile) continue;
               const role = String(layer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
-              const accepted = layer.id === "subject" ? ["subject", "main_subject", "primary_subject"] : layer.id === "context" ? ["environment", "context", "background"] : ["detail", "evidence"];
+              const accepted = layer.id === "subject" ? ["subject", "main_subject", "primary_subject"] : layer.id === "context" ? ["environment", "context", "background"] : layer.id === "head" || layer.id === "arm" ? ["character", "subject"] : layer.id === "prop" ? ["prop", "object", "tool"] : ["detail", "evidence"];
               if (!accepted.includes(role)) layer.role = profile.role;
               layer.path_d = fitVectorPathToPortrait(layer.path_d, profile.options);
               const fittedBounds = getVectorPathBounds(layer.path_d);
@@ -624,7 +634,7 @@ export default async function handler(req, res) {
       const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
         method: "POST",
         headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt + "\\n\\nREPARACIÓN OBLIGATORIA: el plan anterior incumplió esta validación: " + validationError + ". Repara el JSON anterior, no empieces de cero. Debes devolver scenes con las claves scene_0 hasta scene_" + (story.length - 1) + "; cada escena contiene exactamente shot_1 y shot_2. No incluyas scene_index. Cada toma usa layers como objeto subject/context/detail y animation_steps como objeto step_1/step_2, con cobertura temporal continua y todos los campos/capas/acciones requeridos. Conserva las partes válidas del plan y corrige las faltantes. JSON anterior a reparar: " + String(output).slice(0, 18000) }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 12000 } }),
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt + "\\n\\nREPARACIÓN OBLIGATORIA: el plan anterior incumplió esta validación: " + validationError + ". Repara el JSON anterior, no empieces de cero. Debes devolver scenes con las claves scene_0 hasta scene_" + (story.length - 1) + "; cada escena contiene exactamente shot_1 y shot_2. No incluyas scene_index. Cada toma usa layers como objeto con exactamente seis claves subject/head/arm/context/detail/prop y animation_steps como objeto step_1/step_2; subject/head/arm comparten character_id jai-protagonist y part_id torso/head/arm, con head y arm parent_part_id torso. step_1 apunta a arm y step_2 a prop con movimiento visible. Está prohibido el esquema de tres capas. Conserva las partes válidas y corrige las faltantes. JSON anterior a reparar: " + String(output).slice(0, 18000) }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 12000 } }),
         signal: AbortSignal.timeout(45000)
       });
       const raw = await response.text();
