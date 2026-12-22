@@ -616,12 +616,21 @@ async function designAnimationShots(internal=false){
    throw Object.assign(new Error((transient?"El proveedor está temporalmente indisponible (HTTP "+status+"). ":"")+"No se pudo diseñar la secuencia de tomas. "+(retryAfterSeconds?"Próximo intento recomendado en "+retryAfterSeconds+" segundos.":"El checkpoint se conserva.")),{status,retryAfterSeconds});
   }
   if(data.vector_preview_ready!==true||!Array.isArray(data.shots)||data.shots.length<currentScenes.length*2)throw new Error("El motor activo no devolvió un plan completo de capas vectoriales independientes.");
-  const validShots=data.shots.every(shot=>
-   Array.isArray(shot.layers)&&shot.layers.length>=3&&
-   shot.layers.every(layer=>typeof layer.path_d==="string"&&!!getVectorPath(layer))&&
-   Array.isArray(shot.animation_steps)&&shot.animation_steps.length>=2&&
-   shot.animation_steps.every(step=>shot.layers.some(layer=>layer.id===step.target_id)&&step.from_transform&&step.to_transform)
-  );
+  const requiredNarrativeLayers=["subject","head","arm","context","detail","prop"];
+  const validShots=data.shots.every(shot=>{
+   const layers=new Map((shot.layers||[]).map(layer=>[layer.id,layer]));
+   if(requiredNarrativeLayers.some(id=>!layers.has(id))||!Array.isArray(shot.animation_steps)||shot.animation_steps.length!==2)return false;
+   const torso=layers.get("subject"),head=layers.get("head"),arm=layers.get("arm");
+   if(!torso?.character_id||torso.part_id!=="torso"||head?.character_id!==torso.character_id||head.part_id!=="head"||head.parent_part_id!=="torso"||arm?.character_id!==torso.character_id||arm.part_id!=="arm"||arm.parent_part_id!=="torso")return false;
+   const targets=new Set(shot.animation_steps.map(step=>step.target_id));
+   if(!targets.has("arm")||!targets.has("prop"))return false;
+   return shot.layers.every(layer=>typeof layer.path_d==="string"&&!!getVectorPath(layer))&&shot.animation_steps.every(step=>{
+    if(!layers.has(step.target_id)||!step.from_transform||!step.to_transform)return false;
+    const a=step.from_transform,b=step.to_transform;
+    const delta=Math.max(Math.abs(Number(b.x)-Number(a.x)),Math.abs(Number(b.y)-Number(a.y)),Math.abs(Number(b.rotation)-Number(a.rotation))*1.5,Math.abs(Number(b.scale)-Number(a.scale))*100,Math.abs(Number(b.opacity)-Number(a.opacity))*100);
+    return Number.isFinite(delta)&&delta>=8;
+   });
+  });
   if(!validShots)throw new Error("Una o más rutas vectoriales no se pueden dibujar o sus acciones no apuntan a objetos reales. Rediseña el plan; no se exportará una escena incompleta.");
   currentVisualStyleProfileId=data.style_profile_id||"cinematic-cartoon-story";
   if(currentPlanData)currentPlanData.visual_style_profile_id=currentVisualStyleProfileId;
