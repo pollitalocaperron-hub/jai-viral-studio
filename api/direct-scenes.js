@@ -158,6 +158,31 @@ function buildNarrationSync(shot) {
       from_transform: step.from_transform, to_transform: step.to_transform };
   });
 }
+function applyMinimumVisibleActionMotion(shots) {
+  const clamp = value => Math.max(-300, Math.min(300, Number(value) || 0));
+  const meaningfulAction = /(señal|apunt|tom|cog|agarr|cort|mezcl|vert|levant|gir|abr|compar|demostr|mover|mov|coloc|present|volte|añad|espolvore|serv|point|pick|grab|cut|stir|pour|lift|turn|open|compare|demonstr|move|place|flip|serve|sprinkl|add|gesture|wave)/i;
+  for (const shot of Array.isArray(shots) ? shots : []) for (const step of Array.isArray(shot?.animation_steps) ? shot.animation_steps : []) {
+    const from = step?.from_transform, originalTo = step?.to_transform;
+    if (!from || !originalTo || !["arm", "prop"].includes(String(step.target_id))) continue;
+    const delta = Math.max(Math.abs(Number(originalTo.x)-Number(from.x)), Math.abs(Number(originalTo.y)-Number(from.y)),
+      Math.abs(Number(originalTo.rotation)-Number(from.rotation))*1.5, Math.abs(Number(originalTo.scale)-Number(from.scale))*100,
+      Math.abs(Number(originalTo.opacity)-Number(from.opacity))*100);
+    if (delta >= 8 || !meaningfulAction.test(String(step.action || ""))) continue;
+    const to = { ...originalTo };
+    if (step.target_id === "arm") {
+      to.y = clamp(Number(from.y) - 14);
+      if (Math.abs(to.y - Number(from.y)) < 8) to.rotation = clamp(Number(from.rotation) + 10);
+      if (Math.max(Math.abs(to.y-Number(from.y)),Math.abs(to.rotation-Number(from.rotation))*1.5) < 8) to.x = clamp(Number(from.x) + 14);
+    } else {
+      to.x = clamp(Number(from.x) + 14);
+      if (Math.abs(to.x - Number(from.x)) < 8) to.y = clamp(Number(from.y) - 14);
+      if (Math.max(Math.abs(to.x-Number(from.x)),Math.abs(to.y-Number(from.y))) < 8) to.rotation = clamp(Number(from.rotation) + 10);
+    }
+    step.to_transform = to;
+    step.motion_autocorrected = true;
+    step.motion_correction_reason = "minimum_visible_physical_layer_displacement";
+  }
+}
 function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) {
   if (!Array.isArray(shots) || shots.length < story.length * 2 || shots.length > story.length * 5) {
     return "El director debe entregar entre 2 y 5 tomas visuales por cada escena conceptual; llegaron " + (Array.isArray(shots) ? shots.length : "un formato inválido") + ".";
@@ -646,7 +671,9 @@ export default async function handler(req, res) {
     }
     return null;
   };
-  let parsed = parseDirectorOutput(output, story), validationError = parsed ? validateShots(parsed?.shots, story) : "El director no devolvió JSON válido. Metadatos Gemini: " + JSON.stringify(geminiResponseMeta);
+  let parsed = parseDirectorOutput(output, story);
+  if (parsed && !reusableShotPlan) applyMinimumVisibleActionMotion(parsed.shots);
+  let validationError = parsed ? validateShots(parsed?.shots, story) : "El director no devolvió JSON válido. Metadatos Gemini: " + JSON.stringify(geminiResponseMeta);
   // Strict structured output fixes the cross-layer target contract before application validation.
   if ((!parsed || validationError) && provider.startsWith("Groq") && process.env.GEMINI_API_KEY && !isolatedGroqPreviewTest) {
     try {
@@ -667,6 +694,7 @@ export default async function handler(req, res) {
       }
       output = data.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "";
       parsed = parseDirectorOutput(output, story);
+      if (parsed) applyMinimumVisibleActionMotion(parsed.shots);
       validationError = parsed ? validateShots(parsed?.shots, story) : "Gemini no devolvió JSON válido.";
       provider = "Gemini 3.5 Flash-Lite (respaldo por validación)";
     } catch (error) {
