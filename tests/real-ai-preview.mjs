@@ -57,18 +57,33 @@ const story = [
     "continuity_anchor": "Mismo chef, vestuario, cocina y utensilios; resultado coherente con la carne cocinada"
   }
 ]
-const response = apiResponse();
-await directScenesHandler({
-  method: "POST", headers: {},
-  body: { topic, script: narration, story, retention_map: [], style_profile_id: "cinematic-cartoon-story" }
-}, response);
-const data = response.body || {};
-if (response.statusCode < 200 || response.statusCode >= 300) {
+let responseStatus = 200;
+let data = {};
+if (process.env.JAI_WORKER_API_URL) {
+  const workerResponse = await fetch(process.env.JAI_WORKER_API_URL.replace(/\\/$/, "") + "/api/direct-scenes", {
+    method: "POST",
+    headers: { "content-type": "application/json", "origin": "https://pollitalocaperron-hub.github.io" },
+    body: JSON.stringify({ topic, script: narration, story, retention_map: [], style_profile_id: "cinematic-cartoon-story" }),
+    signal: AbortSignal.timeout(65000)
+  });
+  responseStatus = workerResponse.status;
+  const raw = await workerResponse.text();
+  try { data = JSON.parse(raw); } catch { throw new Error("Dev Worker scene direction returned non-JSON HTTP " + responseStatus + ": " + raw.slice(0, 300)); }
+} else {
+  const response = apiResponse();
+  await directScenesHandler({
+    method: "POST", headers: {},
+    body: { topic, script: narration, story, retention_map: [], style_profile_id: "cinematic-cartoon-story" }
+  }, response);
+  responseStatus = response.statusCode;
+  data = response.body || {};
+}
+if (responseStatus < 200 || responseStatus >= 300) {
   const message = String(data.error || "request failed");
-  if (response.statusCode === 429 || data.diagnosticCode === "FREE_QUOTA_EXHAUSTED" || /cuota|rate.?limit/i.test(message)) {
-    throw new Error("STOP: free provider quota limit HTTP " + response.statusCode + ": " + message + "; provider_failures=" + JSON.stringify(data.providerFailures || []));
+  if (responseStatus === 429 || data.diagnosticCode === "FREE_QUOTA_EXHAUSTED" || /cuota|rate.?limit/i.test(message)) {
+    throw new Error("STOP: free provider quota limit HTTP " + responseStatus + ": " + message + "; provider_failures=" + JSON.stringify(data.providerFailures || []));
   }
-  throw new Error("Scene direction failed HTTP " + response.statusCode + ": " + message + "; providerDiagnostics=" + JSON.stringify({provider:data.provider,fallbackReason:data.fallbackReason,providerFailures:data.providerFailures,groq:data.groqResponseMeta,gemini:data.geminiResponseMeta,validationError:data.validationError,directorOutputSummary:data.directorOutputSummary}) + "; sceneDiagnostics=" + JSON.stringify(data.sceneDiagnostics || []));
+  throw new Error("Scene direction failed HTTP " + responseStatus + ": " + message + "; providerDiagnostics=" + JSON.stringify({provider:data.provider,fallbackReason:data.fallbackReason,providerFailures:data.providerFailures,groq:data.groqResponseMeta,gemini:data.geminiResponseMeta,validationError:data.validationError,directorOutputSummary:data.directorOutputSummary}) + "; sceneDiagnostics=" + JSON.stringify(data.sceneDiagnostics || []));
 }
 if (data.fallback_mode || !/^(Groq|Gemini)/.test(String(data.provider || ""))) {
   throw new Error("SCENE DIRECTOR NOT VALIDATED: provider=" + (data.provider || "unknown") + ", fallback=" + Boolean(data.fallback_mode) + ", diagnostics=" + JSON.stringify({providerFailures:data.providerFailures,groq:data.groqResponseMeta,gemini:data.geminiResponseMeta,directorOutputSummary:data.directorOutputSummary,validationError:data.validationError,fallbackReason:data.fallbackReason}));
