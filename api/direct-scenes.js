@@ -768,7 +768,9 @@ export default async function handler(req, res) {
       target_id: clean(step?.target_id, 60), action: clean(step?.action, 180), from_state: clean(step?.from_state, 140), to_state: clean(step?.to_state, 140),
       start_progress: Number(step.start_progress), end_progress: Number(step.end_progress),
       from_transform: Object.fromEntries(["x", "y", "rotation", "scale", "opacity"].map(key => [key, Number(step.from_transform[key])])),
-      to_transform: Object.fromEntries(["x", "y", "rotation", "scale", "opacity"].map(key => [key, Number(step.to_transform[key])]))
+      to_transform: Object.fromEntries(["x", "y", "rotation", "scale", "opacity"].map(key => [key, Number(step.to_transform[key])])),
+      motion_autocorrected: step.motion_autocorrected === true,
+      motion_correction_reason: clean(step.motion_correction_reason, 120) || null
     }))
   }));
   const rigValidationError = validateCharacterRigContinuity(normalized);
