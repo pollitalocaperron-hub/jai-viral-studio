@@ -8,7 +8,7 @@ assert.deepEqual(getVisualStyleProfileIds(), ["cinematic-cartoon-story"]);
 assert.match(locked.prompt, /Polished educational 2D cartoon/i);
 assert.match(locked.prompt, /identical protagonist in every shot/i);
 assert.match(locked.prompt, /same friendly chef/i);
-assert.match(locked.prompt, /Do not use the old navy\/cyan technology tunnel look/i);
+assert.match(locked.prompt, /No icon slides, stock collage, photorealism, anime, 3D CGI or navy\/cyan tech tunnel/i);
 
 const renderer = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 assert.match(renderer, /profile==="cinematic-cartoon-story"/);
