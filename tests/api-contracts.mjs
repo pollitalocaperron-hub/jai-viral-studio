@@ -312,12 +312,12 @@ try {
         });
       }
     });
-    shots[2].animation_steps[1].to_transform = { ...shots[2].animation_steps[1].from_transform };
+    const providerShots = shots.map((shot, index) => index === 2 ? { ...shot, animation_steps: shot.animation_steps.map((step, stepIndex) => stepIndex === 1 ? { ...step, to_transform: { ...step.from_transform } } : step) } : shot);
     globalThis.fetch = async (url, options = {}) => {
       const target=String(url), payload=JSON.parse(options.body||"{}");
       if(target.includes("api.groq.com")){
         assert.match(payload.messages?.[1]?.content||"",/path_d/);
-        return response({choices:[{message:{content:JSON.stringify({shots})}}]});
+        return response({choices:[{message:{content:JSON.stringify({shots:providerShots})}}]});
       }
       if(target.includes("generativelanguage.googleapis.com")){
         const repairPrompt=payload.contents?.[0]?.parts?.[0]?.text||"";
