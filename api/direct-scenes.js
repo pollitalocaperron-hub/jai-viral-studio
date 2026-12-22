@@ -602,6 +602,9 @@ export default async function handler(req, res) {
           };
         };
         if (Array.isArray(parsed?.shots)) {
+          if (parsed.shots.length === story.length && parsed.shots.some(shot => shot?.scene_index == null)) {
+            parsed.shots = parsed.shots.map((shot, index) => ({ ...shot, scene_index: index }));
+          }
           parsed.shots = parsed.shots.map((shot, shotIndex) => {
             let normalized = { ...shot };
             const aliases = {
