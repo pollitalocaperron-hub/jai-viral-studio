@@ -344,11 +344,20 @@ try {
 
     const oneShotPerScene = shots.filter((shot, index) => index % 5 === 0).map(shot => ({
       ...shot, start_seconds: 0, end_seconds: 4.5,
-      layers: shot.layers.map(layer => ({
-        ...layer, path_d: `<svg><path d="${layer.path_d}"/></svg>`,
-        ...(layer.id === "subject" ? { parent_part_id: "null" } : {}),
-        ...(["context", "detail", "prop"].includes(layer.id) ? { character_id: "hero", part_id: layer.id, parent_part_id: "torso" } : {})
-      }))
+      layers: shot.layers.map(layer => {
+        const pathMarkup = layer.id === "context"
+          ? `<svg><rect x="100" y="900" width="520" height="100" fill="#D8E1E8" stroke="#25364A" stroke-width="6"/></svg>`
+          : layer.id === "detail"
+            ? `<svg><rect x="250" y="500" width="100" height="100" fill="#E9D16C" stroke="#25364A" stroke-width="5"/></svg>`
+            : layer.id === "prop"
+              ? `<svg><ellipse cx="520" cy="600" rx="40" ry="60" fill="#8FA9C4" stroke="#25364A" stroke-width="7"/></svg>`
+              : `<svg><path d="${layer.path_d}" fill="${layer.fill}" stroke="${layer.stroke}" stroke-width="${layer.stroke_width}"/></svg>`;
+        return {
+          ...layer, path_d: pathMarkup, fill: undefined, stroke: undefined, stroke_width: undefined,
+          ...(layer.id === "subject" ? { parent_part_id: "null" } : {}),
+          ...(["context", "detail", "prop"].includes(layer.id) ? { character_id: "hero", part_id: layer.id, parent_part_id: "torso" } : {})
+        };
+      })
     }));
     globalThis.fetch = async () => response({ choices: [{ message: { content: JSON.stringify({ shots: oneShotPerScene }) } }] });
     const oneShotResponse = mockResponse();
@@ -364,6 +373,10 @@ try {
       "Embedded SVG wrappers must be reduced to safe, closed path data.");
     assert.ok(!oneShotResponse.body.shots[0].layers.find(layer => layer.id === "subject").parent_part_id,
       "The literal null string must not become a parent bone.");
+    assert.equal(oneShotResponse.body.shots[0].layers.find(layer => layer.id === "context").fill, "#D8E1E8");
+    assert.equal(oneShotResponse.body.shots[0].layers.find(layer => layer.id === "prop").fill, "#8FA9C4");
+    assert.ok(oneShotResponse.body.shots[0].layers.find(layer => layer.id === "prop").path_d.includes("C"),
+      "Ellipse artwork must be converted to a closed cubic SVG path.");
 
     // A non-quota Groq outage must route to Gemini and accept a complete, validated real-format shot payload.
     {
