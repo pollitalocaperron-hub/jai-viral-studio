@@ -289,7 +289,7 @@ try {
   assert.equal(counters.inspect, localPreflightCallsBefore, "Local visual preflight must not call Gemini or any other provider.");
   await page.locator("#exportCharacterLayers").click();
   const pngCount=await page.locator('#characterLayerExports a[data-png-validated="true"]').count();
-  assert.equal(pngCount,48,"The PNG exporter must create a validated transparent file for all six independent layers in each of eight shots.");
+  assert.equal(pngCount,27,"The PNG exporter must create three reusable character parts plus three independently validated scene layers for each of eight shots.");
   const pngAudit=await page.locator('#characterLayerExports a[data-png-validated="true"]').evaluateAll(async links=>Promise.all(links.map(async link=>{
     const image=new Image();image.src=link.href;await image.decode();
     const canvas=document.createElement("canvas");canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
