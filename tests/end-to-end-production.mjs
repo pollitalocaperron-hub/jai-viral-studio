@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const realScenePlan = process.env.JAI_REAL_SCENE_PLAN_PATH ? JSON.parse(fs.readFileSync(process.env.JAI_REAL_SCENE_PLAN_PATH, "utf8")) : null;
 const html = fs.readFileSync(path.join(root, "index.html"));
 const counters = { generate: 0, directScenes: 0, narrate: 0, inspect: 0, inspectedImages: 0, images: 0, assetSearch: 0 };
 const sceneTimes = Array.from({ length: 4 }, (_, i) => {
@@ -105,6 +106,12 @@ const server = http.createServer((req, res) => {
     }
     if (req.url === "/api/direct-scenes") {
       counters.directScenes++;
+      if (realScenePlan) {
+        assert.equal(realScenePlan.provider, "Groq GPT-OSS 120B", "The MP4 integration must use the actual Groq-generated scene plan.");
+        assert.equal(realScenePlan.fallback_mode, false);
+        res.end(JSON.stringify(realScenePlan));
+        return;
+      }
       const requestedStory = Array.isArray(body.story) ? body.story : story;
       const shots = [];
       requestedStory.forEach((scene, sceneIndex) => {
@@ -247,7 +254,7 @@ try {
   await page.goto("http://127.0.0.1:4174/?jaiRemoteRecovery=1", { waitUntil: "domcontentloaded" });
   assert.equal(await page.locator("#pipelineProgress [data-pipeline]").count(), 7, "The production UI must expose all seven orchestrated stages");
   assert.equal(await page.locator("#pipelineOverall").innerText(), "0 de 7 etapas", "The initial progress counter must match the seven-stage pipeline");
-  await page.locator("#topic").fill("Cómo se transforma el chocolate al calentarse");
+  await page.locator("#topic").fill(realScenePlan ? "Cómo preparar una hamburguesa jugosa en sartén" : "Cómo se transforma el chocolate al calentarse");
   await page.route("https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/images/generations", async route => {
     counters.images++;
     await route.abort("blockedbyclient");
@@ -292,12 +299,12 @@ try {
     return {type:link.href.slice(5,link.href.indexOf(";")),width:image.naturalWidth,height:image.naturalHeight,opaque,transparent};
   })));
   assert.ok(pngAudit.every(item=>item.type==="image/png"&&item.width===720&&item.height===1280&&item.opaque>0&&item.transparent>0),"Every PNG must decode at 720×1280 with visible pixels and preserved alpha.");
-  assert.equal(await page.evaluate(()=>collectJaiSoundEvents(timelineState.items).length),8,"The directed timeline must schedule one sound effect per narration event.");
+  assert.equal(await page.evaluate(()=>collectJaiSoundEvents(timelineState.items).length),realScenePlan?16:8,"The directed timeline must schedule one sound effect for every animation event.");
   const soundOffsetAudit=await page.evaluate(()=>{
     const base=collectJaiSoundEvents(timelineState.items),shifted=collectJaiSoundEvents(timelineState.items,1.25);
     return {base:base[0]?.at,shifted:shifted[0]?.at,count:shifted.length};
   });
-  assert.equal(soundOffsetAudit.count,8,"Every directed narration event must retain its sound cue after track alignment.");
+  assert.equal(soundOffsetAudit.count,realScenePlan?16:8,"Every directed narration event must retain its sound cue after track alignment.");
   assert.ok(Math.abs(soundOffsetAudit.shifted-soundOffsetAudit.base-1.25)<0.001,"Sound cues must follow the user-adjustable narration track offset.");
 
   await page.locator("#generateNarration").click();
