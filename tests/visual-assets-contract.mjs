@@ -26,7 +26,7 @@ assert.match(direct, /Dibuja el mismo protagonista cartoon/);
 assert.match(direct, /character_rig es un objeto global/);
 assert.match(direct, /jai-protagonist/);
 assert.match(direct, /Cada toma l contiene solo context\/detail\/prop/);
-assert.match(direct, /step_1 apunta arm y step_2 a prop/);
+assert.match(direct, /step_1 apunta arm y step_2 prop/);
 assert.match(direct, /step_1 para arm y step_2 para prop/);
 assert.match(direct, /no produce un cambio visible/);
 assert.match(direct, /layer.character_id \?\? layer.c/);
