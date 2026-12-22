@@ -62,7 +62,7 @@ try { data = JSON.parse(raw); } catch { throw new Error("Gemini scene test retur
 if (!response.ok) {
   const message = String(data.error || "request failed");
   if (response.status === 429 || data.diagnosticCode === "GEMINI_SCENE_QUOTA") throw new Error("STOP: Gemini free quota limit HTTP " + response.status + ": " + message);
-  throw new Error("Gemini isolated scene direction failed HTTP " + response.status + ": " + message);
+  throw new Error("Gemini isolated scene direction failed HTTP " + response.status + ": " + message + "; sceneDiagnostics=" + JSON.stringify(data.sceneDiagnostics || []));
 }
 if (data.fallback_mode || !String(data.provider || "").startsWith("Gemini 3.5 Flash-Lite")) {
   throw new Error("GEMINI SCENE DIRECTION NOT VALIDATED: isolated Gemini provider was required; provider=" + (data.provider || "unknown") + ", fallback=" + Boolean(data.fallback_mode) + ", reason=" + (data.fallback_reason || "none") + ", provider_failures=" + JSON.stringify(data.provider_failures || []));
