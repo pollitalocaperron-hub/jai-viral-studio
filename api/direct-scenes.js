@@ -198,7 +198,7 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
     }
     const required = ["narration_segment", "subtitle", "subject", "visual_state", "visual_action", "visual_prompt_en", "continuity_anchor"];
     for (const key of required) if (!clean(shot[key], key === "visual_prompt_en" ? 1800 : 700)) return "La toma " + (index + 1) + " no incluye " + key + ".";
-    if (clean(shot.visual_prompt_en, 1800).split(/\s+/).length < 25) return "El prompt de la toma " + (index + 1) + " necesita describir un fotograma concreto con mayor precisión.";
+    if (clean(shot.visual_prompt_en, 1800).split(/\s+/).length < 15) return "El prompt de la toma " + (index + 1) + " necesita describir un fotograma concreto con mayor precisión.";
     if (!/^#[0-9a-fA-F]{6}$/.test(clean(shot.background_color, 16))) return "La toma " + (index + 1) + " necesita un color de fondo hexadecimal válido.";
     if (!Array.isArray(shot.layers) || shot.layers.length < (requireNarrativeCharacter ? 6 : 3) || shot.layers.length > 6) return "La toma " + (index + 1) + " necesita " + (requireNarrativeCharacter ? "seis capas narrativas independientes" : "entre 3 y 6 capas vectoriales independientes") + ".";
     const layerIds = new Set(), layerPaths = new Set(), layerDescriptions = new Set(), subjectBounds = [];
