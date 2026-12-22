@@ -1,4 +1,4 @@
-name: Real AI provider validation (Preview only)
+name: Real AI provider and MP4 validation (Free local runner)
 
 concurrency:
   group: jai-real-ai-preview-${{ github.ref }}
@@ -26,27 +26,14 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      JAI_PREVIEW_URL: https://jai-viral-studio-git-jai-build-production-check-744557-jai-cc19.vercel.app
-      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      VERCEL_ENV: preview
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Wait for the exact branch Preview commit
-        run: |
-          for attempt in $(seq 1 30); do
-            response="$(curl -L -sS -H "x-vercel-protection-bypass: $VERCEL_AUTOMATION_BYPASS_SECRET" "$JAI_PREVIEW_URL/api/build-info" || true)"
-            deployed_commit="$(printf '%s' "$response" | jq -r '.commit // empty' 2>/dev/null || true)"
-            if [ "$deployed_commit" = "$GITHUB_SHA" ]; then
-              echo "Preview is running the exact tested commit $GITHUB_SHA."
-              exit 0
-            fi
-            echo "Preview commit is '$deployed_commit'; expected '$GITHUB_SHA'. Waiting 20 seconds."
-            sleep 20
-          done
-          echo "The Preview did not deploy the exact tested commit within 10 minutes."
-          exit 1
       - name: Install renderer test browser
         run: |
           npm install --no-audit --no-fund
