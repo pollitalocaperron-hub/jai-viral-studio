@@ -708,7 +708,7 @@ try {
       id: shot.shot_id, a: shot.start_seconds, b: shot.end_seconds, n: shot.narration_segment,
       sub: shot.subtitle, u: shot.subject, v: shot.visual_state, x: shot.visual_action,
       p: shot.visual_prompt_en, c: shot.continuity_anchor, bg: shot.background_color,
-      l: shot.layers.map(layer => ({ i: layer.id, d: layer.description, r: layer.role, p: layer.path_d, f: layer.fill, s: layer.stroke, w: layer.stroke_width, x: layer.pivot_x, y: layer.pivot_y })),
+      l: shot.layers.map(layer => ({ i: layer.id, d: layer.description, r: layer.role, p: layer.path_d, f: layer.fill, s: layer.stroke, w: layer.stroke_width, x: layer.pivot_x, y: layer.pivot_y, c: layer.character_id, b: layer.part_id, q: layer.parent_part_id })),
       m: shot.animation_steps.map(step => ({
         i: step.target_id, a: step.action, f: step.from_state, t: step.to_state, s: step.start_progress, e: step.end_progress,
         from: [step.from_transform.x, step.from_transform.y, step.from_transform.rotation, step.from_transform.scale, step.from_transform.opacity],
