@@ -183,6 +183,28 @@ function applyMinimumVisibleActionMotion(shots) {
     step.motion_correction_reason = "minimum_visible_physical_layer_displacement";
   }
 }
+function alignSingleShotScenesToStoryboard(shots, story) {
+  if (!Array.isArray(shots) || shots.length !== story.length) return;
+  const sceneIndexes = shots.map(shot => Number(shot?.scene_index));
+  if (new Set(sceneIndexes).size !== story.length || sceneIndexes.some(index => !Number.isInteger(index) || index < 0 || index >= story.length)) return;
+  for (const shot of shots) {
+    const range = parseRange(story[Number(shot.scene_index)]?.time);
+    if (!range) continue;
+    if (Number(shot.start_seconds) !== range.start || Number(shot.end_seconds) !== range.end) {
+      shot.start_seconds = range.start;
+      shot.end_seconds = range.end;
+      shot.timing_autocorrected = true;
+      shot.timing_correction_reason = "single_shot_covers_approved_story_scene";
+    }
+    for (const layer of Array.isArray(shot.layers) ? shot.layers : []) {
+      if (["context", "detail", "prop"].includes(String(layer.id))) {
+        layer.character_id = null;
+        layer.part_id = null;
+        layer.parent_part_id = null;
+      }
+    }
+  }
+}
 function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) {
   if (!Array.isArray(shots) || shots.length < story.length || shots.length > story.length * 5) {
     return "El director debe entregar al menos una toma visual por cada escena conceptual; llegaron " + (Array.isArray(shots) ? shots.length : "un formato inválido") + ".";
@@ -684,7 +706,7 @@ export default async function handler(req, res) {
   };
   let parsed = parseDirectorOutput(output, story);
   let directorOutputSummary = (Array.isArray(parsed?.shots) ? parsed.shots : []).slice(0, 2).map(shot => ({
-    shot_id: clean(shot?.shot_id, 80),
+    shot_id: clean(shot?.shot_id, 80), scene_index: shot?.scene_index, start_seconds: shot?.start_seconds, end_seconds: shot?.end_seconds,
     layer_ids: (Array.isArray(shot?.layers) ? shot.layers : []).map(layer => clean(layer?.id, 40)),
     character_parts: (Array.isArray(shot?.layers) ? shot.layers : []).map(layer => ({
       id: clean(layer?.id, 40), character_id: clean(layer?.character_id, 80),
@@ -692,7 +714,10 @@ export default async function handler(req, res) {
     })),
     animation_targets: (Array.isArray(shot?.animation_steps) ? shot.animation_steps : []).map(step => clean(step?.target_id, 40))
   }));
-  if (parsed && !reusableShotPlan) applyMinimumVisibleActionMotion(parsed.shots);
+  if (parsed && !reusableShotPlan) {
+    alignSingleShotScenesToStoryboard(parsed.shots, story);
+    applyMinimumVisibleActionMotion(parsed.shots);
+  }
   let validationError = parsed ? validateShots(parsed?.shots, story) : "El director no devolvió JSON válido. Metadatos Gemini: " + JSON.stringify(geminiResponseMeta);
   // Strict structured output fixes the cross-layer target contract before application validation.
   if ((!parsed || validationError) && provider.startsWith("Groq") && process.env.GEMINI_API_KEY && !isolatedGroqPreviewTest) {
@@ -716,13 +741,14 @@ export default async function handler(req, res) {
       parsed = parseDirectorOutput(output, story);
       if (parsed) {
         directorOutputSummary = (Array.isArray(parsed.shots) ? parsed.shots : []).slice(0, 2).map(shot => ({
-          shot_id: clean(shot?.shot_id, 80), layer_ids: (Array.isArray(shot?.layers) ? shot.layers : []).map(layer => clean(layer?.id, 40)),
+          shot_id: clean(shot?.shot_id, 80), scene_index: shot?.scene_index, start_seconds: shot?.start_seconds, end_seconds: shot?.end_seconds, layer_ids: (Array.isArray(shot?.layers) ? shot.layers : []).map(layer => clean(layer?.id, 40)),
           character_parts: (Array.isArray(shot?.layers) ? shot.layers : []).map(layer => ({
             id: clean(layer?.id, 40), character_id: clean(layer?.character_id, 80),
             part_id: clean(layer?.part_id, 40), parent_part_id: clean(layer?.parent_part_id, 40)
           })),
           animation_targets: (Array.isArray(shot?.animation_steps) ? shot.animation_steps : []).map(step => clean(step?.target_id, 40))
         }));
+        alignSingleShotScenesToStoryboard(parsed.shots, story);
         applyMinimumVisibleActionMotion(parsed.shots);
       }
       validationError = parsed ? validateShots(parsed?.shots, story) : "Gemini no devolvió JSON válido.";
