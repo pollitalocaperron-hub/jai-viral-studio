@@ -1,5 +1,9 @@
 name: Real AI provider validation (Preview only)
 
+concurrency:
+  group: jai-real-ai-preview-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [jai/build-production-checkpoint-recovery]
