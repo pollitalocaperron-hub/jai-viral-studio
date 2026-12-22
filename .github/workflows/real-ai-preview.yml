@@ -5,6 +5,7 @@ on:
     branches: [jai/build-production-checkpoint-recovery]
     paths:
       - 'tests/triggers/real-ai-preview'
+      - '.github/workflows/real-ai-preview.yml'
       - 'api/direct-scenes.js'
       - 'api/visual-style-profiles.js'
       - 'index.html'
