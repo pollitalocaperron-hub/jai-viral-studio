@@ -277,19 +277,19 @@ try {
   ]));
   assert.ok(assetBridgeReport.attempted > 0, "The automatic visual asset bridge must search once directed shots exist");
   assert.ok(counters.assetSearch > 0, "The automatic visual asset bridge must reach the local Openverse fixture");
-  assert.equal(await page.locator("#timelineTracks .scene").count(), 8, "The editable timeline must use the eight directed shots, not repeat four conceptual stills.");
+  assert.equal(await page.locator("#timelineTracks .scene").count(), realScenePlan ? 4 : 8, "The editable timeline must contain one full-duration shot per real conceptual scene.");
   assert.ok((await page.locator("#timelineTracks").innerText()).includes("SHOT-01"), "Directed shot IDs must be carried into the editable timeline");
   assert.equal(counters.images, 0, "The vector illustration pipeline must not call external image-generation APIs or consume image credits");
-  assert.equal(await page.locator("#visualScenes img").count(), 8, "Each of the eight directed shots must be rasterized and displayed as its own vector preview");
+  assert.equal(await page.locator("#visualScenes img").count(), realScenePlan ? 4 : 8, "Every directed shot must be rasterized and displayed as its own vector preview.");
   const localPreflightCallsBefore = counters.inspect;
   const localPreflight = await page.evaluate(() => runLocalVisualPreflight(currentShotPlan.map((shot, shotIndex) => ({ shot, sceneIndex: Number(shot.scene_index), auditIndex: shotIndex }))));
-  assert.equal(localPreflight.length, 8, "Local visual preflight must inspect every directed shot.");
+  assert.equal(localPreflight.length, realScenePlan ? 4 : 8, "Local visual preflight must inspect every directed shot.");
   assert.ok(localPreflight.every(item => item.status === "revise" && item.local_preflight === true && item.score === null), "Local structural preflight must never report an AI or semantic pass.");
   assert.ok(localPreflight.every(item => /no se utilizó IA/i.test(item.reason)), "Local preflight must explicitly disclose that no AI semantic inspection occurred.");
   assert.equal(counters.inspect, localPreflightCallsBefore, "Local visual preflight must not call Gemini or any other provider.");
   await page.locator("#exportCharacterLayers").click();
   const pngCount=await page.locator('#characterLayerExports a[data-png-validated="true"]').count();
-  assert.equal(pngCount,27,"The PNG exporter must create three reusable character parts plus three independently validated scene layers for each of eight shots.");
+  assert.equal(pngCount,realScenePlan ? 15 : 27,"The PNG exporter must create three shared character parts plus three scene layers per shot.");
   const pngAudit=await page.locator('#characterLayerExports a[data-png-validated="true"]').evaluateAll(async links=>Promise.all(links.map(async link=>{
     const image=new Image();image.src=link.href;await image.decode();
     const canvas=document.createElement("canvas");canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
@@ -299,12 +299,12 @@ try {
     return {type:link.href.slice(5,link.href.indexOf(";")),width:image.naturalWidth,height:image.naturalHeight,opaque,transparent};
   })));
   assert.ok(pngAudit.every(item=>item.type==="image/png"&&item.width===720&&item.height===1280&&item.opaque>0&&item.transparent>0),"Every PNG must decode at 720×1280 with visible pixels and preserved alpha.");
-  assert.equal(await page.evaluate(()=>collectJaiSoundEvents(timelineState.items).length),realScenePlan?16:8,"The directed timeline must schedule one sound effect for every animation event.");
+  assert.equal(await page.evaluate(()=>collectJaiSoundEvents(timelineState.items).length),8,"The directed timeline must schedule both physical action cues for each of four real scenes.");
   const soundOffsetAudit=await page.evaluate(()=>{
     const base=collectJaiSoundEvents(timelineState.items),shifted=collectJaiSoundEvents(timelineState.items,1.25);
     return {base:base[0]?.at,shifted:shifted[0]?.at,count:shifted.length};
   });
-  assert.equal(soundOffsetAudit.count,realScenePlan?16:8,"Every directed narration event must retain its sound cue after track alignment.");
+  assert.equal(soundOffsetAudit.count,8,"Every directed narration event must retain its sound cue after track alignment.");
   assert.ok(Math.abs(soundOffsetAudit.shifted-soundOffsetAudit.base-1.25)<0.001,"Sound cues must follow the user-adjustable narration track offset.");
 
   await page.locator("#generateNarration").click();
@@ -316,7 +316,7 @@ try {
   await page.locator("#inspectVisuals").click();
   await page.waitForFunction(() => (document.querySelector("#visualAuditStatus")?.textContent || "").includes("todas las escenas superaron"), null, { timeout: 20000 });
   assert.equal(counters.inspect, 2, "Eight directed shots must be split into two batches of four, matching the inspector API limit");
-  assert.equal(counters.inspectedImages, 8, "Every directed shot must be independently inspected before export");
+  assert.equal(counters.inspectedImages, realScenePlan ? 4 : 8, "Every directed shot must be independently inspected before export");
   assert.match(await page.locator("#visualAuditStatus").innerText(), /PRUEBA SIMULADA.*no acredita calidad artística real/i, "Fixture inspection must be visibly distinguished from real visual quality approval");
   assert.equal(await page.locator("#renderVideo").isEnabled(), false, "A simulated inspection must never unlock final export");
   assert.equal(await page.locator("#downloadVideo").isVisible(), false, "The download link appears only after render and technical QC complete");
@@ -430,7 +430,7 @@ try {
   }
   fs.writeFileSync(path.join(root,"artifacts","jai-production-export.json"),JSON.stringify({mime:exported.mime,size:exported.size,status:exported.status,ffprobe:probeData},null,2));
   if (realScenePlan) {
-    const sampleTimes = [0.5, 2.5, 4.0];
+    const sampleTimes = [0.5, 4.5, 8.5];
     const motionFrames = sampleTimes.map(time => {
       const frame = spawnSync("ffmpeg", ["-v","error","-ss",String(time),"-i",exportPath,"-frames:v","1","-vf","scale=64:112,format=gray","-f","rawvideo","-pix_fmt","gray","pipe:1"], { encoding: null });
       assert.equal(frame.status,0,"FFmpeg must decode motion sample at "+time+"s: "+(frame.stderr?.toString()||""));
@@ -447,10 +447,10 @@ try {
     assert.ok(differences.every(value=>value>0.25),"The final MP4 must preserve visible frame-to-frame character/prop movement, not only a static image.");
     const visionImages=[];
     for(let sceneIndex=0;sceneIndex<4;sceneIndex++){
-      const time=2+sceneIndex*9, framePath=path.join(root,"artifacts","jai-final-scene-"+(sceneIndex+1)+".jpg");
+      const time=6+sceneIndex*9, framePath=path.join(root,"artifacts","jai-final-scene-"+(sceneIndex+1)+".jpg");
       const frame=spawnSync("ffmpeg",["-y","-v","error","-ss",String(time),"-i",exportPath,"-frames:v","1","-vf","scale=360:640","-q:v","4",framePath],{encoding:"utf8"});
       assert.equal(frame.status,0,"FFmpeg must extract final MP4 scene "+(sceneIndex+1)+": "+frame.stderr);
-      const shot=realScenePlan.shots[sceneIndex*2];
+      const shot=realScenePlan.shots[sceneIndex];
       visionImages.push({image_base64:fs.readFileSync(framePath).toString("base64"),subject:shot.subject,state:shot.visual_state,action:shot.visual_action,proof:shot.visual_prompt_en});
     }
     const previewBase=String(process.env.JAI_PREVIEW_URL||"").replace(/\/+$/,"");
@@ -547,7 +547,7 @@ try {
   assert.equal(counters.generate, providerCallsBeforeOrchestration.generate, "A completed editorial plan must not be generated again");
   assert.equal(counters.directScenes, providerCallsBeforeOrchestration.directScenes, "A completed direction plan must not be requested again");
   assert.equal(counters.inspect, providerCallsBeforeOrchestration.inspect + 2, "A simulated audit is retried only because the user explicitly started orchestration");
-  assert.equal(counters.inspectedImages, providerCallsBeforeOrchestration.inspectedImages + 8);
+  assert.equal(counters.inspectedImages, providerCallsBeforeOrchestration.inspectedImages + (realScenePlan ? 4 : 8));
 
   const remoteRenderManifest = await page.evaluate(async () => {
     const saved = await readJaiRecovery("latest-render");
