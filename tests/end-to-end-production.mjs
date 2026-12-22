@@ -429,6 +429,46 @@ try {
     assert.ok(Number(probeData.format?.duration)>1,"FFprobe must report a valid media duration");
   }
   fs.writeFileSync(path.join(root,"artifacts","jai-production-export.json"),JSON.stringify({mime:exported.mime,size:exported.size,status:exported.status,ffprobe:probeData},null,2));
+  if (realScenePlan) {
+    const sampleTimes = [0.5, 2.5, 4.0];
+    const motionFrames = sampleTimes.map(time => {
+      const frame = spawnSync("ffmpeg", ["-v","error","-ss",String(time),"-i",exportPath,"-frames:v","1","-vf","scale=64:112,format=gray","-f","rawvideo","-pix_fmt","gray","pipe:1"], { encoding: null });
+      assert.equal(frame.status,0,"FFmpeg must decode motion sample at "+time+"s: "+(frame.stderr?.toString()||""));
+      assert.equal(frame.stdout.length,64*112,"Each motion sample must decode to a full frame.");
+      const values=frame.stdout, mean=values.reduce((sum,value)=>sum+value,0)/values.length;
+      const variance=values.reduce((sum,value)=>sum+(value-mean)**2,0)/values.length;
+      assert.ok(mean>12&&variance>20,"The exported MP4 frame must contain visible illustrated content, not a blank/black frame.");
+      return {time,mean:Number(mean.toFixed(2)),variance:Number(variance.toFixed(2)),bytes:values};
+    });
+    const differences=motionFrames.slice(1).map((frame,index)=>{
+      const prior=motionFrames[index].bytes;
+      return prior.reduce((sum,value,pixel)=>sum+Math.abs(value-frame.bytes[pixel]),0)/prior.length;
+    });
+    assert.ok(differences.every(value=>value>0.25),"The final MP4 must preserve visible frame-to-frame character/prop movement, not only a static image.");
+    const visionImages=[];
+    for(let sceneIndex=0;sceneIndex<4;sceneIndex++){
+      const time=2+sceneIndex*9, framePath=path.join(root,"artifacts","jai-final-scene-"+(sceneIndex+1)+".jpg");
+      const frame=spawnSync("ffmpeg",["-y","-v","error","-ss",String(time),"-i",exportPath,"-frames:v","1","-vf","scale=360:640","-q:v","4",framePath],{encoding:"utf8"});
+      assert.equal(frame.status,0,"FFmpeg must extract final MP4 scene "+(sceneIndex+1)+": "+frame.stderr);
+      const shot=realScenePlan.shots[sceneIndex*2];
+      visionImages.push({image_base64:fs.readFileSync(framePath).toString("base64"),subject:shot.subject,state:shot.visual_state,action:shot.visual_action,proof:shot.visual_prompt_en});
+    }
+    const previewBase=String(process.env.JAI_PREVIEW_URL||"").replace(/\/+$/,"");
+    const visionResponse=await fetch(previewBase+"/api/inspect-visual",{
+      method:"POST",
+      headers:{"content-type":"application/json","x-vercel-protection-bypass":process.env.VERCEL_AUTOMATION_BYPASS_SECRET},
+      body:JSON.stringify({topic:"Cómo preparar una hamburguesa jugosa en sartén",script:"El chef prepara, sazona, cocina y presenta una hamburguesa.",style_profile_id:"cinematic-cartoon-story",images:visionImages}),
+      signal:AbortSignal.timeout(65000)
+    });
+    const visionRaw=await visionResponse.text();
+    let visionData;
+    try{visionData=JSON.parse(visionRaw);}catch{throw new Error("Gemini Vision could not inspect final MP4 frames (HTTP "+visionResponse.status+"): "+visionRaw.slice(0,400));}
+    assert.equal(visionResponse.ok,true,"Gemini Vision must inspect the actual exported MP4 frames: "+JSON.stringify(visionData));
+    assert.equal(visionData.results?.length,4,"Gemini Vision must inspect one frame from each conceptual scene.");
+    assert.ok(visionData.results.every(item=>item.status==="pass"&&Number(item.score)>=80&&(item.issues||[]).length===0),"Every final MP4 scene must pass independent Gemini Vision inspection: "+JSON.stringify(visionData.results));
+    fs.writeFileSync(path.join(root,"artifacts","jai-final-mp4-vision-report.json"),JSON.stringify({model:visionData.model,results:visionData.results,motionFrames:motionFrames.map(({bytes,...rest})=>rest),frameDifferences:differences},null,2));
+    console.log("PASS real Groq-directed character animation exported to MP4; FFmpeg verified visible motion and Gemini Vision approved all four final scenes.");
+  }
   // Exercise the app-integrated orchestrator and durable resume after a simulated QA rejection.
   const autoScrollTransitions = await page.evaluate(() => {
     const calls = [];
