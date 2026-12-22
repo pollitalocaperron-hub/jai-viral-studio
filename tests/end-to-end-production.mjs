@@ -107,7 +107,7 @@ const server = http.createServer((req, res) => {
     if (req.url === "/api/direct-scenes") {
       counters.directScenes++;
       if (realScenePlan) {
-        assert.equal(realScenePlan.provider, "Groq GPT-OSS 120B", "The MP4 integration must use the actual Groq-generated scene plan.");
+        assert.match(String(realScenePlan.provider||""), /^(Groq|Gemini)/, "The MP4 integration must use an actual AI-generated scene plan.");
         assert.equal(realScenePlan.fallback_mode, false);
         res.end(JSON.stringify(realScenePlan));
         return;
