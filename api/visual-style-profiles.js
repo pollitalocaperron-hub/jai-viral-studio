@@ -1,5 +1,5 @@
 const LOCKED_STYLE = Object.freeze({
-  id: "jai-animated-narrative-2d",
+  id: "cinematic-cartoon-story",
   label: "J.A.I. Animated Narrative · ilustración 2D con personajes persistentes",
   references: ["referencia audiovisual del chef animado y su cocina"],
   palette: "paleta editorial viva y coherente con el tema; colores cálidos para personajes, alimentos y objetos; fondos ilustrados con profundidad; contraste alto para subtítulos legibles",
