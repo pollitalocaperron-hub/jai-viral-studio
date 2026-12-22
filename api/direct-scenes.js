@@ -553,6 +553,14 @@ export default async function handler(req, res) {
             for (const [field, compact] of Object.entries(aliases)) {
               if (normalized[field] == null && normalized[compact] != null) normalized[field] = normalized[compact];
             }
+            if (!Array.isArray(normalized.layers) && Array.isArray(normalized.l)) {
+              normalized.layers = normalized.l.map(layer => ({
+                id: layer.id ?? layer.i, description: layer.description ?? layer.d, role: layer.role ?? layer.r,
+                path_d: layer.path_d ?? layer.p, fill: layer.fill ?? layer.f, stroke: layer.stroke ?? layer.s,
+                stroke_width: layer.stroke_width ?? layer.w, pivot_x: layer.pivot_x ?? layer.x, pivot_y: layer.pivot_y ?? layer.y,
+                character_id: layer.character_id ?? layer.c ?? null, part_id: layer.part_id ?? layer.b ?? null, parent_part_id: layer.parent_part_id ?? layer.q ?? null
+              }));
+            }
             if (!Array.isArray(normalized.layers) && normalized.l && typeof normalized.l === "object") {
               normalized.layers = ["subject", "head", "arm", "context", "detail", "prop"].map(id => {
                 const layer = normalized.l[id] && typeof normalized.l[id] === "object" ? normalized.l[id] : {};
@@ -570,6 +578,14 @@ export default async function handler(req, res) {
                   stroke_width: layer.stroke_width ?? layer.w, pivot_x: layer.pivot_x ?? layer.x, pivot_y: layer.pivot_y ?? layer.y,
                   character_id: layer.character_id ?? layer.c ?? null, part_id: layer.part_id ?? layer.b ?? null, parent_part_id: layer.parent_part_id ?? layer.q ?? null };
               });
+            }
+            if (!Array.isArray(normalized.animation_steps) && normalized.m && typeof normalized.m === "object") {
+              normalized.animation_steps = ["step_1", "step_2"].map(key => normalized.m[key]).filter(Boolean).map(step => ({
+                ...step, target_id: step.target_id ?? step.i, action: step.action ?? step.a,
+                from_state: step.from_state ?? step.f, to_state: step.to_state ?? step.t,
+                start_progress: step.start_progress ?? step.s, end_progress: step.end_progress ?? step.e,
+                from_transform: normalizeTransform(step.from_transform ?? step.from), to_transform: normalizeTransform(step.to_transform ?? step.to)
+              }));
             }
             if (!Array.isArray(normalized.animation_steps) && Array.isArray(normalized.m)) {
               normalized.animation_steps = normalized.m.map(step => ({
