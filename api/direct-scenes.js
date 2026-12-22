@@ -183,6 +183,14 @@ function applyMinimumVisibleActionMotion(shots) {
     step.motion_correction_reason = "minimum_visible_physical_layer_displacement";
   }
 }
+function normalizeDirectorVectorPath(value) {
+  let path = String(value ?? "").trim();
+  const embedded = path.match(/<path\\b[^>]*\\bd\\s*=\\s*["']([^"']+)["'][^>]*\\/?\\s*>/i);
+  if (embedded) path = embedded[1];
+  path = path.replace(/\\s+/g, " ").trim();
+  if (path && !/[zZ]\\s*$/.test(path)) path += " Z";
+  return path;
+}
 function alignSingleShotScenesToStoryboard(shots, story) {
   if (!Array.isArray(shots) || shots.length !== story.length) return;
   const sceneIndexes = shots.map(shot => Number(shot?.scene_index));
@@ -197,6 +205,10 @@ function alignSingleShotScenesToStoryboard(shots, story) {
       shot.timing_correction_reason = "single_shot_covers_approved_story_scene";
     }
     for (const layer of Array.isArray(shot.layers) ? shot.layers : []) {
+      layer.path_d = normalizeDirectorVectorPath(layer.path_d);
+      for (const key of ["character_id", "part_id", "parent_part_id"]) {
+        if (String(layer[key] ?? "").trim().toLowerCase() === "null") layer[key] = null;
+      }
       if (["context", "detail", "prop"].includes(String(layer.id))) {
         layer.character_id = null;
         layer.part_id = null;
