@@ -342,6 +342,22 @@ try {
     assert.equal(res.body.vector_preview_ready, true, "Validated independent vector layers and transforms must be renderable as a vector preview");
     assert.equal(res.body.animation_ready, false, "Vector layer transforms must not be advertised as cinematic animation readiness");
 
+    const oneShotPerScene = shots.filter((shot, index) => index % 5 === 0).map(shot => ({
+      ...shot, start_seconds: 0, end_seconds: 4.5,
+      layers: shot.layers.map(layer => ["context", "detail", "prop"].includes(layer.id)
+        ? { ...layer, character_id: "hero", part_id: layer.id, parent_part_id: "torso" } : layer)
+    }));
+    globalThis.fetch = async () => response({ choices: [{ message: { content: JSON.stringify({ shots: oneShotPerScene }) } }] });
+    const oneShotResponse = mockResponse();
+    await directScenesHandler({ method: "POST", body: { topic: "Narrativa por escenas", script: "Una narración breve.", story, retention_map: [] } }, oneShotResponse);
+    assert.equal(oneShotResponse.statusCode, 200, JSON.stringify(oneShotResponse.body));
+    assert.equal(oneShotResponse.body.shot_count, 4);
+    assert.ok(oneShotResponse.body.shots.every((shot, index) => shot.start_seconds === index * 9 && shot.end_seconds === index * 9 + 9 && shot.timing_autocorrected === true),
+      "A single directed shot must cover its approved nine-second conceptual scene.");
+    assert.ok(oneShotResponse.body.shots.every(shot => shot.layers.filter(layer => ["context", "detail", "prop"].includes(layer.id)).every(layer => !layer.character_id && !layer.part_id && !layer.parent_part_id)),
+      "Scene props and environments must not be misclassified as bones of the protagonist rig.");
+    assert.deepEqual(oneShotResponse.body.character_bible[0].parts.map(part => part.part_id).sort(), ["arm", "head", "torso"]);
+
     // A non-quota Groq outage must route to Gemini and accept a complete, validated real-format shot payload.
     {
       const providerCalls = [];
