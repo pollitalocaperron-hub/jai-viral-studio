@@ -185,7 +185,7 @@ function applyMinimumVisibleActionMotion(shots) {
 }
 function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) {
   if (!Array.isArray(shots) || shots.length < story.length * 2 || shots.length > story.length * 5) {
-    return "El director debe entregar entre 2 y 5 tomas visuales por cada escena conceptual; llegaron " + (Array.isArray(shots) ? shots.length : "un formato inválido") + ".";
+    return "El director debe entregar al menos una toma visual por cada escena conceptual; llegaron " + (Array.isArray(shots) ? shots.length : "un formato inválido") + ".";
   }
   const byScene = new Map();
   for (const [index, shot] of shots.entries()) {
@@ -276,7 +276,7 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
   for (let sceneIndex = 0; sceneIndex < story.length; sceneIndex++) {
     const range = parseRange(story[sceneIndex]?.time), list = (byScene.get(sceneIndex) || []).sort((a, b) => a.start - b.start);
     if (!range) return "La escena conceptual " + (sceneIndex + 1) + " tiene un intervalo temporal inválido.";
-    if (list.length < 2 || list.length > 5) return "La escena conceptual " + (sceneIndex + 1) + " recibió " + list.length + " tomas; se requieren entre 2 y 5.";
+    if (list.length < 1 || list.length > 5) return "La escena conceptual " + (sceneIndex + 1) + " recibió " + list.length + " tomas; se requiere al menos 1.";
     let cursor = range.start;
     for (const shot of list) {
       if (Math.abs(shot.start - cursor) > 0.05) return "Las tomas de la escena " + (sceneIndex + 1) + " tienen huecos o solapamientos.";
@@ -364,11 +364,11 @@ export default async function handler(req, res) {
   const directorStoryboard = story.map((scene, index) => ({ scene_index: index, time: scene.time, objective: clean(scene.objective, 70), teaching_point: clean(scene.teaching_point, 80), visual_subject: clean(scene.visual_subject || scene.visual, 70), visual_state: clean(scene.visual_state, 70), visual_action: clean(scene.visual_action || scene.animation, 80), continuity_anchor: clean(scene.continuity_anchor, 60) }));
 
   const prompt = [
-    "Dirige un corto cartoon 2D vertical. Devuelve solo JSON scenes con 4 escenas y 2 tomas por escena.",
+    "Dirige un corto cartoon 2D vertical. Devuelve solo JSON con 4 escenas y una toma por escena.",
     "No cambies el guion ni el orden. Ilustra las escenas entregadas; conserva el mismo protagonista.",
-    "El objeto scenes debe contener exactamente scene_0 hasta scene_" + (story.length - 1) + "; cada escena contiene exactamente shot_1 y shot_2. Crea 2 tomas por escena, sin huecos ni solapamientos. No incluyas scene_index: se deduce de la clave scene_N.",
+    "El objeto scenes contiene scene_0 hasta scene_" + (story.length - 1) + "; cada escena contiene solo shot_1, que cubre todo su intervalo. No incluyas scene_index: se deduce de scene_N.",
     "Toma: claves compactas id,a,b,n,sub,u,v,x,p,c,bg,l,m. p contiene 15 palabras; n 8–12; sub 2–5; c 5–8. No añadas campos.",
-    "l es un objeto con seis claves exactas subject/head/arm/context/detail/prop. Cada capa usa d,r,p,f,s,w,x,y,c,b,q. subject: c=jai-protagonist,b=torso,q=null; head: c=jai-protagonist,b=head,q=torso; arm: c=jai-protagonist,b=arm,q=torso; las otras c,b,q=null. d 2–4 palabras; p ruta SVG cerrada de 45–100 caracteres M/L/C/Q/Z. No omitas capas.",
+    "character_rig es un objeto global con subject/head/arm, cada capa usa d,r,p,f,s,w,x,y,c,b,q; c=jai-protagonist, b=torso/head/arm, q=null/torso/torso. Cada toma l contiene solo context/detail/prop con las mismas claves y c,b,q=null. Reutiliza el rig global; no lo repitas. d 2–4 palabras; p SVG cerrada 45–100 caracteres.",
     "Cada p debe ser una silueta cerrada reconocible, no una línea. context representa el entorno; detail una evidencia distinta; prop el objeto manipulado. Usa rellenos visibles.",
     "Dibuja el mismo protagonista cartoon: torso con ropa, cabeza con ojos/boca y brazo separado. En cocina, el mismo chef con gorro y chaqueta; cocina, sartén, ingredientes y espátula reconocibles. En otros temas adapta guía y entorno. No uses símbolos genéricos.",
     "Salida breve: 8–12 palabras de narración, 2–5 de subtítulo, 2–4 por descripción y 4–7 por acción.",
@@ -554,6 +554,15 @@ export default async function handler(req, res) {
           }
           parsed.shots = shots;
         }
+        const rawCharacterRig = parsed?.character_rig || parsed?.characterRig || parsed?.reusable_character || null;
+        const sharedRigLayers = (Array.isArray(rawCharacterRig) ? rawCharacterRig : ["subject", "head", "arm"].map(id => ({
+          id, ...(rawCharacterRig?.[id] && typeof rawCharacterRig[id] === "object" ? rawCharacterRig[id] : {})
+        }))).map(layer => ({
+          id: layer.id ?? layer.i, description: layer.description ?? layer.d, role: layer.role ?? layer.r,
+          path_d: layer.path_d ?? layer.p, fill: layer.fill ?? layer.f, stroke: layer.stroke ?? layer.s,
+          stroke_width: layer.stroke_width ?? layer.w, pivot_x: layer.pivot_x ?? layer.x, pivot_y: layer.pivot_y ?? layer.y,
+          character_id: layer.character_id ?? layer.c ?? null, part_id: layer.part_id ?? layer.b ?? null, parent_part_id: layer.parent_part_id ?? layer.q ?? null
+        })).filter(layer => ["subject", "head", "arm"].includes(layer.id) && typeof layer.path_d === "string" && layer.path_d.length >= 10);
         const normalizeTransform = value => {
           if (!value || (typeof value !== "object")) return value;
           const read = (key, index, fallback) => {
@@ -590,22 +599,24 @@ export default async function handler(req, res) {
               }));
             }
             if (!Array.isArray(normalized.layers) && normalized.l && typeof normalized.l === "object") {
-              normalized.layers = ["subject", "head", "arm", "context", "detail", "prop"].map(id => {
-                const layer = normalized.l[id] && typeof normalized.l[id] === "object" ? normalized.l[id] : {};
-                return { id, description: layer.description ?? layer.d, role: layer.role ?? layer.r,
-                  path_d: layer.path_d ?? layer.p, fill: layer.fill ?? layer.f, stroke: layer.stroke ?? layer.s,
-                  stroke_width: layer.stroke_width ?? layer.w, pivot_x: layer.pivot_x ?? layer.x, pivot_y: layer.pivot_y ?? layer.y,
-                  character_id: layer.character_id ?? layer.c ?? null, part_id: layer.part_id ?? layer.b ?? null, parent_part_id: layer.parent_part_id ?? layer.q ?? null };
-              });
+              normalized.layers = Object.entries(normalized.l).map(([id, layer]) => ({
+                id, description: layer.description ?? layer.d, role: layer.role ?? layer.r,
+                path_d: layer.path_d ?? layer.p, fill: layer.fill ?? layer.f, stroke: layer.stroke ?? layer.s,
+                stroke_width: layer.stroke_width ?? layer.w, pivot_x: layer.pivot_x ?? layer.x, pivot_y: layer.pivot_y ?? layer.y,
+                character_id: layer.character_id ?? layer.c ?? null, part_id: layer.part_id ?? layer.b ?? null, parent_part_id: layer.parent_part_id ?? layer.q ?? null
+              }));
             }
             if (!Array.isArray(normalized?.layers) && normalized?.layers && typeof normalized.layers === "object") {
-              normalized.layers = ["subject", "head", "arm", "context", "detail", "prop"].map(id => {
-                const layer = normalized.layers[id] && typeof normalized.layers[id] === "object" ? normalized.layers[id] : {};
-                return { id, description: layer.description ?? layer.d, role: layer.role ?? layer.r,
-                  path_d: layer.path_d ?? layer.p, fill: layer.fill ?? layer.f, stroke: layer.stroke ?? layer.s,
-                  stroke_width: layer.stroke_width ?? layer.w, pivot_x: layer.pivot_x ?? layer.x, pivot_y: layer.pivot_y ?? layer.y,
-                  character_id: layer.character_id ?? layer.c ?? null, part_id: layer.part_id ?? layer.b ?? null, parent_part_id: layer.parent_part_id ?? layer.q ?? null };
-              });
+              normalized.layers = Object.entries(normalized.layers).map(([id, layer]) => ({
+                id, description: layer.description ?? layer.d, role: layer.role ?? layer.r,
+                path_d: layer.path_d ?? layer.p, fill: layer.fill ?? layer.f, stroke: layer.stroke ?? layer.s,
+                stroke_width: layer.stroke_width ?? layer.w, pivot_x: layer.pivot_x ?? layer.x, pivot_y: layer.pivot_y ?? layer.y,
+                character_id: layer.character_id ?? layer.c ?? null, part_id: layer.part_id ?? layer.b ?? null, parent_part_id: layer.parent_part_id ?? layer.q ?? null
+              }));
+            }
+            if (sharedRigLayers.length) {
+              const byId = new Map([...sharedRigLayers, ...(Array.isArray(normalized.layers) ? normalized.layers : [])].map(layer => [layer.id, layer]));
+              normalized.layers = ["subject", "head", "arm", "context", "detail", "prop"].map(id => byId.get(id)).filter(Boolean);
             }
             if (!Array.isArray(normalized.animation_steps) && normalized.m && typeof normalized.m === "object") {
               normalized.animation_steps = ["step_1", "step_2"].map(key => normalized.m[key]).filter(Boolean).map(step => ({
