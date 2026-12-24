@@ -60,7 +60,7 @@ const story = [
 let responseStatus = 200;
 let data = {};
 if (process.env.JAI_WORKER_API_URL) {
-  const workerResponse = await fetch(process.env.JAI_WORKER_API_URL.replace(/\\/$/, "") + "/api/direct-scenes", {
+  const workerResponse = await fetch(process.env.JAI_WORKER_API_URL.replace(/\/+$/, "") + "/api/direct-scenes", {
     method: "POST",
     headers: { "content-type": "application/json", "origin": "https://pollitalocaperron-hub.github.io" },
     body: JSON.stringify({ topic, script: narration, story, retention_map: [], style_profile_id: "cinematic-cartoon-story" }),
