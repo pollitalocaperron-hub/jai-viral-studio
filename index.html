@@ -628,7 +628,7 @@ async function designAnimationShots(internal=false){
     if(!layers.has(step.target_id)||!step.from_transform||!step.to_transform)return false;
     const a=step.from_transform,b=step.to_transform;
     const delta=Math.max(Math.abs(Number(b.x)-Number(a.x)),Math.abs(Number(b.y)-Number(a.y)),Math.abs(Number(b.rotation)-Number(a.rotation))*1.5,Math.abs(Number(b.scale)-Number(a.scale))*100,Math.abs(Number(b.opacity)-Number(a.opacity))*100);
-    return Number.isFinite(delta)&&delta>=8;
+    return Number.isFinite(delta)&&delta>=24;
    });
   });
   if(!validShots)throw new Error("Una o más rutas vectoriales no se pueden dibujar o sus acciones no apuntan a objetos reales. Rediseña el plan; no se exportará una escena incompleta.");
