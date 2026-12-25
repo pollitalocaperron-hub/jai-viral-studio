@@ -82,7 +82,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y google-chrome-stable
           google-chrome --version
-          google-chrome --headless --no-sandbox --disable-gpu --dump-dom 'data:text/html,<video id="v"></video><script>document.title=document.querySelector("video").canPlayType("video/mp4; codecs="+String.fromCharCode(34)+"avc1.42E01E, mp4a.40.2"+String.fromCharCode(34))||"NO_H264_AAC"</script>' | grep -q '<title>probably</title>\\|<title>maybe</title>'
+          google-chrome --headless --no-sandbox --disable-gpu --dump-dom 'data:text/html,<video id="v"></video><script>document.title=document.querySelector("video").canPlayType("video/mp4; codecs="+String.fromCharCode(34)+"avc1.42E01E, mp4a.40.2"+String.fromCharCode(34))||"NO_H264_AAC"</script>' 2>/dev/null | grep -Eq '<title>(probably|maybe)</title>'
       - name: Exercise the production scene director and save the real narrative scene plan
         run: node tests/real-ai-preview.mjs
       - name: Render real AI-directed scenes through J.A.I. and verify final MP4
