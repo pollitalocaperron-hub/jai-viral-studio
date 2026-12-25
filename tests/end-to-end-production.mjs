@@ -235,7 +235,7 @@ try {
   browser = await chromium.launch({ headless: true, ...(process.env.JAI_BROWSER_CHANNEL ? { channel: process.env.JAI_BROWSER_CHANNEL } : {}) });
   const page = await browser.newPage();
   await page.route("https://assets.jai.test/**", async route => {
-    const seed = Number((new URL(route.request().url()).pathname.match(/fixture-(\\d+)/)||[])[1]) || 0;
+    const seed = Number((new URL(route.request().url()).pathname.match(/fixture-(\d+)/)||[])[1]) || 0;
     await route.fulfill({ status: 200, contentType: "image/png", headers: { "Access-Control-Allow-Origin": "*" }, body: makeSceneFixturePng(seed) });
   });
   const remoteCheckpointRecords = new Map();
