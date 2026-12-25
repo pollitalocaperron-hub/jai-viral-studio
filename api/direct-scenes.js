@@ -38,6 +38,28 @@ function getRetryAfterSeconds(response, message = "") {
   if (messageMatch) return parseDuration(messageMatch[1] + (messageMatch[2] || "s"));
   return null;
 }
+function parseProviderPayload(raw, response, provider) {
+  const source = String(raw || "").trim();
+  let data;
+  try {
+    data = JSON.parse(source);
+  } catch {
+    const error = new Error(provider + " devolvió un cuerpo HTTP no JSON (HTTP " + response.status + ").");
+    error.status = Number(response.status || 0);
+    error.retryAfterSeconds = getRetryAfterSeconds(response, source);
+    error.responseExcerpt = source.slice(0, 240);
+    throw error;
+  }
+  if (!response.ok) {
+    const message = data?.error?.message || data?.message || (provider + " HTTP " + response.status);
+    const error = new Error(String(message).slice(0, 260));
+    error.status = Number(response.status || 0);
+    error.retryAfterSeconds = getRetryAfterSeconds(response, error.message);
+    throw error;
+  }
+  return data;
+}
+
 function getVectorPathBounds(path) {
   const source = String(path || "").trim();
   const tokens = source.match(/[a-zA-Z]|[-+]?(?:\d*\.)?\d+(?:e[-+]?\d+)?/gi) || [];
@@ -503,14 +525,7 @@ export default async function handler(req, res) {
         signal: AbortSignal.timeout(24000)
       });
       const raw = await response.text();
-      let data;
-      try { data = JSON.parse(raw); } catch { throw new Error("Groq devolvió una respuesta ilegible (HTTP " + response.status + ")."); }
-      if (!response.ok) {
-        const error = new Error(data?.error?.message || "Groq HTTP " + response.status);
-        error.status = response.status;
-        error.retryAfterSeconds = getRetryAfterSeconds(response, error.message);
-        throw error;
-      }
+      const data = parseProviderPayload(raw, response, "Groq");
       groqResponseMeta = { finishReason: data.choices?.[0]?.finish_reason || null, promptTokens: data.usage?.prompt_tokens ?? null, completionTokens: data.usage?.completion_tokens ?? null, totalTokens: data.usage?.total_tokens ?? null };
       output = data.choices?.[0]?.message?.content || "";
       if (!output) throw new Error("Groq respondió sin contenido.");
@@ -533,18 +548,8 @@ export default async function handler(req, res) {
         { timeoutMs: 50000, budgetMs: 54000, maxAttempts: 4 }
       );
       const raw = await response.text();
-      let data;
-      try { data = JSON.parse(raw); } catch {
-        const error = new Error("Gemini devolvió una respuesta ilegible (HTTP " + response.status + ").");
-        error.status = response.status;
-        throw error;
-      }
-      if (!response.ok) {
-        const error = new Error(data?.error?.message || "Gemini HTTP " + response.status);
-        error.status = response.status;
-        error.retryAfterSeconds = getRetryAfterSeconds(response, error.message) || deferredRetryAfterSeconds;
-        throw error;
-      }
+      const data = parseProviderPayload(raw, response, "Gemini");
+      if (deferredRetryAfterSeconds && !data) geminiFailure = { status: response.status, retryAfterSeconds: deferredRetryAfterSeconds };
       geminiResponseMeta = { finishReason: data.candidates?.[0]?.finishReason || null, promptTokenCount: data.usageMetadata?.promptTokenCount ?? null, candidatesTokenCount: data.usageMetadata?.candidatesTokenCount ?? null, totalTokenCount: data.usageMetadata?.totalTokenCount ?? null };
       output = data.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "";
       if (!output) throw new Error("Gemini respondió sin contenido.");
@@ -841,14 +846,7 @@ export default async function handler(req, res) {
         signal: AbortSignal.timeout(45000)
       });
       const raw = await response.text();
-      let data;
-      try { data = JSON.parse(raw); } catch { throw new Error("Gemini devolvió una respuesta no JSON (HTTP " + response.status + ")."); }
-      if (!response.ok) {
-        const error = new Error(data?.error?.message || "Gemini HTTP " + response.status);
-        error.status = response.status;
-        error.retryAfterSeconds = getRetryAfterSeconds(response, error.message);
-        throw error;
-      }
+      const data = parseProviderPayload(raw, response, "Gemini");
       output = data.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "";
       parsed = parseDirectorOutput(output, story);
       if (parsed) {
@@ -901,6 +899,26 @@ export default async function handler(req, res) {
       geminiFailure = { status: fallbackStatus, message: fallbackMessage };
       console.warn("[JAI][Scene Director] Se activa el plan local validado tras fallar la reparación IA:", fallbackMessage);
     }
+  }
+  if ((!parsed || validationError) && !fallbackMode) {
+    const localShots = buildLocalFallbackShots(topic, script, story);
+    const localValidationError = validateShots(localShots, story, { requireNarrativeCharacter: false });
+    if (localValidationError) {
+      return res.status(502).json({
+        error: "La respuesta de IA fue inválida y el respaldo local tampoco superó la validación: " + localValidationError,
+        diagnosticCode: "SCENE_DIRECTOR_FALLBACK_FAILED",
+        checkpointPreserved: true,
+        providerFailures: [groqFailure, geminiFailure].filter(Boolean),
+        groqResponseMeta, geminiResponseMeta, validationError: providerValidationError
+      });
+    }
+    output = JSON.stringify({ shots: localShots });
+    parsed = parseDirectorOutput(output, story);
+    provider = "Director vectorial local (sin IA)";
+    fallbackMode = true;
+    fallbackReason = !parsed ? "invalid_provider_json" : "provider_plan_invalid";
+    validationError = parsed ? validateShots(parsed.shots, story, { requireNarrativeCharacter: false }) : "No se pudo interpretar el respaldo local.";
+    console.warn("[JAI][Scene Director] Respuesta IA inválida; se entrega respaldo local explícitamente identificado:", fallbackReason);
   }
   if (!parsed) return res.status(502).json({
     error: "El director de escenas no devolvió JSON válido.",
