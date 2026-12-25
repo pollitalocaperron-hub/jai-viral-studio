@@ -779,14 +779,16 @@ export default async function handler(req, res) {
             if (torsoLayer && headLayer && armLayer) {
               const characterId = clean(torsoLayer.character_id, 80) || clean(headLayer.character_id, 80) || clean(armLayer.character_id, 80) || "jai-protagonist";
               torsoLayer.character_id = characterId;
-              torsoLayer.part_id = "torso";
-              torsoLayer.parent_part_id = null;
               headLayer.character_id = characterId;
-              headLayer.part_id = "head";
-              headLayer.parent_part_id = "torso";
               armLayer.character_id = characterId;
-              armLayer.part_id = "arm";
-              armLayer.parent_part_id = "torso";
+              if (clean(torsoLayer.part_id, 80) !== "torso") torsoLayer.part_id = "torso";
+              if (clean(headLayer.part_id, 80) !== "head") headLayer.part_id = "head";
+              if (clean(armLayer.part_id, 80) !== "arm") armLayer.part_id = "arm";
+              const validParents = new Set((normalized.layers || []).filter(layer => clean(layer.character_id, 80) === characterId).map(layer => clean(layer.part_id, 80)));
+              validParents.add("torso");
+              const headParent = clean(headLayer.parent_part_id, 80), armParent = clean(armLayer.parent_part_id, 80);
+              if (!headParent || !validParents.has(headParent) || headParent === "head") headLayer.parent_part_id = "torso";
+              if (!armParent || !validParents.has(armParent) || armParent === "arm") armLayer.parent_part_id = "torso";
             }
             const layerProfiles = {
               subject: { role: "subject", options: { targetAreaRatio: 0.3, minAreaRatio: 0.06, maxAreaRatio: 0.78, maxWidth: 660, maxHeight: 1080, centerX: 360, centerY: 690 } },
