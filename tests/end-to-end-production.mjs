@@ -330,7 +330,8 @@ try {
 
   await page.locator("#inspectVisuals").click();
   await page.waitForFunction(() => (document.querySelector("#visualAuditStatus")?.textContent || "").includes("todas las escenas superaron"), null, { timeout: 20000 });
-  assert.equal(counters.inspect, 2, "Eight directed shots must be split into two batches of four, matching the inspector API limit");
+  const expectedInspectionBatches=Math.ceil((realScenePlan?.shots?.length ?? 8)/4);
+  assert.equal(counters.inspect, expectedInspectionBatches, "Every directed shot must be inspected in batches of at most four, matching the inspector API limit");
   assert.equal(counters.inspectedImages, realScenePlan ? 4 : 8, "Every directed shot must be independently inspected before export");
   assert.match(await page.locator("#visualAuditStatus").innerText(), /PRUEBA SIMULADA.*no acredita calidad artística real/i, "Fixture inspection must be visibly distinguished from real visual quality approval");
   assert.equal(await page.locator("#renderVideo").isEnabled(), false, "A simulated inspection must never unlock final export");
