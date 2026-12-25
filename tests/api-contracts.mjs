@@ -571,6 +571,51 @@ try {
     assert.equal(calls.length, 1, "A Groq quota response must not consume Gemini quota");
   }
 
+  // A malformed Groq HTTP body keeps its real status and proceeds to Gemini without leaking raw payloads.
+  {
+    const story = makeValidPlan().story;
+    const shots = makeValidDirectorShots(story);
+    const calls = [];
+    globalThis.fetch = async url => {
+      calls.push(String(url));
+      if (String(url).includes("api.groq.com")) return new Response("<html>upstream unavailable</html>", { status: 503 });
+      if (String(url).includes("generativelanguage.googleapis.com")) {
+        return response({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify({ shots }) }] } }] });
+      }
+      throw new Error("Unexpected provider call: " + url);
+    };
+    const res = mockResponse();
+    await directScenesHandler({ method: "POST", body: { topic: "Proceso de prueba", script: "El proceso transforma el material en un resultado.", story } }, res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.provider, "Gemini 3.5 Flash-Lite");
+    assert.equal(res.body.fallback_mode, false);
+    assert.ok(res.body.provider_failures.some(item => item.status === 503), "Malformed Groq HTTP JSON must retain HTTP 503 diagnostics");
+    assert.equal(calls.length, 2, "A transient malformed Groq response must move to the configured free fallback");
+  }
+
+  // Invalid model JSON from Gemini is never accepted as an AI plan; the validated local fallback is explicit.
+  {
+    const story = makeValidPlan().story;
+    const originalVercelEnv = process.env.VERCEL_ENV;
+    process.env.VERCEL_ENV = "preview";
+    globalThis.fetch = async url => {
+      assert.ok(String(url).includes("generativelanguage.googleapis.com"));
+      return response({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: "JSON response: unavailable" }] } }] });
+    };
+    const res = mockResponse();
+    await directScenesHandler({
+      method: "POST",
+      headers: { "x-vercel-protection-bypass": "test-bypass" },
+      body: { topic: "Proceso de prueba", script: "Una explicación breve del proceso.", story, preview_provider_test: "gemini" }
+    }, res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.fallback_mode, true);
+    assert.equal(res.body.provider, "Director vectorial local (sin IA)");
+    assert.equal(res.body.fallback_reason, "invalid_provider_json");
+    assert.equal(res.body.animation_plan_validated, true);
+    if (originalVercelEnv === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = originalVercelEnv;
+  }
+
   // A Gemini quota response also activates local mode after one non-quota Groq failure.
   {
     const calls = [];
