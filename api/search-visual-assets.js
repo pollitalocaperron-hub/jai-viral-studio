@@ -48,28 +48,29 @@ function normalizeWikimediaAsset(page) {
 }
 async function fetchWikimediaJson(url) {
   let lastError = null;
-  for (let attempt = 0; attempt < 4; attempt++) {
+  for (let attempt = 0; attempt < 2; attempt++) {
     const response = await fetch(url, {
       headers: {
         Accept: "application/json",
-        "Api-User-Agent": "JAI-Viral-Studio/1.0 (https://github.com/pollitalocaperron-hub/jai-viral-studio)",
-        "User-Agent": "JAI-Viral-Studio/1.0 (https://github.com/pollitalocaperron-hub/jai-viral-studio)"
+        "Api-User-Agent": "JAI-Viral-Studio/1.0 (https://github.com/pollitalocaperron-hub/jai-viral-studio/issues)",
+        "User-Agent": "JAI-Viral-Studio/1.0 (https://github.com/pollitalocaperron-hub/jai-viral-studio/issues)"
       },
-      signal: AbortSignal.timeout(15000)
+      signal: AbortSignal.timeout(20000)
     });
     if (response.ok) return response.json();
     lastError = new Error("Wikimedia Commons HTTP " + response.status);
-    if (![429, 503].includes(response.status)) throw lastError;
+    if (![429, 503].includes(response.status) || attempt === 1) throw lastError;
     const retryAfter = Number(response.headers.get("retry-after"));
-    const waitMs = Math.min(15000, Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 1500 * (2 ** attempt));
+    const waitMs = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 5000;
     await new Promise(resolve => setTimeout(resolve, waitMs));
   }
-  throw lastError || new Error("Wikimedia Commons rate limit persisted after retries.");
+  throw lastError || new Error("Wikimedia Commons request failed.");
 }
 async function searchWikimediaCommons(query) {
   const url = new URL("https://commons.wikimedia.org/w/api.php");
   url.searchParams.set("action", "query");
   url.searchParams.set("generator", "search");
+  url.searchParams.set("gsrsearch", query);
   url.searchParams.set("gsrnamespace", "6");
   url.searchParams.set("gsrlimit", "20");
   url.searchParams.set("prop", "info|imageinfo");
@@ -79,16 +80,8 @@ async function searchWikimediaCommons(query) {
   url.searchParams.set("maxlag", "5");
   url.searchParams.set("format", "json");
   url.searchParams.set("origin", "*");
-  const candidates = [...new Set([query, query.split(" ").slice(0, 4).join(" "), query.split(" ").slice(0, 2).join(" ")].filter(Boolean))];
-  const assets = [];
-  for (let index = 0; index < candidates.length; index++) {
-    url.searchParams.set("gsrsearch", candidates[index]);
-    const data = await fetchWikimediaJson(url);
-    assets.push(...Object.values(data.query?.pages || {}).map(normalizeWikimediaAsset).filter(Boolean));
-    if (assets.length >= 8) break;
-    if (index < candidates.length - 1) await new Promise(resolve => setTimeout(resolve, 1000));
-  }
-  return [...new Map(assets.map(asset => [asset.id, asset])).values()].slice(0, 12);
+  const data = await fetchWikimediaJson(url);
+  return Object.values(data.query?.pages || {}).map(normalizeWikimediaAsset).filter(Boolean).slice(0, 12);
 }
 
 function normalizeAsset(item) {
