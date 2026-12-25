@@ -310,6 +310,13 @@ try {
   await page.locator("#subtitleTrackOffset").dispatchEvent("change");
   assert.equal(await page.locator("#subtitleTrackOffset").inputValue(), "0.5", "Subtitle offset must remain editable after recovery");
   const transitionPixelDifference = await page.evaluate(() => {
+    const fixtureColors=["#9b5136","#335b78","#56734c","#8a6a9a"];
+    jaiSceneImages=fixtureColors.map((color,index)=>{
+      const canvas=document.createElement("canvas");canvas.width=360;canvas.height=640;
+      const context=canvas.getContext("2d");context.fillStyle=color;context.fillRect(0,0,360,640);
+      context.fillStyle="#f1d8ae";context.fillRect(35+index*12,180,190,270);
+      return {image:canvas,provider:"Wikimedia Commons test fixture",sourceUrl:"https://commons.wikimedia.org/wiki/File:scene-"+index+".png",license:"cc0"};
+    });
     const previous = timelineState.items[0];
     const item = timelineState.items[1];
     item.previousVisualIndex = Number(previous.visualIndex);
