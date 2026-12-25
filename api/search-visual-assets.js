@@ -12,6 +12,58 @@ function safeHttps(value) {
     return url.protocol === "https:" ? url.toString() : "";
   } catch { return ""; }
 }
+
+function cleanMetadata(value, max = 500) {
+  return text(String(value || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/\\s+/g, " "), max);
+}
+function normalizeWikimediaAsset(page) {
+  const info = page?.imageinfo?.[0] || {};
+  const meta = info.extmetadata || {};
+  const short = cleanMetadata(meta.LicenseShortName?.value || meta.License?.value, 80).toLowerCase();
+  let license = "";
+  if (/\\bcc0\\b/.test(short)) license = "cc0";
+  else if (/public domain|\\bpd[- ]|\\bpublic-domain\\b/.test(short)) license = "pdm";
+  else if (/creative commons attribution|\\bcc by(?:\\s|$)/.test(short)) license = "by";
+  // BY-SA, NC and ND are intentionally excluded from automatic commercial reuse.
+  if (!license) return null;
+  const original = safeHttps(info.url);
+  const thumbnail = safeHttps(info.thumburl || info.url);
+  const source = safeHttps(page?.canonicalurl || page?.fullurl);
+  if (!original || !thumbnail || !source || !/^image\\/(jpeg|png|webp)$/i.test(info.mime || "")) return null;
+  return {
+    id: "commons-" + String(page.pageid || page.title || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 80),
+    title: cleanMetadata(page.title || "Wikimedia Commons image", 220),
+    creator: cleanMetadata(meta.Artist?.value || meta.Credit?.value || "Autor no indicado", 180),
+    creator_url: safeHttps(meta.Artist?.source || ""),
+    source_url: source,
+    thumbnail,
+    original_url: original,
+    license,
+    license_version: cleanMetadata(meta.LicenseVersion?.value || "", 20),
+    attribution: cleanMetadata(meta.Attribution?.value || meta.Credit?.value || page.title || "", 500),
+    description: cleanMetadata(meta.ImageDescription?.value || "", 500),
+    provider: "Wikimedia Commons",
+    media_type: "image"
+  };
+}
+async function searchWikimediaCommons(query) {
+  const url = new URL("https://commons.wikimedia.org/w/api.php");
+  url.searchParams.set("action", "query");
+  url.searchParams.set("generator", "search");
+  url.searchParams.set("gsrsearch", query);
+  url.searchParams.set("gsrnamespace", "6");
+  url.searchParams.set("gsrlimit", "16");
+  url.searchParams.set("prop", "imageinfo");
+  url.searchParams.set("iiprop", "url|mime|extmetadata");
+  url.searchParams.set("iiurlwidth", "1280");
+  url.searchParams.set("format", "json");
+  url.searchParams.set("origin", "*");
+  const response = await fetch(url, { headers: { Accept: "application/json", "User-Agent": "JAI-Viral-Studio/1.0 (open educational video editor)" }, signal: AbortSignal.timeout(10000) });
+  if (!response.ok) throw new Error("Wikimedia Commons HTTP " + response.status);
+  const data = await response.json();
+  return Object.values(data.query?.pages || {}).map(normalizeWikimediaAsset).filter(Boolean).slice(0, 12);
+}
+
 function normalizeAsset(item) {
   const license = text(item.license, 30).toLowerCase();
   const thumbnail = safeHttps(item.thumbnail || item.url);
@@ -60,27 +112,34 @@ export default async function handler(req, res) {
   const query = text(req.body?.query, MAX_QUERY);
   if (query.length < 3) return res.status(400).json({ error: "Escribe una búsqueda visual de al menos 3 caracteres." });
   try {
-    const token = await getOpenverseToken();
-    const url = new URL("https://api.openverse.org/v1/images/");
-    url.searchParams.set("q", query);
-    url.searchParams.set("page_size", "8");
-    url.searchParams.set("license", [...ALLOWED_LICENSES].join(","));
-    url.searchParams.set("mature", "false");
-    const headers = { Accept: "application/json" };
-    if (token) headers.Authorization = "Bearer " + token;
-    const response = await fetch(url, { headers, signal: AbortSignal.timeout(9000) });
-    if (!response.ok) {
-      const error = new Error("Openverse HTTP " + response.status);
-      error.status = response.status;
-      throw error;
+    let openverseAssets = [];
+    let openverseError = null;
+    try {
+      const token = await getOpenverseToken();
+      const url = new URL("https://api.openverse.org/v1/images/");
+      url.searchParams.set("q", query);
+      url.searchParams.set("page_size", "12");
+      url.searchParams.set("license", [...ALLOWED_LICENSES].join(","));
+      url.searchParams.set("mature", "false");
+      const headers = { Accept: "application/json" };
+      if (token) headers.Authorization = "Bearer " + token;
+      const response = await fetch(url, { headers, signal: AbortSignal.timeout(9000) });
+      if (!response.ok) { const error = new Error("Openverse HTTP " + response.status); error.status = response.status; throw error; }
+      const data = await response.json();
+      openverseAssets = (Array.isArray(data.results) ? data.results : []).map(normalizeAsset).filter(Boolean);
+    } catch (error) { openverseError = String(error?.message || error).slice(0, 180); }
+    let assets = openverseAssets;
+    let provider = "Openverse";
+    if (!assets.length) {
+      assets = await searchWikimediaCommons(query);
+      provider = "Wikimedia Commons";
     }
-    const data = await response.json();
-    const assets = (Array.isArray(data.results) ? data.results : []).map(normalizeAsset).filter(Boolean).slice(0, 8);
     return res.status(200).json({
-      provider: "Openverse", query, assets,
-      total_available: Number.isFinite(Number(data.result_count)) ? Number(data.result_count) : assets.length,
+      provider, query, assets: assets.slice(0, 12),
+      fallback_used: provider === "Wikimedia Commons",
+      openverse_error: openverseError,
       storage: "metadata_only",
-      note: "Los resultados son candidatos. Revisa licencia, atribución y pertinencia antes de usarlos; no se descargan ni se aprueban automáticamente."
+      note: "Recursos originales con licencia compatible; cada escena debe superar una revisión visual de pertinencia antes de exportarse."
     });
   } catch (error) {
     console.warn("[JAI][Visual assets] Openverse no disponible:", String(error?.message || error).slice(0, 240));
