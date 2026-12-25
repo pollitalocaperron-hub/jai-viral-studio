@@ -32,7 +32,7 @@ function renderLibrary(target) {
     row.append(title, meta, link); target.append(row);
   }
 }
-const GENERIC_TERMS = new Set(["the","and","with","from","into","over","under","scene","shot","close","wide","view","background","foreground","cinematic","illustration","illustrated","visual","image","photo","person","people","man","woman","character","showing","standing","looking","using","holding","near","inside","outside","a","an","of","to","in","on","at","by","for","de","la","el","los","las","un","una","con","desde","sobre","entre","persona","personas","escena","toma","fondo","vista","mostrando","usando"]);
+const GENERIC_TERMS = new Set(["the","and","with","from","into","over","under","scene","shot","close","wide","view","background","foreground","cinematic","illustration","illustrated","visual","image","photo","person","people","man","woman","character","showing","standing","looking","using","holding","near","inside","outside","a","an","of","to","in","on","at","by","for","de","la","el","los","las","un","una","con","desde","sobre","entre","persona","personas","escena","toma","fondo","vista","mostrando","usando","medium","centered","cartoon","white","cream","jacket","red","scarf","right","arm","reaching","pick","picking","placing","cutting","board","kitchen","countertop","knives","spices","jars","stainless","steel","visible","shallow","depth","field","movement","ground","dolly","overhead","warm","lighting","highlights","metal","wood","textures","continuity","previous","empty","frame","clearly","portrait","depicting","distinct","functional","parts","readable","contours","coherent","scale","balanced","subtle","tracking","bright","glossy","stove","gas","burner","directional","upward","crane","gentle","ambient","soft","leaning","forward","sprinkling","brown","black","cast","iron","glows","orange","gripping","sliding","flipping","sizzling","rises","golden","crust","tip","then","onto","stack","glistens","assembled","same","maintain","preserve","exact","specific","natural","high","quality","professional","photography","composition","camera","lens","focus","focal","length","detail","details","result","physical","state","stage"]);
 function visualTerms(value) {
   return String(value || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").match(/[a-z0-9]{3,}/g)?.filter(word=>!GENERIC_TERMS.has(word)) || [];
 }
@@ -43,9 +43,9 @@ async function autoAssignShotAssets(shots) {
   for(let index=0;index<list.length;index++){
     const shot=list[index],shotId=String(shot?.shot_id||"");
     if(!shotId||window.jaiVisualAssignments?.[shotId]?.prepared||window.jaiVisualAssignments?.[shotId]?.preparedLayers?.length===3){report.skipped++;continue;}
-    const subjectTerms=[...new Set(visualTerms([shot.visual_subject,shot.subject,shot.visual_state].filter(Boolean).join(" ")))];
+    const subjectTerms=[...new Set(visualTerms([shot.visual_prompt_en,shot.visual_subject,shot.subject,shot.visual_state].filter(Boolean).join(" ")))];
     const actionTerms=[...new Set(visualTerms([shot.visual_action,shot.setting,shot.environment].filter(Boolean).join(" ")))];
-    const terms=[...new Set([...subjectTerms.slice(0,4),...actionTerms.slice(0,1)])];
+    const terms=[...new Set([...subjectTerms.slice(0,5),...actionTerms.slice(0,1)])];
     const query=terms.slice(0,8).join(" ");
     if(subjectTerms.length<1||query.length<3){report.failed++;report.errors.push({shot_id:shotId,message:"La toma no contiene un sujeto concreto para buscar material visual real."});continue;}
     report.attempted++;
