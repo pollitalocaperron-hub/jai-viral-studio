@@ -53,7 +53,8 @@ async function searchWikimediaCommons(query) {
   url.searchParams.set("gsrsearch", query);
   url.searchParams.set("gsrnamespace", "6");
   url.searchParams.set("gsrlimit", "16");
-  url.searchParams.set("prop", "imageinfo");
+  url.searchParams.set("prop", "info|imageinfo");
+  url.searchParams.set("inprop", "url");
   url.searchParams.set("iiprop", "url|mime|extmetadata");
   url.searchParams.set("iiurlwidth", "1280");
   url.searchParams.set("format", "json");
@@ -128,15 +129,13 @@ export default async function handler(req, res) {
       const data = await response.json();
       openverseAssets = (Array.isArray(data.results) ? data.results : []).map(normalizeAsset).filter(Boolean);
     } catch (error) { openverseError = String(error?.message || error).slice(0, 180); }
-    let assets = openverseAssets;
-    let provider = "Openverse";
-    if (!assets.length) {
-      assets = await searchWikimediaCommons(query);
-      provider = "Wikimedia Commons";
-    }
+    const commonsAssets = await searchWikimediaCommons(query);
+    const seen = new Set(openverseAssets.map(asset => asset.id));
+    const assets = [...openverseAssets, ...commonsAssets.filter(asset => !seen.has(asset.id))];
+    const provider = openverseAssets.length && commonsAssets.length ? "Openverse + Wikimedia Commons" : openverseAssets.length ? "Openverse" : "Wikimedia Commons";
     return res.status(200).json({
       provider, query, assets: assets.slice(0, 12),
-      fallback_used: provider === "Wikimedia Commons",
+      fallback_used: !openverseAssets.length,
       openverse_error: openverseError,
       storage: "metadata_only",
       note: "Recursos originales con licencia compatible; cada escena debe superar una revisión visual de pertinencia antes de exportarse."
@@ -144,7 +143,7 @@ export default async function handler(req, res) {
   } catch (error) {
     console.warn("[JAI][Visual assets] Openverse no disponible:", String(error?.message || error).slice(0, 240));
     return res.status(Number(error?.status) === 429 ? 429 : 502).json({
-      error: "No se pudo consultar Openverse en este momento.",
+      error: "No se pudieron consultar Openverse ni Wikimedia Commons en este momento.",
       diagnosticCode: Number(error?.status) === 429 ? "OPENVERSE_RATE_LIMIT" : "OPENVERSE_UNAVAILABLE"
     });
   }
