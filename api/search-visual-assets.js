@@ -59,10 +59,17 @@ async function searchWikimediaCommons(query) {
   url.searchParams.set("iiurlwidth", "1280");
   url.searchParams.set("format", "json");
   url.searchParams.set("origin", "*");
-  const response = await fetch(url, { headers: { Accept: "application/json", "User-Agent": "JAI-Viral-Studio/1.0 (open educational video editor)" }, signal: AbortSignal.timeout(10000) });
-  if (!response.ok) throw new Error("Wikimedia Commons HTTP " + response.status);
-  const data = await response.json();
-  return Object.values(data.query?.pages || {}).map(normalizeWikimediaAsset).filter(Boolean).slice(0, 12);
+  const candidates = [...new Set([query, query.split(" ").slice(0, 4).join(" "), query.split(" ").slice(0, 2).join(" ")].filter(Boolean))];
+  const assets = [];
+  for (const candidate of candidates) {
+    url.searchParams.set("gsrsearch", candidate);
+    const response = await fetch(url, { headers: { Accept: "application/json", "User-Agent": "JAI-Viral-Studio/1.0 (open educational video editor)" }, signal: AbortSignal.timeout(10000) });
+    if (!response.ok) throw new Error("Wikimedia Commons HTTP " + response.status);
+    const data = await response.json();
+    assets.push(...Object.values(data.query?.pages || {}).map(normalizeWikimediaAsset).filter(Boolean));
+    if (assets.length >= 8) break;
+  }
+  return [...new Map(assets.map(asset => [asset.id, asset])).values()].slice(0, 12);
 }
 
 function normalizeAsset(item) {
