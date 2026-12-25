@@ -194,7 +194,7 @@ function updateRenderGate(){
 const JAI_AUTOSAVE_DB="jai-viral-studio-recovery",JAI_AUTOSAVE_STORE="sessions",JAI_AUTOSAVE_KEY="latest";
 let jaiAutosaveTimer=null,jaiAutosaveBusy=false,jaiAutosavePending=false,projectRecoveryInProgress=false,jaiAutosaveRevision=0,jaiProductionOrchestrator=null,jaiProductionRunState=null,jaiProductionRunning=false,jaiProductionInternalAction=false,jaiAutoRetryTimer=null;
 function openJaiRecoveryDB(){return new Promise((resolve,reject)=>{if(!("indexedDB" in window)){reject(new Error("IndexedDB no disponible"));return;}const request=indexedDB.open(JAI_AUTOSAVE_DB,1);request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains(JAI_AUTOSAVE_STORE))db.createObjectStore(JAI_AUTOSAVE_STORE);};request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error||new Error("No se pudo abrir el almacenamiento local"));});}
-function jaiRecoverySnapshot(fallbackTopic=""){const recoveryTopic=currentTopic||$("topic").value.trim()||String(fallbackTopic||"").trim();const recoveryData=currentPlanData||(Array.isArray(currentScenes)&&currentScenes.length?{story:currentScenes}:null);if(!recoveryTopic||!recoveryData)return null;return {savedAt:Date.now(),topic:recoveryTopic,notes:$("research").value,plan:currentPlan||JSON.stringify(recoveryData),data:recoveryData,retentionMap:currentRetentionMap,shotPlan:currentShotPlan,characterBible:currentCharacterBible,reusableRigs:currentReusableRigs,seriesBible:currentSeriesBible,images:jaiSceneImages.map(item=>item&&item.src?{src:item.src,shot:item.shot,time:item.time,sceneIndex:item.sceneIndex,prompt:item.prompt}:null),audit:visualAuditResults,timeline:timelineState.items.map(item=>({...item})),audio:kokoroAudioBlob,audioDuration:kokoroAudioDuration,audioSampleRate:kokoroSampleRate,audioEdit:{...audioEdit},audioTrackOffset,subtitleTrackOffset,captions:captionCues.map(cue=>({...cue})),productionRun:jaiProductionRunState};}
+function jaiRecoverySnapshot(fallbackTopic=""){const recoveryTopic=currentTopic||$("topic").value.trim()||String(fallbackTopic||"").trim();const recoveryData=currentPlanData||(Array.isArray(currentScenes)&&currentScenes.length?{story:currentScenes}:null);if(!recoveryTopic||!recoveryData)return null;return {savedAt:Date.now(),topic:recoveryTopic,notes:$("research").value,plan:currentPlan||JSON.stringify(recoveryData),data:recoveryData,retentionMap:currentRetentionMap,shotPlan:currentShotPlan,characterBible:currentCharacterBible,reusableRigs:currentReusableRigs,seriesBible:currentSeriesBible,images:jaiSceneImages.map(item=>item&&item.src?{src:item.src,shot:item.shot,time:item.time,sceneIndex:item.sceneIndex,prompt:item.prompt,provider:item.provider,assetTitle:item.assetTitle,sourceUrl:item.sourceUrl,license:item.license}:null),audit:visualAuditResults,timeline:timelineState.items.map(item=>({...item})),audio:kokoroAudioBlob,audioDuration:kokoroAudioDuration,audioSampleRate:kokoroSampleRate,audioEdit:{...audioEdit},audioTrackOffset,subtitleTrackOffset,captions:captionCues.map(cue=>({...cue})),productionRun:jaiProductionRunState};}
 let jaiLastCheckpointSnapshotSignature=null;
 function jaiRecoverySnapshotSignature(snapshot){
  if(!snapshot)return null;
@@ -202,7 +202,7 @@ function jaiRecoverySnapshotSignature(snapshot){
   topic:snapshot.topic,plan:snapshot.plan,data:snapshot.data,retentionMap:snapshot.retentionMap,
   shotPlan:snapshot.shotPlan,characterBible:snapshot.characterBible,reusableRigs:snapshot.reusableRigs,
   seriesBible:snapshot.seriesBible,
-  images:(snapshot.images||[]).map(item=>item?{length:item.src?.length||0,head:item.src?.slice(0,48)||"",tail:item.src?.slice(-48)||"",shot:item.shot,time:item.time,sceneIndex:item.sceneIndex,prompt:item.prompt}:null),
+  images:(snapshot.images||[]).map(item=>item?{length:item.src?.length||0,head:item.src?.slice(0,48)||"",tail:item.src?.slice(-48)||"",shot:item.shot,time:item.time,sceneIndex:item.sceneIndex,prompt:item.prompt,provider:item.provider,assetTitle:item.assetTitle,sourceUrl:item.sourceUrl,license:item.license}:null),
   audit:snapshot.audit,timeline:snapshot.timeline,audioSize:snapshot.audio?.size||0,audioType:snapshot.audio?.type||"",
   audioDuration:snapshot.audioDuration,audioSampleRate:snapshot.audioSampleRate,audioEdit:snapshot.audioEdit,
   audioTrackOffset:snapshot.audioTrackOffset,subtitleTrackOffset:snapshot.subtitleTrackOffset,captions:snapshot.captions
@@ -1558,7 +1558,8 @@ function drawVideoScene(item,index,progress,audioElapsed=0){
  ctx.clearRect(0,0,w,h);
  const vectorShot=item?.directedShot,assigned=window.jaiVisualAssignments?.[item?.shot_id],prepared=assigned?.prepared;
  const imageIndex=Number.isInteger(item?.visualIndex)?item.visualIndex:index,generated=jaiSceneImages[imageIndex];
- const sourceImage=prepared?.source_type==="image"&&prepared.image?prepared.image:generated?.image;
+ const generatedIsOriginal=!!(generated?.image&&generated.provider&&generated.sourceUrl&&["cc0","pdm","by"].includes(String(generated.license||"").toLowerCase()));
+ const sourceImage=prepared?.source_type==="image"&&prepared.image?prepared.image:generatedIsOriginal?generated.image:null;
  if(!sourceImage&&(!prepared||prepared.source_type==="image")){
   ctx.fillStyle="#071326";ctx.fillRect(0,0,w,h);
   ctx.fillStyle="#F4F8FF";ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="700 24px Arial";
