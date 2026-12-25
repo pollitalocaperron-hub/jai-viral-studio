@@ -32,7 +32,7 @@ assert.match(direct, /no produce un cambio visible/);
 assert.match(direct, /layer.character_id \?\? layer.c/);
 assert.match(direct, /La toma .* debe animar tanto el brazo del personaje como el objeto que manipula/);
 assert.match(renderer, /requiredNarrativeLayers=\["subject","head","arm","context","detail","prop"\]/);
-assert.match(renderer, /delta>=8/, "The browser must reject motion that does not visibly change the character or prop.");
+assert.match(renderer, /delta>=24/, "The browser must reject motion that does not visibly change the character or prop.");
 assert.match(direct, /No sustituyas objetos por geometría genérica/);
 assert.match(direct, /shot\.layers\.length > 6/, "The director contract must reject more than six vector layers");
 assert.match(direct, /shot\.animation_steps\.length > 3/, "The director contract must reject more than three animation steps");
