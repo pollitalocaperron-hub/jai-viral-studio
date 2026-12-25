@@ -56,7 +56,7 @@ export async function importOpenverseAsset(asset) {
     creator: String(asset.creator || "Autor no indicado").slice(0, 180),
     source_url: String(asset.source_url || "").slice(0, 1200),
     creator_url: String(asset.creator_url || "").slice(0, 1200),
-    license: String(asset.license || "").slice(0, 30),
+    license: String(asset.license || "").slice(0, 30),\n    provider: String(asset.provider || "Openverse").slice(0, 60),
     license_version: String(asset.license_version || "").slice(0, 20),
     attribution: String(asset.attribution || "").slice(0, 500),
     imported_at: new Date().toISOString()
