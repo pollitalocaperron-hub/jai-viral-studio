@@ -72,7 +72,7 @@ assert.match(renderer, /if\(detail\.autoAssignShotId\)/);
 assert.match(renderer, /scheduleJaiAutosave\(\)/);
 assert.match(renderer, /const hasRealImage=shot=>/);
 assert.match(renderer, /No se sustituirán por figuras vectoriales/);
-assert.match(renderer, /prepared\\?\\.source_type==="image"/);
+assert.match(renderer, /prepared\?\.source_type==="image"/);
 assert.match(endpoint, /searchWikimediaCommons/);
 assert.match(endpoint, /normalizeWikimediaAsset/);
 assert.match(endpoint, /commons\.wikimedia\.org/);
