@@ -454,7 +454,7 @@ export default async function handler(req, res) {
     "subject es torso legible, centrado y sin recorte; su silueta debe ocupar al menos 6% del lienzo 720x1280 y preferentemente 20–30%, con ancho visible mínimo 180 px y alto mínimo 260 px. Si es pequeño, redibújalo grande; head y arm separados. El entorno y los detalles no cubren al personaje.",
     "No sustituyas objetos por geometría genérica. Cada capa aporta una pieza distinta y legible.",
     "Cada toma avanza el proceso con un estado o acción diferente; conserva personaje, utilería y paleta.",
-    "m es un objeto con step_1 y step_2. Cada paso usa i,a,f,t,s,e,from,to; step_1 apunta arm y step_2 prop. Acción física 4–7 palabras; from/to son [x,y,rotation,scale,opacity]. Cambia al menos 8 px o 6 grados; nunca uses hold ni solo cámara.",
+    "m es un objeto con step_1 y step_2. Cada paso usa i,a,f,t,s,e,from,to; step_1 apunta arm y step_2 prop. s y e son números decimales entre 0 y 1: step_1 usa s=0 y e=0.45; step_2 usa s=0.55 y e=1. Nunca inviertas ni repitas estos valores. Acción física 4–7 palabras; from/to son [x,y,rotation,scale,opacity]. Cambia al menos 8 px o 6 grados; nunca uses hold ni solo cámara.",
     "Lienzo 720x1280. Mantén identidad, geometría y paleta. Sin texto incrustado ni marcas de agua.",
     "ESTILO FIJO J.A.I.: " + styleProfile.label + ". " + styleProfile.prompt + " Paleta: " + styleProfile.palette + ". Movimiento: " + styleProfile.motion,
     "Storyboard compacto aprobado: " + JSON.stringify(directorStoryboard),
