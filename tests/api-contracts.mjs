@@ -24,6 +24,9 @@ assert.match(frontendSource, /sin consumir otro proveedor/, "Local fallback must
 assert.match(frontendSource, /Material visual real listo/, "The UI must identify original licensed scene imagery as the primary visual assets.");
 assert.match(frontendSource, /No se sustituirán por figuras vectoriales/, "Missing real imagery must block production instead of silently generating geometric placeholders.");
 assert.match(frontendSource, /const hasRealImage=shot=>/, "The render gate must require a decoded original image for every shot.");
+const videoScene = frontendSource.slice(frontendSource.indexOf("function drawVideoScene"), frontendSource.indexOf("let jaiFfmpegInstance"));
+assert.doesNotMatch(videoScene, /paintVectorShot|drawProceduralLayerStack/, "The video renderer must never substitute vector geometry for missing original imagery.");
+assert.match(videoScene, /IMAGEN ORIGINAL NO DISPONIBLE/, "Missing imagery must be visible as a blocked preview, not a geometric substitute.");
 assert.match(frontendSource, /recordLocalNarration/, "A local microphone recording fallback must be available when Gemini TTS is unavailable.");
 assert.match(frontendSource, /getUserMedia\(\{audio:/, "Local narration must be captured directly from the device microphone.");
 assert.match(frontendSource, /decodeAudioData\(await blob\.arrayBuffer\(\)\)/, "Local microphone audio must be decoded and validated before it can satisfy the narration gate.");
