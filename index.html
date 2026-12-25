@@ -1417,8 +1417,8 @@ function vectorShotPreview(shot,progress=.5){
 }
 function animationRendererReady(){
  if(!Array.isArray(currentShotPlan)||!currentShotPlan.length)return currentScenes.length===0;
- const validShot=shot=>Array.isArray(shot.layers)&&shot.layers.length>=3&&shot.layers.every(layer=>typeof layer.path_d==="string"&&layer.path_d.length>=10&&!!getVectorPath(layer))&&Array.isArray(shot.animation_steps)&&shot.animation_steps.length>=2&&shot.animation_steps.every(step=>step.from_transform&&step.to_transform);
- return currentShotPlan.every(validShot)&&timelineState.items.length===currentShotPlan.length&&timelineState.items.every(item=>item.directedShot&&validShot(item.directedShot));
+ const hasRealImage=shot=>{const prepared=window.jaiVisualAssignments?.[shot?.shot_id]?.prepared;return prepared?.source_type==="image"&&!!prepared.image&&!!shot.visual_asset_id;};
+ return currentShotPlan.every(hasRealImage)&&timelineState.items.length===currentShotPlan.length&&timelineState.items.every(item=>item.directedShot&&hasRealImage(item.directedShot));
 }
 const portraitFrameCache=new WeakMap();
 function getPortraitFrame(source){
@@ -1678,7 +1678,7 @@ async function inspectRenderedBlob(blob,expectedDuration,expectedAudioTrackCount
 }
 async function renderVideo(){
  if(currentPlanData?.clarification_required){$("renderStatus").textContent="Exportación bloqueada: "+(currentPlanData.clarification_question||"primero aclara el enfoque del tema.");return;}
- if(!animationRendererReady()){$("renderStatus").textContent="Exportación bloqueada: faltan capas vectoriales o transformaciones válidas para la animación 2D.";return;}
+ if(!animationRendererReady()){$("renderStatus").textContent="Exportación bloqueada: faltan imágenes originales verificadas para una o más tomas.";return;}
  if((jaiProductionRunning&&!jaiProductionInternalAction)||projectRecoveryInProgress||planningInProgress||visualGenerationRunning||narrationGenerating){$("renderStatus").textContent="Espera a que termine la producción o la recuperación del proyecto antes de exportar.";return;}
  if(renderRecording)return;
  if(!timelineState.items.length){$("renderStatus").textContent="Prepara la línea de tiempo antes de exportar.";return;}
@@ -1688,8 +1688,8 @@ async function renderVideo(){
  const requestedAudioTiming=getAudioTrackTiming(requestedTimelineDuration);
  if(!requestedAudioTiming.withinRateRange){$("renderStatus").textContent="Render bloqueado: la voz necesita una velocidad de "+requestedAudioTiming.requestedRate.toFixed(2)+"× para caber en el montaje. Ajusta la duración de la línea de tiempo o vuelve a generar la narración; no recortaremos ni deformaremos la voz automáticamente.";return;}
  if(!visualAuditPassed()){$("renderStatus").textContent="Render bloqueado: audita las escenas o revísalas y usa «Aprobar todas manualmente».";return;}
- if(!animationRendererReady()){$("renderStatus").textContent="Render bloqueado: faltan capas vectoriales independientes o acciones de transformación válidas. No se exportará un montaje de imágenes con zoom como si fuera animación real.";return;}
- if(jaiSceneImages.length!==currentScenes.length||!currentScenes.every((scene,i)=>jaiSceneImages[i]?.image)){$("renderStatus").textContent="Faltan ilustraciones vectoriales. Genera todas las escenas antes de exportar.";return;}
+ if(!animationRendererReady()){$("renderStatus").textContent="Render bloqueado: faltan imágenes originales verificadas en todas las tomas. No se sustituirán por formas vectoriales.";return;}
+ if(jaiSceneImages.length!==currentScenes.length||!currentScenes.every((scene,i)=>jaiSceneImages[i]?.image)){$("renderStatus").textContent="Faltan imágenes originales. Genera y verifica los recursos visuales de todas las escenas antes de exportar.";return;}
  if(!window.MediaRecorder||typeof renderCanvas.captureStream!=="function"){$("renderStatus").textContent="Este navegador no permite grabar el lienzo. Prueba con Chrome actualizado.";return;}
  const mimeCandidates=["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"];
  const mime=mimeCandidates.find(type=>MediaRecorder.isTypeSupported(type));
