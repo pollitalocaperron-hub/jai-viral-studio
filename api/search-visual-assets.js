@@ -70,7 +70,7 @@ function normalizeAsset(item) {
   const thumbnail = safeHttps(item.thumbnail || item.url);
   const original = safeHttps(item.url);
   const source = safeHttps(item.foreign_landing_url || item.detail_url);
-  if (!thumbnail || !source || !ALLOWED_LICENSES.has(license)) return null;
+  if (!thumbnail || !original || !source || !ALLOWED_LICENSES.has(license)) return null;
   return {
     id: text(item.id, 100),
     title: text(item.title, 220) || "Recurso sin título",
@@ -141,7 +141,7 @@ export default async function handler(req, res) {
       note: "Recursos originales con licencia compatible; cada escena debe superar una revisión visual de pertinencia antes de exportarse."
     });
   } catch (error) {
-    console.warn("[JAI][Visual assets] Openverse no disponible:", String(error?.message || error).slice(0, 240));
+    console.warn("[JAI][Visual assets] No hay proveedor de imágenes disponible:", String(error?.message || error).slice(0, 240));
     return res.status(Number(error?.status) === 429 ? 429 : 502).json({
       error: "No se pudieron consultar Openverse ni Wikimedia Commons en este momento.",
       diagnosticCode: Number(error?.status) === 429 ? "OPENVERSE_RATE_LIMIT" : "OPENVERSE_UNAVAILABLE"
