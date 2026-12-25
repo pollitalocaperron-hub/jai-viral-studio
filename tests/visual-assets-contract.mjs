@@ -71,7 +71,6 @@ assert.match(renderer, /scheduleJaiAutosave\(\)/);
 assert.match(renderer, /const hasRealImage=shot=>/);
 assert.match(renderer, /No se sustituirán por figuras vectoriales/);
 assert.match(renderer, /assigned\.prepared\.source_type==="image"/);
-const endpoint = readFileSync(new URL("../api/search-visual-assets.js", import.meta.url), "utf8");
 assert.match(endpoint, /searchWikimediaCommons/);
 assert.match(endpoint, /normalizeWikimediaAsset/);
 assert.match(endpoint, /commons\.wikimedia\.org/);
