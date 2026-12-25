@@ -295,17 +295,17 @@ try {
     const assignment = window.jaiVisualAssignments?.[shot.shot_id];
     return { shot_id: shot.shot_id, asset_id: assignment?.asset?.asset_id, title: assignment?.asset?.title, provider: assignment?.asset?.provider, license: assignment?.asset?.license, source_url: assignment?.asset?.source_url };
   }));
-  assert.equal(realAssetAssignments.length, realScenePlan ? 4 : 8);
+  assert.equal(realAssetAssignments.length, realScenePlan ? realScenePlan.shots.length : 8);
   assert.ok(realAssetAssignments.every(item => item.asset_id && item.title && item.source_url?.startsWith("https://") && ["cc0","pdm","by"].includes(item.license)), "Every shot must use an original image with a compatible license and verifiable source.");
   assert.equal(new Set(realAssetAssignments.map(item => item.asset_id)).size, realAssetAssignments.length, "Every shot must receive a distinct source image.");
   assert.ok(counters.assetSearch >= realAssetAssignments.length, "The production visual engine must query real Openverse/Wikimedia sources for each shot.");
-  assert.equal(await page.locator("#timelineTracks .scene").count(), realScenePlan ? 4 : 8, "The editable timeline must contain one full-duration shot per real conceptual scene.");
+  assert.equal(await page.locator("#timelineTracks .scene").count(), realScenePlan ? realScenePlan.shots.length : 8, "The editable timeline must contain one full-duration shot per real conceptual scene.");
   assert.ok((await page.locator("#timelineTracks").innerText()).includes("SHOT-01"), "Directed shot IDs must be carried into the editable timeline");
   assert.equal(counters.images, 0, "The original-image pipeline must not call paid image-generation APIs or consume image credits");
-  assert.equal(await page.locator("#visualScenes img").count(), realScenePlan ? 4 : 8, "Every directed shot must display its own decoded original image preview.");
+  assert.equal(await page.locator("#visualScenes img").count(), realScenePlan ? realScenePlan.shots.length : 8, "Every directed shot must display its own decoded original image preview.");
   const localPreflightCallsBefore = counters.inspect;
   const localPreflight = await page.evaluate(() => runLocalVisualPreflight(currentShotPlan.map((shot, shotIndex) => ({ shot, sceneIndex: Number(shot.scene_index), auditIndex: shotIndex }))));
-  assert.equal(localPreflight.length, realScenePlan ? 4 : 8, "Local visual preflight must inspect every directed shot.");
+  assert.equal(localPreflight.length, realScenePlan ? realScenePlan.shots.length : 8, "Local visual preflight must inspect every directed shot.");
   assert.ok(localPreflight.every(item => item.status === "revise" && item.local_preflight === true && item.score === null), "Local structural preflight must never report an AI or semantic pass.");
   assert.ok(localPreflight.every(item => /no se utilizó IA/i.test(item.reason)), "Local preflight must explicitly disclose that no AI semantic inspection occurred.");
   assert.equal(counters.inspect, localPreflightCallsBefore, "Local visual preflight must not call Gemini or any other provider.");
@@ -339,7 +339,7 @@ try {
   await page.waitForFunction(() => (document.querySelector("#visualAuditStatus")?.textContent || "").includes("todas las escenas superaron"), null, { timeout: 20000 });
   const expectedInspectionBatches=Math.ceil((realScenePlan?.shots?.length ?? 8)/4);
   assert.equal(counters.inspect, expectedInspectionBatches, "Every directed shot must be inspected in batches of at most four, matching the inspector API limit");
-  assert.equal(counters.inspectedImages, realScenePlan ? 4 : 8, "Every directed shot must be independently inspected before export");
+  assert.equal(counters.inspectedImages, realScenePlan ? realScenePlan.shots.length : 8, "Every directed shot must be independently inspected before export");
   assert.match(await page.locator("#visualAuditStatus").innerText(), /PRUEBA SIMULADA.*no acredita calidad artística real/i, "Fixture inspection must be visibly distinguished from real visual quality approval");
   assert.equal(await page.locator("#renderVideo").isEnabled(), false, "A simulated inspection must never unlock final export");
   assert.equal(await page.locator("#downloadVideo").isVisible(), false, "The download link appears only after render and technical QC complete");
@@ -566,7 +566,7 @@ try {
   assert.equal(counters.generate, providerCallsBeforeOrchestration.generate, "A completed editorial plan must not be generated again");
   assert.equal(counters.directScenes, providerCallsBeforeOrchestration.directScenes, "A completed direction plan must not be requested again");
   assert.equal(counters.inspect, providerCallsBeforeOrchestration.inspect + 2, "A simulated audit is retried only because the user explicitly started orchestration");
-  assert.equal(counters.inspectedImages, providerCallsBeforeOrchestration.inspectedImages + (realScenePlan ? 4 : 8));
+  assert.equal(counters.inspectedImages, providerCallsBeforeOrchestration.inspectedImages + (realScenePlan ? realScenePlan.shots.length : 8));
 
   const remoteRenderManifest = await page.evaluate(async () => {
     const saved = await readJaiRecovery("latest-render");
