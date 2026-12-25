@@ -44,6 +44,42 @@ const TEST_VISUAL_ASSETS = [
     original_url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/92/WEST_-_Handmade_Burgers_-_Stierch_2019_08.jpg/1280px-WEST_-_Handmade_Burgers_-_Stierch_2019_08.jpg",
     thumbnail: "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/92/WEST_-_Handmade_Burgers_-_Stierch_2019_08.jpg/1280px-WEST_-_Handmade_Burgers_-_Stierch_2019_08.jpg",
     license: "by", license_version: "4.0", license_url: "https://creativecommons.org/licenses/by/4.0/", provider: "Wikimedia Commons"
+  },
+  {
+    id: "commons-five-raw-patties", title: "Five raw beef patties on a charcoal grill",
+    description: "Five raw beef hamburger patties rest on a grill above glowing charcoal, ready to be cooked.",
+    creator: "Shixart1985", attribution: "Nenad Stojković (Shixart1985) / Wikimedia Commons",
+    source_url: "https://commons.wikimedia.org/wiki/File:Five_raw_beef_patties.jpg",
+    original_url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/28/Five_raw_beef_patties.jpg/960px-Five_raw_beef_patties.jpg",
+    thumbnail: "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/28/Five_raw_beef_patties.jpg/960px-Five_raw_beef_patties.jpg",
+    license: "by", license_version: "2.0", license_url: "https://creativecommons.org/licenses/by/2.0/", provider: "Wikimedia Commons"
+  },
+  {
+    id: "commons-chef-seasoned-chops", title: "Chef holding a board with raw seasoned pork chops",
+    description: "A chef holds a wooden board with two raw seasoned chops, herbs and pepper visible on the meat.",
+    creator: "Shixart1985", attribution: "Shixart1985 / Wikimedia Commons",
+    source_url: "https://commons.wikimedia.org/wiki/File:Chef_holding_a_wooden_board_with_two_raw_seasoned_pork_chops.jpg",
+    original_url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/Chef_holding_a_wooden_board_with_two_raw_seasoned_pork_chops.jpg/1280px-Chef_holding_a_wooden_board_with_two_raw_seasoned_pork_chops.jpg",
+    thumbnail: "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/Chef_holding_a_wooden_board_with_two_raw_seasoned_pork_chops.jpg/1280px-Chef_holding_a_wooden_board_with_two_raw_seasoned_pork_chops.jpg",
+    license: "by", license_version: "2.0", license_url: "https://creativecommons.org/licenses/by/2.0/", provider: "Wikimedia Commons"
+  },
+  {
+    id: "commons-chopping-vegetables", title: "Chopping vegetables and preparing spices",
+    description: "Hands chop vegetables and prepare spices on a kitchen cutting board with herbs and seasonings.",
+    creator: "Shixart1985", attribution: "Shixart1985 / Wikimedia Commons",
+    source_url: "https://commons.wikimedia.org/wiki/File:Chopping_vegetables_and_preparing_spices_for_a_traditional_meal.jpg",
+    original_url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c6/Chopping_vegetables_and_preparing_spices_for_a_traditional_meal.jpg/1280px-Chopping_vegetables_and_preparing_spices_for_a_traditional_meal.jpg",
+    thumbnail: "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c6/Chopping_vegetables_and_preparing_spices_for_a_traditional_meal.jpg/1280px-Chopping_vegetables_and_preparing_spices_for_a_traditional_meal.jpg",
+    license: "by", license_version: "2.0", license_url: "https://creativecommons.org/licenses/by/2.0/", provider: "Wikimedia Commons"
+  },
+  {
+    id: "commons-cheeseburger-pasta", title: "Cheeseburger with pasta salad",
+    description: "A finished cheeseburger with several kinds of melted cheese, a top bun, lettuce, tomato and pickle.",
+    creator: "Douglas Perkins", attribution: "Douglas Perkins / Wikimedia Commons",
+    source_url: "https://commons.wikimedia.org/wiki/File:Cheeseburger_and_pasta_salad.jpg",
+    original_url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e1/Cheeseburger_and_pasta_salad.jpg/1280px-Cheeseburger_and_pasta_salad.jpg",
+    thumbnail: "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e1/Cheeseburger_and_pasta_salad.jpg/1280px-Cheeseburger_and_pasta_salad.jpg",
+    license: "by", license_version: "4.0", license_url: "https://creativecommons.org/licenses/by/4.0/", provider: "Wikimedia Commons"
   }
 ];
 
@@ -147,7 +183,7 @@ const server = http.createServer((req, res) => {
     res.setHeader("content-type", "application/json");
     if (req.url === "/api/search-visual-assets") {
       counters.assetSearch++;
-      res.end(JSON.stringify({ provider: "Wikimedia Commons verified-image fixtures", query: String(body.query || ""), assets: TEST_VISUAL_ASSETS, total_available: TEST_VISUAL_ASSETS.length, storage: "metadata_only" }));
+      res.end(JSON.stringify({ provider: "Wikimedia Commons verified-image fixtures", query: String(body.query || ""), assets: realScenePlan ? TEST_VISUAL_ASSETS.slice(0, 4) : TEST_VISUAL_ASSETS, total_available: realScenePlan ? 4 : TEST_VISUAL_ASSETS.length, storage: "metadata_only" }));
       return;
     }
     if (req.url === "/api/generate") {
