@@ -725,6 +725,8 @@ export default async function handler(req, res) {
             for (const step of normalized.animation_steps || []) if (step.target_id === "evidence") step.target_id = "detail";
             if (!normalized.shot_id) normalized.shot_id = "scene-" + String(normalized.scene_index ?? 0) + "-shot-" + (shotIndex + 1);
             for (const layer of normalized.layers || []) {
+              // Normalize provider SVG markup before portrait fitting; raw XML has no measurable vector bounds.
+              normalizeDirectorLayer(layer);
               const vectorPath = typeof layer.path_d === "string" ? layer.path_d.trim() : "";
               if (vectorPath.length >= 10 && vectorPath.length <= 1600 && /^[MmLlHhVvCcSsQqTtAaZz0-9.,+\-\s]+$/.test(vectorPath) && !/[Zz]/.test(vectorPath)) {
                 layer.path_d = vectorPath + " Z";
