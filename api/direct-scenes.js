@@ -776,20 +776,10 @@ export default async function handler(req, res) {
             }
             const rigLayers = new Map((normalized.layers || []).map(layer => [layer.id, layer]));
             const torsoLayer = rigLayers.get("subject"), headLayer = rigLayers.get("head"), armLayer = rigLayers.get("arm");
-            if (torsoLayer && headLayer && armLayer) {
-              const characterId = clean(torsoLayer.character_id, 80) || clean(headLayer.character_id, 80) || clean(armLayer.character_id, 80) || "jai-protagonist";
-              torsoLayer.character_id = characterId;
-              headLayer.character_id = characterId;
-              armLayer.character_id = characterId;
-              if (clean(torsoLayer.part_id, 80) !== "torso") torsoLayer.part_id = "torso";
-              if (clean(headLayer.part_id, 80) !== "head") headLayer.part_id = "head";
-              if (clean(armLayer.part_id, 80) !== "arm") armLayer.part_id = "arm";
-              const validParents = new Set((normalized.layers || []).filter(layer => clean(layer.character_id, 80) === characterId).map(layer => clean(layer.part_id, 80)));
-              validParents.add("torso");
-              const headParent = clean(headLayer.parent_part_id, 80), armParent = clean(armLayer.parent_part_id, 80);
-              if (!headParent || !validParents.has(headParent) || headParent === "head") headLayer.parent_part_id = "torso";
-              if (!armParent || !validParents.has(armParent) || armParent === "arm") armLayer.parent_part_id = "torso";
-            }
+            // Do not fabricate a protagonist rig from layer names alone. The director must
+            // explicitly provide character_id, part_id and valid parent_part_id links.
+            // Missing rig metadata is rejected by validateShots instead of being promoted
+            // into a synthetic character that can pass production validation.
             const layerProfiles = {
               subject: { role: "subject", options: { targetAreaRatio: 0.3, minAreaRatio: 0.06, maxAreaRatio: 0.78, maxWidth: 660, maxHeight: 1080, centerX: 360, centerY: 690 } },
               head: { role: "character", options: { targetAreaRatio: 0.045, minAreaRatio: 0.001, maxAreaRatio: 0.18, maxWidth: 260, maxHeight: 280, centerX: 360, centerY: 340 } },
