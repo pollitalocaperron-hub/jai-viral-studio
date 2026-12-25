@@ -451,7 +451,7 @@ export default async function handler(req, res) {
     "Cada p debe ser una silueta cerrada reconocible, no una línea. context representa el entorno; detail una evidencia distinta; prop el objeto manipulado. Usa rellenos visibles.",
     "Dibuja el mismo protagonista cartoon: torso con ropa, cabeza con ojos/boca y brazo separado. En cocina, el mismo chef con gorro y chaqueta; cocina, sartén, ingredientes y espátula reconocibles. En otros temas adapta guía y entorno. No uses símbolos genéricos.",
     "Salida breve: 8–12 palabras de narración, 2–5 de subtítulo, 2–4 por descripción y 4–7 por acción.",
-    "subject es torso legible, centrado y sin recorte; head y arm separados. El entorno y los detalles no cubren al personaje.",
+    "subject es torso legible, centrado y sin recorte; su silueta debe ocupar al menos 6% del lienzo 720x1280 y preferentemente 20–30%, con ancho visible mínimo 180 px y alto mínimo 260 px. Si es pequeño, redibújalo grande; head y arm separados. El entorno y los detalles no cubren al personaje.",
     "No sustituyas objetos por geometría genérica. Cada capa aporta una pieza distinta y legible.",
     "Cada toma avanza el proceso con un estado o acción diferente; conserva personaje, utilería y paleta.",
     "m es un objeto con step_1 y step_2. Cada paso usa i,a,f,t,s,e,from,to; step_1 apunta arm y step_2 prop. Acción física 4–7 palabras; from/to son [x,y,rotation,scale,opacity]. Cambia al menos 8 px o 6 grados; nunca uses hold ni solo cámara.",
@@ -731,7 +731,7 @@ export default async function handler(req, res) {
               }
             }
             const layerProfiles = {
-              subject: { role: "subject", options: {} },
+              subject: { role: "subject", options: { targetAreaRatio: 0.3, minAreaRatio: 0.06, maxAreaRatio: 0.78, maxWidth: 660, maxHeight: 1080, centerX: 360, centerY: 690 } },
               head: { role: "character", options: { targetAreaRatio: 0.045, minAreaRatio: 0.001, maxAreaRatio: 0.18, maxWidth: 260, maxHeight: 280, centerX: 360, centerY: 340 } },
               arm: { role: "character", options: { targetAreaRatio: 0.045, minAreaRatio: 0.001, maxAreaRatio: 0.2, maxWidth: 340, maxHeight: 420, centerX: 430, centerY: 610 } },
               context: { role: "environment", options: { targetAreaRatio: 0.04, minAreaRatio: 0.001, maxAreaRatio: 0.78, maxWidth: 600, maxHeight: 400, centerX: 360, centerY: 1000 } },
