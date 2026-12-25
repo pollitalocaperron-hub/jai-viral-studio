@@ -322,7 +322,12 @@ async function restoreJaiProjectRecord(project){
   const prepared=await prepareJaiRecoveryMedia(snapshot,Array.isArray(snapshot.data.story)?snapshot.data.story:[]);
   if(currentPlanData!==stateAtRequest||planningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){$("status").textContent="La sesión cambió durante la validación; no se reemplazó el trabajo actual.";return;}
   loadSavedProject(project,{recovery:true});currentRetentionMap=Array.isArray(snapshot.retentionMap)?snapshot.retentionMap:currentRetentionMap;currentShotPlan=prepared.shotPlan;
-  if(currentShotPlan.some(shot=>Array.isArray(shot.procedural_layer_asset_ids)&&shot.procedural_layer_asset_ids.length===3)){
+  if(currentShotPlan.some(shot=>shot.visual_asset_id&&shot.visual_source_type==="image")){
+    await waitForJaiVisualAssetBridge();
+    const imageRecovery=await window.JAIAutoVisualAssets.restoreRealImageAssignments(currentShotPlan);
+    if(imageRecovery?.missing?.length)console.warn("[JAI] Imágenes originales no recuperadas:",imageRecovery.missing);
+   }
+   if(currentShotPlan.some(shot=>Array.isArray(shot.procedural_layer_asset_ids)&&shot.procedural_layer_asset_ids.length===3)){
    await waitForJaiVisualAssetBridge();
    const layerRecovery=await window.JAIAutoVisualAssets.restoreProceduralLayerAssignments(currentShotPlan);
    if(layerRecovery?.missing?.length)console.warn("[JAI] Capas procedurales no recuperadas:",layerRecovery.missing);
@@ -361,7 +366,7 @@ async function restoreJaiProjectRecord(project){
   renderVisualScenes();syncRecoveredPipeline();
   const missingImages=currentScenes.filter((scene,index)=>!jaiSceneImages[index]?.image).length;
   $("autosaveStatus").textContent="Proyecto completo recuperado · "+new Date(snapshot.savedAt||project.savedAt||Date.now()).toLocaleString("es-MX");
-  $("status").textContent="Proyecto restaurado con "+(currentScenes.length-missingImages)+"/"+currentScenes.length+" ilustraciones, "+(kokoroAudioBlob?"narración y ":"")+"línea de tiempo y subtítulos. "+(missingImages?"Faltan "+missingImages+" ilustraciones vectoriales por recuperar; vuelve a generarlos.":"Revisa la secuencia antes de exportar.");
+  $("status").textContent="Proyecto restaurado con "+(currentScenes.length-missingImages)+"/"+currentScenes.length+" ilustraciones, "+(kokoroAudioBlob?"narración y ":"")+"línea de tiempo y subtítulos. "+(missingImages?"Faltan "+missingImages+" imágenes originales por recuperar; vuelve a generar los recursos.":"Revisa la secuencia antes de exportar.");
   recoveryReadyToAutosave=true;
  }catch(error){$("status").textContent="No se pudo recuperar el proyecto completo: "+(error?.message||"error de almacenamiento");}
  finally{projectRecoveryInProgress=false;if(recoveryReadyToAutosave)scheduleJaiAutosave();}
@@ -481,7 +486,7 @@ async function restoreJaiRecovery(){
   const missingImages=jaiSceneImages.filter(item=>!item?.image).length;
   const status=$("autosaveStatus");
   if(status)status.textContent="Sesión recuperada automáticamente · "+new Date(snapshot.savedAt).toLocaleString("es-MX");
-  $("status").textContent="J.A.I. recuperó tu último proyecto y los recursos guardados en este dispositivo. "+(missingImages?"Faltan "+missingImages+" ilustraciones vectoriales; vuelve a generarlos antes de exportar.":"Revisa el montaje antes de exportar.");
+  $("status").textContent="J.A.I. recuperó tu último proyecto y los recursos guardados en este dispositivo. "+(missingImages?"Faltan "+missingImages+" imágenes originales; vuelve a generar los recursos antes de exportar.":"Revisa el montaje antes de exportar.");
   recoveryReadyToAutosave=true;
  }catch(error){
   const status=$("autosaveStatus");
