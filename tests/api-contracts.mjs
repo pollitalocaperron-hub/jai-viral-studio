@@ -21,7 +21,9 @@ assert.match(frontendSource, /status:"revise",score:null,reason:"Revisión estru
 assert.match(frontendSource, /Requiere inspección humana/, "Local preflight must explicitly require human review.");
 assert.match(frontendSource, /localResults\.length/, "Provider failure must report the locally inspected shot count.");
 assert.match(frontendSource, /sin consumir otro proveedor/, "Local fallback must not call a second AI provider.");
-assert.match(frontendSource, /Ilustraciones 2D listas para animación/, "The UI must identify generated vector scenes as 2D animation assets.");
+assert.match(frontendSource, /Material visual real listo/, "The UI must identify original licensed scene imagery as the primary visual assets.");
+assert.match(frontendSource, /No se sustituirán por figuras vectoriales/, "Missing real imagery must block production instead of silently generating geometric placeholders.");
+assert.match(frontendSource, /const hasRealImage=shot=>/, "The render gate must require a decoded original image for every shot.");
 assert.match(frontendSource, /recordLocalNarration/, "A local microphone recording fallback must be available when Gemini TTS is unavailable.");
 assert.match(frontendSource, /getUserMedia\(\{audio:/, "Local narration must be captured directly from the device microphone.");
 assert.match(frontendSource, /decodeAudioData\(await blob\.arrayBuffer\(\)\)/, "Local microphone audio must be decoded and validated before it can satisfy the narration gate.");
