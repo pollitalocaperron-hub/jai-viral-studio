@@ -159,7 +159,7 @@ function buildNarrationSync(shot) {
   });
 }
 function applyMinimumVisibleActionMotion(shots) {
-  const clamp = value => Math.max(-300, Math.min(300, Number(value) || 0));
+  const clamp = value => Math.max(-96, Math.min(96, Number(value) || 0));
   const meaningfulAction = /(señal|apunt|tom|cog|agarr|cort|mezcl|vert|levant|gir|abr|compar|demostr|mover|mov|coloc|present|volte|añad|espolvore|serv|sazon|sazona|desliz|acerc|baj|eleva|sujet|sosten|lleva|retir|sac|pon|deposit|mont|arm|ensambl|untar|presion|aplast|cocin|calent|fund|derrit|transfer|empuj|tir|recog|introduc|point|pick|grab|cut|stir|pour|lift|turn|open|compare|demonstr|move|place|flip|serve|sprinkl|add|gesture|wave|season|slide|approach|lower|raise|hold|set|put|take|bring|remove|assemble|spread|press|cook|heat|melt|transfer|push|pull|pick up|reach|reveal|show|present)/i;
   for (const shot of Array.isArray(shots) ? shots : []) for (const step of Array.isArray(shot?.animation_steps) ? shot.animation_steps : []) {
     const from = step?.from_transform, originalTo = step?.to_transform;
@@ -167,16 +167,16 @@ function applyMinimumVisibleActionMotion(shots) {
     const delta = Math.max(Math.abs(Number(originalTo.x)-Number(from.x)), Math.abs(Number(originalTo.y)-Number(from.y)),
       Math.abs(Number(originalTo.rotation)-Number(from.rotation))*1.5, Math.abs(Number(originalTo.scale)-Number(from.scale))*100,
       Math.abs(Number(originalTo.opacity)-Number(from.opacity))*100);
-    if (delta >= 8 || !meaningfulAction.test(String(step.action || ""))) continue;
+    if (delta >= 24 || !meaningfulAction.test(String(step.action || ""))) continue;
     const to = { ...originalTo };
     if (step.target_id === "arm") {
-      to.y = clamp(Number(from.y) - 14);
-      if (Math.abs(to.y - Number(from.y)) < 8) to.rotation = clamp(Number(from.rotation) + 10);
-      if (Math.max(Math.abs(to.y-Number(from.y)),Math.abs(to.rotation-Number(from.rotation))*1.5) < 8) to.x = clamp(Number(from.x) + 14);
+      to.y = clamp(Number(from.y) - 28);
+      if (Math.abs(to.y - Number(from.y)) < 20) to.rotation = clamp(Number(from.rotation) + 18);
+      if (Math.max(Math.abs(to.y-Number(from.y)),Math.abs(to.rotation-Number(from.rotation))*1.5) < 24) to.x = clamp(Number(from.x) + 28);
     } else {
-      to.x = clamp(Number(from.x) + 14);
-      if (Math.abs(to.x - Number(from.x)) < 8) to.y = clamp(Number(from.y) - 14);
-      if (Math.max(Math.abs(to.x-Number(from.x)),Math.abs(to.y-Number(from.y))) < 8) to.rotation = clamp(Number(from.rotation) + 10);
+      to.x = clamp(Number(from.x) + 28);
+      if (Math.abs(to.x - Number(from.x)) < 20) to.y = clamp(Number(from.y) - 28);
+      if (Math.max(Math.abs(to.x-Number(from.x)),Math.abs(to.y-Number(from.y))) < 24) to.rotation = clamp(Number(from.rotation) + 18);
     }
     step.to_transform = to;
     step.motion_autocorrected = true;
@@ -350,7 +350,7 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
     }
     if (!Array.isArray(shot.animation_steps) || shot.animation_steps.length < 2 || shot.animation_steps.length > 3) return "La toma " + (index + 1) + " necesita entre 2 y 3 acciones de animación.";
     const validTransform = value => value && ["x", "y", "rotation", "scale", "opacity"].every(key => Number.isFinite(Number(value[key]))) &&
-      Number(value.x) >= -300 && Number(value.x) <= 300 && Number(value.y) >= -300 && Number(value.y) <= 300 &&
+      Number(value.x) >= -96 && Number(value.x) <= 96 && Number(value.y) >= -96 && Number(value.y) <= 96 &&
       Number(value.rotation) >= -360 && Number(value.rotation) <= 360 && Number(value.scale) >= 0.2 && Number(value.scale) <= 3 &&
       Number(value.opacity) >= 0 && Number(value.opacity) <= 1;
     for (const [stepIndex, step] of shot.animation_steps.entries()) {
@@ -365,7 +365,7 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
         const delta = Math.max(Math.abs(Number(to.x)-Number(from.x)), Math.abs(Number(to.y)-Number(from.y)),
           Math.abs(Number(to.rotation)-Number(from.rotation))*1.5, Math.abs(Number(to.scale)-Number(from.scale))*100,
           Math.abs(Number(to.opacity)-Number(from.opacity))*100);
-        if (delta < 8) return "La acción " + (stepIndex + 1) + " de la toma " + (index + 1) + " no produce un cambio visible: una etiqueta de acción sin movimiento real no es suficiente.";
+        if (delta < 24) return "La acción " + (stepIndex + 1) + " de la toma " + (index + 1) + " no produce un cambio visible: una etiqueta de acción sin movimiento real no es suficiente.";
       }
     }
     if (requireNarrativeCharacter) {
@@ -676,8 +676,8 @@ export default async function handler(req, res) {
           };
           const clamp = (number, min, max) => Math.min(max, Math.max(min, number));
           return {
-            x: clamp(read("x", 0, 0), -300, 300),
-            y: clamp(read("y", 1, 0), -300, 300),
+            x: clamp(read("x", 0, 0), -96, 96),
+            y: clamp(read("y", 1, 0), -96, 96),
             rotation: clamp(read("rotation", 2, 0), -360, 360),
             scale: clamp(read("scale", 3, 1), 0.2, 3),
             opacity: clamp(read("opacity", 4, 1), 0, 1)
