@@ -160,7 +160,7 @@ function buildNarrationSync(shot) {
 }
 function applyMinimumVisibleActionMotion(shots) {
   const clamp = value => Math.max(-96, Math.min(96, Number(value) || 0));
-  const meaningfulAction = /(señal|apunt|tom|cog|agarr|cort|mezcl|vert|levant|gir|abr|compar|demostr|mover|mov|coloc|present|volte|añad|espolvore|serv|sazon|sazona|desliz|acerc|baj|eleva|sujet|sosten|lleva|retir|sac|pon|deposit|mont|arm|ensambl|untar|presion|aplast|cocin|calent|fund|derrit|transfer|empuj|tir|recog|introduc|point|pick|grab|cut|stir|pour|lift|turn|open|compare|demonstr|move|place|flip|serve|sprinkl|add|gesture|wave|season|slide|approach|lower|raise|hold|set|put|take|bring|remove|assemble|spread|press|cook|heat|melt|transfer|push|pull|pick up|reach|reveal|show|present)/i;
+  const meaningfulAction = /(señal|apunt|tom|cog|agarr|cort|mezcl|vert|levant|gir|abr|compar|demostr|mover|mov|coloc|present|volte|añad|espolvore|serv|sazon|sazona|desliz|acerc|baj|eleva|sujet|sosten|lleva|retir|sacud|sac|pon|deposit|mont|arm|ensambl|untar|presion|aplast|cocin|calent|fund|derrit|transfer|empuj|tir|recog|introduc|point|pick|grab|cut|stir|pour|lift|turn|open|compare|demonstr|move|place|flip|serve|sprinkl|add|gesture|wave|season|slide|approach|lower|raise|hold|set|put|take|bring|remove|assemble|spread|press|cook|heat|melt|transfer|push|pull|pick up|reach|reveal|show|present|shake|shak)/i;
   for (const shot of Array.isArray(shots) ? shots : []) for (const step of Array.isArray(shot?.animation_steps) ? shot.animation_steps : []) {
     const from = step?.from_transform, originalTo = step?.to_transform;
     if (!from || !originalTo || !["arm", "prop"].includes(String(step.target_id))) continue;
