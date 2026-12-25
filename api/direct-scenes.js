@@ -160,7 +160,7 @@ function buildNarrationSync(shot) {
 }
 function applyMinimumVisibleActionMotion(shots) {
   const clamp = value => Math.max(-300, Math.min(300, Number(value) || 0));
-  const meaningfulAction = /(señal|apunt|tom|cog|agarr|cort|mezcl|vert|levant|gir|abr|compar|demostr|mover|mov|coloc|present|volte|añad|espolvore|serv|point|pick|grab|cut|stir|pour|lift|turn|open|compare|demonstr|move|place|flip|serve|sprinkl|add|gesture|wave)/i;
+  const meaningfulAction = /(señal|apunt|tom|cog|agarr|cort|mezcl|vert|levant|gir|abr|compar|demostr|mover|mov|coloc|present|volte|añad|espolvore|serv|sazon|sazona|desliz|acerc|baj|eleva|sujet|sosten|lleva|retir|sac|pon|deposit|mont|arm|ensambl|untar|presion|aplast|cocin|calent|fund|derrit|transfer|empuj|tir|recog|introduc|point|pick|grab|cut|stir|pour|lift|turn|open|compare|demonstr|move|place|flip|serve|sprinkl|add|gesture|wave|season|slide|approach|lower|raise|hold|set|put|take|bring|remove|assemble|spread|press|cook|heat|melt|transfer|push|pull|pick up|reach|reveal|show|present)/i;
   for (const shot of Array.isArray(shots) ? shots : []) for (const step of Array.isArray(shot?.animation_steps) ? shot.animation_steps : []) {
     const from = step?.from_transform, originalTo = step?.to_transform;
     if (!from || !originalTo || !["arm", "prop"].includes(String(step.target_id))) continue;
@@ -899,7 +899,11 @@ export default async function handler(req, res) {
         part_id: clean(layer?.part_id, 40), parent_part_id: clean(layer?.parent_part_id, 40),
         path_length: String(layer?.path_d ?? "").length, path_tail: String(layer?.path_d ?? "").slice(-18)
       })),
-      animation_targets: (Array.isArray(shot?.animation_steps) ? shot.animation_steps : []).map(step => clean(step?.target_id, 40))
+      animation_targets: (Array.isArray(shot?.animation_steps) ? shot.animation_steps : []).map(step => clean(step?.target_id, 40)),
+      animation_actions: (Array.isArray(shot?.animation_steps) ? shot.animation_steps : []).map(step => ({
+        target_id: clean(step?.target_id, 40), action: clean(step?.action, 180),
+        from_transform: step?.from_transform || null, to_transform: step?.to_transform || null
+      }))
     }));
     return res.status(502).json({ error: validationError + diagnostics, diagnosticCode: "SCENE_DIRECTOR_INVALID_SHOTS", sceneDiagnostics,
       provider, providerFailures: [groqFailure, geminiFailure].filter(Boolean), groqResponseMeta, geminiResponseMeta, directorOutputSummary, validationError: providerValidationError, fallbackReason });
