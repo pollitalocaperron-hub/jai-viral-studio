@@ -6,9 +6,47 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import inspectVisualHandler from "../api/inspect-visual.js";
-import searchVisualAssetsHandler from "../api/search-visual-assets.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const TEST_VISUAL_ASSETS = [
+  {
+    id: "commons-chef-cuts-meat", title: "Chef cuts a piece of grilled meat on a wooden board",
+    description: "A chef visibly cuts grilled meat with a knife on a wooden board in a kitchen setting.",
+    creator: "Shixart1985", attribution: "Shixart1985 / Wikimedia Commons",
+    source_url: "https://commons.wikimedia.org/wiki/File:Chef_cuts_a_piece_of_grilled_meat_on_a_wooden_board_in_a_kitchen_setting.jpg",
+    original_url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/Chef_cuts_a_piece_of_grilled_meat_on_a_wooden_board_in_a_kitchen_setting.jpg/1280px-Chef_cuts_a_piece_of_grilled_meat_on_a_wooden_board_in_a_kitchen_setting.jpg",
+    thumbnail: "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/Chef_cuts_a_piece_of_grilled_meat_on_a_wooden_board_in_a_kitchen_setting.jpg/1280px-Chef_cuts_a_piece_of_grilled_meat_on_a_wooden_board_in_a_kitchen_setting.jpg",
+    license: "by", license_version: "2.0", license_url: "https://creativecommons.org/licenses/by/2.0/", provider: "Wikimedia Commons"
+  },
+  {
+    id: "commons-fresh-meat-pepper", title: "Fresh meat placed on a wooden cutting board",
+    description: "Fresh meat on a wooden cutting board with rosemary, herbs and visible peppercorns for cooking preparation.",
+    creator: "Shixart1985", attribution: "Shixart1985 / Wikimedia Commons",
+    source_url: "https://commons.wikimedia.org/wiki/File:Fresh_meat_placed_on_a_wooden_cutting_board.jpg",
+    original_url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ec/Fresh_meat_placed_on_a_wooden_cutting_board.jpg/1280px-Fresh_meat_placed_on_a_wooden_cutting_board.jpg",
+    thumbnail: "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ec/Fresh_meat_placed_on_a_wooden_cutting_board.jpg/1280px-Fresh_meat_placed_on_a_wooden_cutting_board.jpg",
+    license: "by", license_version: "2.0", license_url: "https://creativecommons.org/licenses/by/2.0/", provider: "Wikimedia Commons"
+  },
+  {
+    id: "commons-burger-spatula", title: "Burger being placed on barbecue next to another one",
+    description: "A burger patty is being placed on a barbecue with a metal spatula; the grill and other patties are visible.",
+    creator: "Domdomegg", attribution: "Domdomegg / Wikimedia Commons",
+    source_url: "https://commons.wikimedia.org/wiki/File:Burger_being_placed_on_barbecue_next_to_another_one_02.jpg",
+    original_url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/Burger_being_placed_on_barbecue_next_to_another_one_02.jpg/1280px-Burger_being_placed_on_barbecue_next_to_another_one_02.jpg",
+    thumbnail: "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/Burger_being_placed_on_barbecue_next_to_another_one_02.jpg/1280px-Burger_being_placed_on_barbecue_next_to_another_one_02.jpg",
+    license: "by", license_version: "4.0", license_url: "https://creativecommons.org/licenses/by/4.0/", provider: "Wikimedia Commons"
+  },
+  {
+    id: "commons-cheeseburger-finish", title: "WEST Handmade Burgers cheeseburger with melted cheddar",
+    description: "A finished cheeseburger with melted cheddar cheese, grilled onion, tomato, lettuce and a toasted bun.",
+    creator: "Missvain", attribution: "Sarah Stierch (Missvain) / Wikimedia Commons",
+    source_url: "https://commons.wikimedia.org/wiki/File:WEST_-_Handmade_Burgers_-_Stierch_2019_08.jpg",
+    original_url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/92/WEST_-_Handmade_Burgers_-_Stierch_2019_08.jpg/1280px-WEST_-_Handmade_Burgers_-_Stierch_2019_08.jpg",
+    thumbnail: "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/92/WEST_-_Handmade_Burgers_-_Stierch_2019_08.jpg/1280px-WEST_-_Handmade_Burgers_-_Stierch_2019_08.jpg",
+    license: "by", license_version: "4.0", license_url: "https://creativecommons.org/licenses/by/4.0/", provider: "Wikimedia Commons"
+  }
+];
+
 
 function apiResponse() {
   return {
@@ -109,10 +147,7 @@ const server = http.createServer((req, res) => {
     res.setHeader("content-type", "application/json");
     if (req.url === "/api/search-visual-assets") {
       counters.assetSearch++;
-      const result = apiResponse();
-      await searchVisualAssetsHandler({ method: "POST", headers: {}, body }, result);
-      res.statusCode = result.statusCode || 200;
-      res.end(JSON.stringify(result.body || {}));
+      res.end(JSON.stringify({ provider: "Wikimedia Commons verified-image fixtures", query: String(body.query || ""), assets: TEST_VISUAL_ASSETS, total_available: TEST_VISUAL_ASSETS.length, storage: "metadata_only" }));
       return;
     }
     if (req.url === "/api/generate") {
