@@ -774,6 +774,20 @@ export default async function handler(req, res) {
                 layer.path_d = vectorPath + " Z";
               }
             }
+            const rigLayers = new Map((normalized.layers || []).map(layer => [layer.id, layer]));
+            const torsoLayer = rigLayers.get("subject"), headLayer = rigLayers.get("head"), armLayer = rigLayers.get("arm");
+            if (torsoLayer && headLayer && armLayer) {
+              const characterId = clean(torsoLayer.character_id, 80) || clean(headLayer.character_id, 80) || clean(armLayer.character_id, 80) || "jai-protagonist";
+              torsoLayer.character_id = characterId;
+              torsoLayer.part_id = "torso";
+              torsoLayer.parent_part_id = null;
+              headLayer.character_id = characterId;
+              headLayer.part_id = "head";
+              headLayer.parent_part_id = "torso";
+              armLayer.character_id = characterId;
+              armLayer.part_id = "arm";
+              armLayer.parent_part_id = "torso";
+            }
             const layerProfiles = {
               subject: { role: "subject", options: { targetAreaRatio: 0.3, minAreaRatio: 0.06, maxAreaRatio: 0.78, maxWidth: 660, maxHeight: 1080, centerX: 360, centerY: 690 } },
               head: { role: "character", options: { targetAreaRatio: 0.045, minAreaRatio: 0.001, maxAreaRatio: 0.18, maxWidth: 260, maxHeight: 280, centerX: 360, centerY: 340 } },
