@@ -747,7 +747,22 @@ export default async function handler(req, res) {
             if (!Array.isArray(normalized.animation_steps) && normalized.animation_steps && typeof normalized.animation_steps === "object") {
               normalized.animation_steps = ["step_1", "step_2"].map(key => normalized.animation_steps[key]).filter(Boolean);
             }
-            if (Array.isArray(normalized.animation_steps)) normalized.animation_steps = normalized.animation_steps.map(step => ({ ...step, from_transform: normalizeTransform(step.from_transform ?? step.from), to_transform: normalizeTransform(step.to_transform ?? step.to) }));
+            if (Array.isArray(normalized.animation_steps)) normalized.animation_steps = normalized.animation_steps.map((step, stepIndex) => {
+              const from = normalizeTransform(step.from_transform ?? step.from);
+              const to = normalizeTransform(step.to_transform ?? step.to);
+              const start = Number(step.start_progress), end = Number(step.end_progress);
+              const validProgress = Number.isFinite(start) && Number.isFinite(end) && start >= 0 && end <= 1 && end > start;
+              const fallbackProgress = stepIndex === 0 ? { start_progress: 0, end_progress: 0.45 } : { start_progress: 0.55, end_progress: 1 };
+              // Keep the articulated arm and manipulated prop visible; zero-opacity transforms silently erased real actions.
+              from.opacity = Math.max(0.85, Number(from.opacity) || 0);
+              to.opacity = Math.max(0.85, Number(to.opacity) || 0);
+              return {
+                ...step,
+                ...(validProgress ? {} : fallbackProgress),
+                from_transform: from,
+                to_transform: to
+              };
+            });
             for (const layer of normalized.layers || []) { if (layer.id === "evidence") layer.id = "detail"; if (layer.role === "evidence") layer.role = "detail"; }
             for (const step of normalized.animation_steps || []) if (step.target_id === "evidence") step.target_id = "detail";
             if (!normalized.shot_id) normalized.shot_id = "scene-" + String(normalized.scene_index ?? 0) + "-shot-" + (shotIndex + 1);
