@@ -1578,7 +1578,6 @@ function drawVideoScene(item,index,progress,audioElapsed=0){
    return;
   }
  }
- drawMotionGraphics(item,index,p,audioElapsed);
  const shade=ctx.createLinearGradient(0,0,0,h);shade.addColorStop(0,"rgba(2,8,18,.10)");shade.addColorStop(.68,"rgba(2,8,18,.04)");shade.addColorStop(1,"rgba(2,8,18,.72)");ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);
  const profileId=String(vectorShot?.style_profile_id||currentVisualStyleProfileId||"cinematic-cartoon-story");
  drawReferenceTitle(ctx,item.on_screen_text,w,h,profileId);
