@@ -3,51 +3,12 @@ import http from "node:http";
 import fs from "node:fs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
-import { deflateSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import inspectVisualHandler from "../api/inspect-visual.js";
+import searchVisualAssetsHandler from "../api/search-visual-assets.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-
-function pngChunk(type, data) {
-  const name = Buffer.from(type), length = Buffer.alloc(4), checksum = Buffer.alloc(4);
-  length.writeUInt32BE(data.length);
-  const payload = Buffer.concat([name, data]);
-  checksum.writeUInt32BE(pngCrc32(payload));
-  return Buffer.concat([length, payload, checksum]);
-}
-function pngCrc32(buffer) {
-  let crc = 0xffffffff;
-  for (const byte of buffer) {
-    crc ^= byte;
-    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
-  }
-  return (crc ^ 0xffffffff) >>> 0;
-}
-function makeSceneFixturePng(seed = 0) {
-  const width = 360, height = 640, stride = width * 4 + 1, raw = Buffer.alloc(stride * height);
-  const ellipse = (x, y, cx, cy, rx, ry) => ((x-cx)*(x-cx))/(rx*rx)+((y-cy)*(y-cy))/(ry*ry) <= 1;
-  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
-    const offset = y * stride + 1 + x * 4, noise = ((x * 17 + y * 29 + seed * 13) % 9) - 4;
-    let color = y < 420 ? [55 + Math.floor(y*.035), 69 + Math.floor(y*.025), 82 + Math.floor(y*.02)] : [145 + noise, 105 + noise, 72 + noise];
-    if (ellipse(x,y,118,330,63,145)) color = [224+noise, 211+noise, 185+noise];
-    if (ellipse(x,y,118,205,47,56)) color = [190+noise, 139+noise, 102+noise];
-    if (ellipse(x,y,118,148,51,18) || ellipse(x,y,118,127,43,17)) color = [241, 239, 228];
-    if (ellipse(x,y,258,454,87,29)) color = [36, 40, 43];
-    if (ellipse(x,y,258,446,67,18)) color = [93, 51 + (seed%5)*3, 36];
-    if (ellipse(x,y,252,438,48,11)) color = [153 + noise, 82 + noise, 45 + noise];
-    if (x > 285 && x < 345 && y > 445 && y < 460) color = [50, 53, 56];
-    raw[offset] = Math.max(0,Math.min(255,color[0]));
-    raw[offset+1] = Math.max(0,Math.min(255,color[1]));
-    raw[offset+2] = Math.max(0,Math.min(255,color[2]));
-    raw[offset+3] = 255;
-  }
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(width,0); ihdr.writeUInt32BE(height,4);
-  ihdr[8]=8; ihdr[9]=6; ihdr[10]=0; ihdr[11]=0; ihdr[12]=0;
-  return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),pngChunk("IHDR",ihdr),pngChunk("IDAT",deflateSync(raw)),pngChunk("IEND",Buffer.alloc(0))]);
-}
 
 function apiResponse() {
   return {
@@ -142,22 +103,16 @@ const server = http.createServer((req, res) => {
   }
   const chunks = [];
   req.on("data", chunk => chunks.push(chunk));
-  req.on("end", () => {
+  req.on("end", async () => {
     let body = {};
     try { body = JSON.parse(Buffer.concat(chunks).toString() || "{}"); } catch {}
     res.setHeader("content-type", "application/json");
     if (req.url === "/api/search-visual-assets") {
       counters.assetSearch++;
-      const assetId = "fixture-" + counters.assetSearch;
-      const query = String(body.query || "scene").trim();
-      res.end(JSON.stringify({ provider: "Wikimedia Commons test fixture", query, assets: [{
-        id: assetId, title: query, description: query,
-        creator: "J.A.I. integration fixture", attribution: "Synthetic image fixture for automated tests",
-        source_url: "https://commons.wikimedia.org/wiki/File:" + assetId + ".png",
-        thumbnail: "https://assets.jai.test/" + assetId + ".png",
-        original_url: "https://assets.jai.test/" + assetId + ".png",
-        license: "cc0", license_version: "1.0", provider: "Wikimedia Commons"
-      }], total_available: 1, storage: "metadata_only" }));
+      const result = apiResponse();
+      await searchVisualAssetsHandler({ method: "POST", headers: {}, body }, result);
+      res.statusCode = result.statusCode || 200;
+      res.end(JSON.stringify(result.body || {}));
       return;
     }
     if (req.url === "/api/generate") {
@@ -234,10 +189,6 @@ let browser;
 try {
   browser = await chromium.launch({ headless: true, ...(process.env.JAI_BROWSER_CHANNEL ? { channel: process.env.JAI_BROWSER_CHANNEL } : {}) });
   const page = await browser.newPage();
-  await page.route("https://assets.jai.test/**", async route => {
-    const seed = Number((new URL(route.request().url()).pathname.match(/fixture-(\d+)/)||[])[1]) || 0;
-    await route.fulfill({ status: 200, contentType: "image/png", headers: { "Access-Control-Allow-Origin": "*" }, body: makeSceneFixturePng(seed) });
-  });
   const remoteCheckpointRecords = new Map();
   const remoteArtifactRecords = new Map();
   let remoteCheckpointWrites = 0, remoteArtifactWrites = 0;
@@ -340,14 +291,14 @@ try {
   assert.equal(counters.directScenes, 1, "Visual production must automatically request and validate the directed shot plan");
   // El puente de recursos se prueba después de que existe el plan real de tomas;
   // la acción inicial #create solo genera el guion y no debe iniciar búsquedas visuales.
-  const assetBridgeReport = await page.evaluate(async () => window.JAIAutoVisualAssets.assignShotAssets([
-    { shot_id: "asset-fixture-01", subject: "chocolate melting", visual_prompt_en: "Chocolate melting in a warm bowl" },
-    { shot_id: "asset-fixture-02", subject: "cocoa butter", visual_prompt_en: "Cocoa butter separating during heating" }
-  ]));
-  assert.ok(assetBridgeReport.attempted > 0, "The automatic visual asset bridge must search once directed shots exist");
-  assert.equal(assetBridgeReport.assigned, 2, "Both manual fixture shots must receive distinct original images.");
-  assert.equal(assetBridgeReport.failed, 0, "Real-image fixture assignments must not fall back to procedural art.");
-  assert.ok(counters.assetSearch > 0, "The automatic visual asset bridge must reach the local licensed-image fixture");
+  const realAssetAssignments = await page.evaluate(() => currentShotPlan.map(shot => {
+    const assignment = window.jaiVisualAssignments?.[shot.shot_id];
+    return { shot_id: shot.shot_id, asset_id: assignment?.asset?.asset_id, title: assignment?.asset?.title, provider: assignment?.asset?.provider, license: assignment?.asset?.license, source_url: assignment?.asset?.source_url };
+  }));
+  assert.equal(realAssetAssignments.length, realScenePlan ? 4 : 8);
+  assert.ok(realAssetAssignments.every(item => item.asset_id && item.title && item.source_url?.startsWith("https://") && ["cc0","pdm","by"].includes(item.license)), "Every shot must use an original image with a compatible license and verifiable source.");
+  assert.equal(new Set(realAssetAssignments.map(item => item.asset_id)).size, realAssetAssignments.length, "Every shot must receive a distinct source image.");
+  assert.ok(counters.assetSearch >= realAssetAssignments.length, "The production visual engine must query real Openverse/Wikimedia sources for each shot.");
   assert.equal(await page.locator("#timelineTracks .scene").count(), realScenePlan ? 4 : 8, "The editable timeline must contain one full-duration shot per real conceptual scene.");
   assert.ok((await page.locator("#timelineTracks").innerText()).includes("SHOT-01"), "Directed shot IDs must be carried into the editable timeline");
   assert.equal(counters.images, 0, "The original-image pipeline must not call paid image-generation APIs or consume image credits");
