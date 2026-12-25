@@ -1559,11 +1559,7 @@ function drawVideoScene(item,index,progress,audioElapsed=0){
  const vectorShot=item?.directedShot;
  const assigned=window.jaiVisualAssignments?.[item?.shot_id];
  const hasAssignedMedia=!!(assigned?.prepared&&window.JAIMediaRenderer?.drawPreparedVisualNow);
- const hasProceduralLayers=Array.isArray(assigned?.preparedLayers)&&assigned.preparedLayers.length>=3;
- const hasVector=!!(vectorShot&&Array.isArray(vectorShot.layers)&&vectorShot.layers.length>=3);
- if(hasProceduralLayers){
-  if(!drawProceduralLayerStack(ctx,w,h,assigned.preparedLayers,p)){ctx.fillStyle="#071326";ctx.fillRect(0,0,w,h);}
- }else if(hasAssignedMedia){
+ if(hasAssignedMedia){
   if(assigned.prepared.source_type==="image"&&assigned.prepared.image){
    const frame=getPortraitFrame(assigned.prepared.image),eased=p*p*(3-2*p),zoom=1.025+eased*.065,drawWidth=w*zoom,drawHeight=h*zoom;
    const direction=index%2===0?1:-1,driftX=direction*(eased-.5)*Math.min(34,w*.05),driftY=Math.sin(eased*Math.PI+index*.6)*Math.min(24,h*.02);
@@ -1572,18 +1568,12 @@ function drawVideoScene(item,index,progress,audioElapsed=0){
    const rendered=window.JAIMediaRenderer.drawPreparedVisualNow(ctx,w,h,assigned.prepared,p,{fit:"cover",background:"#071326"});
    if(!rendered){ctx.fillStyle="#071326";ctx.fillRect(0,0,w,h);}
   }
- }else if(hasVector){
-  const previous=item?.previousDirectedShot,transition=String(item?.transition||"fade");
-  const duration=Math.max(.1,Math.min(1,Number(item?.transitionDuration)||.3));
-  const transitionProgress=Math.max(0,Math.min(1,(p*Math.max(.1,Number(item?.seconds)||3))/duration));
-  if(previous&&transition!=="cut"&&transitionProgress<1&&paintVectorShot(ctx,w,h,previous,1)){
-   ctx.save();
-   if(transition==="wipe"){ctx.beginPath();ctx.rect(0,0,w*transitionProgress,h);ctx.clip();}
-   else ctx.globalAlpha=transitionProgress;
-   paintVectorShot(ctx,w,h,vectorShot,p);
-   ctx.restore();
-  }else paintVectorShot(ctx,w,h,vectorShot,p);
  }else{
+  ctx.fillStyle="#071326";ctx.fillRect(0,0,w,h);
+  ctx.fillStyle="#F4F8FF";ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="700 24px Arial";
+  ctx.fillText("IMAGEN ORIGINAL NO DISPONIBLE",w/2,h/2);
+  return;
+ }
   const imageIndex=Number.isInteger(item?.visualIndex)?item.visualIndex:index,generated=jaiSceneImages[imageIndex];
   if(!generated||!generated.image){
    ctx.fillStyle="#07101e";ctx.fillRect(0,0,w,h);ctx.fillStyle="#f5fbff";ctx.textAlign="center";ctx.font="700 28px Arial";ctx.fillText("FOTOGRAMA NO DISPONIBLE",w/2,h/2);return;
