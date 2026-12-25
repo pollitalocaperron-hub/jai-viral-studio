@@ -895,7 +895,9 @@ export default async function handler(req, res) {
     layers: shot.layers.map((layer, layerIndex) => ({
       id: clean(layer?.id, 60) || "layer-" + (layerIndex + 1), description: clean(layer?.description, 260), role: clean(layer?.role, 120), character_id: clean(layer?.character_id, 80), part_id: clean(layer?.part_id, 80), parent_part_id: clean(layer?.parent_part_id, 80),
       path_d: layer.path_d.trim(), fill: clean(layer.fill, 16), stroke: clean(layer.stroke, 16), stroke_width: Number(layer.stroke_width),
-      pivot_x: Number(layer.pivot_x), pivot_y: Number(layer.pivot_y)
+      pivot_x: Number(layer.pivot_x), pivot_y: Number(layer.pivot_y),
+      geometry_autocorrected: layer.geometry_autocorrected === true,
+      geometry_correction_reason: clean(layer.geometry_correction_reason, 120) || null
     })),
     animation_steps: shot.animation_steps.map(step => ({
       target_id: clean(step?.target_id, 60), action: clean(step?.action, 180), from_state: clean(step?.from_state, 140), to_state: clean(step?.to_state, 140),
