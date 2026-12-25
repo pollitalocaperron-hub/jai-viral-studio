@@ -9,3 +9,5 @@ Re-run after Ubuntu 24.04 browser compatibility fix 1796669084888
 Isolated Groq scene validation: no Gemini repair call 1796669305748
 
 Manual development-only verification request 2026-12-25: sync GitHub Actions Groq/Gemini secrets to isolated jai-viral-studio-api-dev Worker and validate real AI scene director; stop on quota or billing warnings.
+
+Retry real provider output validation after SVG geometry and layer paint normalization fixes 2026-12-25T17:22Z.
