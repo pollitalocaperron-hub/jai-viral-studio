@@ -143,6 +143,7 @@ export default async function handler(req, res) {
     let openverseError = null;
     try {
       const token = await getOpenverseToken();
+      if (!token) throw new Error("Openverse credentials are not configured; using public Wikimedia Commons search.");
       const url = new URL("https://api.openverse.org/v1/images/");
       url.searchParams.set("q", query);
       url.searchParams.set("page_size", "12");
