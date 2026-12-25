@@ -4,7 +4,7 @@ Estado: especificación de producto para la rama de desarrollo. No declara capac
 
 ## Objetivo de producto
 
-J.A.I. debe poder transformar un tema o una idea en un vídeo vertical narrativo terminado, con escenas visualmente construidas y animadas. El resultado de referencia es el vídeo educativo del chef analizado en el archivo de referencia: un personaje reconocible que permanece consistente, un entorno ilustrado, objetos que interactúan, acciones que explican la narración, texto integrado en edición y un cierre que invita a responder o recordar la idea.
+J.A.I. debe poder transformar un tema o una idea en un vídeo vertical narrativo terminado, con escenas visualmente construidas y animadas. Los resultados de referencia son dos formatos complementarios: (a) el vídeo educativo del chef en cartoon 2D y (b) el vídeo de receta con objetos, alimentos y personajes estilizados en 3D. Ambos deben sentirse como piezas animadas completas: escenas visualmente construidas, objetos que interactúan, acciones que explican la narración, texto integrado en edición, voz y un cierre que invita a responder o recordar la idea.
 
 No se trata de una presentación de diapositivas, una secuencia de imágenes con zoom ni un montaje de subtítulos sobre material genérico. Cada escena debe representar y hacer avanzar una parte concreta de la historia.
 
@@ -12,12 +12,26 @@ No se trata de una presentación de diapositivas, una secuencia de imágenes con
 
 La dirección visual selecciona el lenguaje adecuado al tema y lo mantiene consistente durante todo el vídeo:
 
-1. **Ilustración 2D / cartoon**: personajes por capas, expresiones, gestos, utilería y fondos reutilizables. Es el perfil prioritario para reproducir el ejemplo del chef.
-2. **Animación 3D**: personajes y objetos tridimensionales, iluminación y cámara con continuidad.
+1. **Ilustración 2D / cartoon**: personajes por capas, expresiones, gestos, utilería y fondos reutilizables. Debe poder reproducir el ejemplo del chef.
+2. **Animación 3D estilizada**: personajes, alimentos y objetos tridimensionales con materiales suaves, proporciones caricaturizadas, iluminación cálida/cinemática, fondos escenográficos reutilizables y cámara con continuidad. Debe poder reproducir el ejemplo de receta/coco. Las escenas pueden alternar planos de producto, demostraciones de manos/objetos y reacciones de personajes sin perder la identidad del mundo visual.
 3. **Visual realista / documental**: clips o imágenes realistas con montaje, rótulos y gráficos explicativos; no debe presentarse como generación de personas realistas si solo se utilizaron recursos de archivo.
 4. **Motion graphics explicativos**: diagramas, tarjetas, comparaciones, indicadores y texto animado cuando el concepto lo requiera.
 
 El usuario puede indicar un estilo. Si no lo hace, J.A.I. debe elegirlo según el tema y explicar brevemente la elección. No mezclar estilos incompatibles entre escenas salvo que exista una razón narrativa.
+
+## Segunda referencia: receta animada 3D estilizada
+
+El segundo vídeo de referencia (aprox. 75 segundos, vertical) establece un perfil visual propio, distinto del chef 2D pero compatible con el mismo producto:
+
+- **Apariencia**: animación 3D caricaturizada de alimentos, utensilios y personajes; superficies suaves y redondeadas, iluminación cálida de estudio, fondos oscuros con una cocina/mesa reconocible, colores saturados y rótulos de alto contraste.
+- **Narrativa observada**: gancho/pregunta sobre el coco; presentación y apertura del ingrediente; preparación paso a paso; transformación de ingredientes mediante hervido, corte, licuado/colado y mezcla; preparación y horneado; explicación del resultado/beneficio; cierre y llamada a compartir/seguir.
+- **Composición**: alterna primeros planos de ingredientes y utensilios, escenas de proceso, comparaciones visuales, reacciones de personajes y planos finales del producto. Mantiene una paleta y un escenario reconocibles mientras cambia el objeto principal.
+- **Movimiento que debe existir**: abrir/partir, hervir con burbujas y vapor, retirar/cortar en cubos, verter, licuar, colar, añadir ingredientes, mezclar/amasar, formar porciones, introducir al horno, mostrar temporizador, retirar/separar y presentar el resultado. El movimiento debe verse en los fotogramas, no quedar solo descrito en el guion.
+- **Edición**: narración continua, subtítulos grandes por fragmentos, palabras clave resaltadas, rótulos breves para cantidades/temperatura/tiempo y efectos sonoros opcionales. Los subtítulos y rótulos se componen después de generar las escenas para conservar legibilidad.
+- **Continuidad**: ingredientes, recipientes y utensilios conservan forma, escala, color y estado entre tomas. Las transformaciones deben ser causales: el objeto que entra en una acción debe corresponder con el que sale de ella.
+- **Nota de inspección**: el archivo aportado contiene avisos superpuestos de la plataforma indicando que algunos segmentos no se pudieron cargar. Se ignoran como pidió el usuario; no se consideran parte del estilo ni del vídeo que J.A.I. debe imitar.
+
+El archivo de referencia permite describir el resultado visual y la secuencia, pero no demuestra qué modelos o herramientas se usaron ni que cada píxel se haya generado con IA. Para J.A.I., el requisito de producto será que los activos visuales, la voz y los elementos sonoros declarados como generados sean realmente generados, y que no se etiqueten recursos de archivo o simples composiciones como generación íntegra por IA.
 
 ## Gramática narrativa obligatoria
 
