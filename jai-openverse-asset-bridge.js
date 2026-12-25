@@ -39,12 +39,13 @@ function visualTerms(value) {
 async function autoAssignShotAssets(shots) {
   const list=Array.isArray(shots)?shots:[];
   const report={provider:"Openverse / Wikimedia Commons · recursos originales",attempted:0,assigned:0,failed:0,skipped:0,errors:[]};
+  const usedAssetIds=new Set();
   for(let index=0;index<list.length;index++){
     const shot=list[index],shotId=String(shot?.shot_id||"");
     if(!shotId||window.jaiVisualAssignments?.[shotId]?.prepared||window.jaiVisualAssignments?.[shotId]?.preparedLayers?.length===3){report.skipped++;continue;}
     const subjectTerms=[...new Set(visualTerms([shot.visual_subject,shot.subject,shot.visual_state].filter(Boolean).join(" ")))];
     const actionTerms=[...new Set(visualTerms([shot.visual_action,shot.setting,shot.environment].filter(Boolean).join(" ")))];
-    const terms=[...new Set([...subjectTerms.slice(0,5),...actionTerms.slice(0,3)])];
+    const terms=[...new Set([...subjectTerms.slice(0,4),...actionTerms.slice(0,1)])];
     const query=terms.slice(0,8).join(" ");
     if(subjectTerms.length<1||query.length<3){report.failed++;report.errors.push({shot_id:shotId,message:"La toma no contiene un sujeto concreto para buscar material visual real."});continue;}
     report.attempted++;
@@ -60,7 +61,7 @@ async function autoAssignShotAssets(shots) {
         const actionScore=actionHits/Math.max(1,Math.min(2,actionTerms.length));
         return {asset,score:subjectScore*.8+actionScore*.2,subjectHits};
       }).sort((a,b)=>b.score-a.score);
-      const match=ranked.find(item=>item.subjectHits>=1&&item.score>=0.4&&["cc0","pdm","by"].includes(String(item.asset.license||"").toLowerCase()));
+      const match=ranked.find(item=>item.subjectHits>=1&&item.score>=0.4&&!usedAssetIds.has(item.asset.id)&&["cc0","pdm","by"].includes(String(item.asset.license||"").toLowerCase()));
       if(!match)throw new Error("No se encontró una imagen original con coincidencia suficiente del sujeto y licencia comercial compatible.");
       const stored=await importOpenverseAsset(match.asset);
       const prepared=await prepareVisualAsset(stored);
@@ -68,6 +69,7 @@ async function autoAssignShotAssets(shots) {
       const library=readLibrary();
       if(!library.some(item=>item.id===match.asset.id))library.unshift(match.asset);
       saveLibrary(library);
+      usedAssetIds.add(match.asset.id);
       report.assigned++;
     }catch(error){report.failed++;report.errors.push({shot_id:shotId,message:String(error?.message||error).slice(0,220)});}
   }
@@ -94,7 +96,24 @@ async function restoreProceduralLayerAssignments(shots){
  }
  return {restored,missing};
 }
-window.JAIAutoVisualAssets={assignShotAssets:autoAssignShotAssets,restoreProceduralLayerAssignments};
+
+async function restoreRealImageAssignments(shots){
+ const restored=[],missing=[];
+ for(const shot of Array.isArray(shots)?shots:[]){
+  const shotId=String(shot?.shot_id||""),assetId=String(shot?.visual_asset_id||"");
+  if(!shotId||!assetId||shot.visual_source_type!=="image")continue;
+  try{
+   const asset=await getStoredAsset(assetId);
+   if(!asset?.blob){missing.push(shotId);continue;}
+   const prepared=await prepareVisualAsset(asset);
+   if(prepared.source_type!=="image"||!prepared.image){missing.push(shotId);continue;}
+   document.dispatchEvent(new CustomEvent("jai:visual-asset-ready",{detail:{asset,prepared,autoAssignShotId:shotId}}));
+   restored.push(shotId);
+  }catch(error){missing.push(shotId);}
+ }
+ return {restored,missing};
+}
+window.JAIAutoVisualAssets={assignShotAssets:autoAssignShotAssets,restoreProceduralLayerAssignments,restoreRealImageAssignments};
 document.dispatchEvent(new Event("jai:visual-asset-store-ready"));
 function init() {
   const studio = $("visualStudio");
