@@ -277,7 +277,12 @@ try {
 
   // La producción visual debe invocar automáticamente al director de tomas.
   await page.locator("#makeVisuals").click();
-  await page.waitForFunction(() => (document.querySelector("#visualStatus")?.textContent || "").includes("Ilustraciones 2D listas para animación"), null, { timeout: 30000 });
+  await page.waitForFunction(() => {
+    const status = document.querySelector("#visualStatus")?.textContent || "";
+    return status.includes("Ilustraciones 2D listas para animación") || /Producción detenida|Producción vectorial parcial|No se pudo completar|No hay escenas listas|Producción visual bloqueada|Espera a que termine/.test(status);
+  }, null, { timeout: 60000 });
+  const visualResult = await page.locator("#visualStatus").innerText();
+  assert.match(visualResult, /Ilustraciones 2D listas para animación/, "Visual generation failed: " + JSON.stringify({ visualStatus: visualResult, directorStatus: await page.locator("#directScenesStatus").innerText(), pageErrors: errors.slice(-20), consoleErrors: consoleErrors.slice(-20) }));
   assert.equal(counters.directScenes, 1, "Visual production must automatically request and validate the directed shot plan");
   // El puente de recursos se prueba después de que existe el plan real de tomas;
   // la acción inicial #create solo genera el guion y no debe iniciar búsquedas visuales.
