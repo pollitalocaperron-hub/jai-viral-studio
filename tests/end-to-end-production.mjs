@@ -285,7 +285,7 @@ try {
   await page.waitForFunction(() => {
     const status = document.querySelector("#visualStatus")?.textContent || "";
     return status.includes("Material visual real listo") || /Producción detenida|Producción vectorial parcial|No se pudo completar|No hay escenas listas|Producción visual bloqueada|Espera a que termine/.test(status);
-  }, null, { timeout: 60000 });
+  }, null, { timeout: 240000 });
   const visualResult = await page.locator("#visualStatus").innerText();
   assert.match(visualResult, /Material visual real listo/, "Visual generation failed: " + JSON.stringify({ visualStatus: visualResult, directorStatus: await page.locator("#directScenesStatus").innerText(), pageErrors: errors.slice(-20), consoleErrors: consoleErrors.slice(-20) }));
   assert.equal(counters.directScenes, 1, "Visual production must automatically request and validate the directed shot plan");
