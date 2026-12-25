@@ -36,7 +36,7 @@ function put(record) {
 }
 export async function importOpenverseAsset(asset) {
   const originalUrl = safeRemoteMediaUrl(asset?.original_url);
-  if (!originalUrl) throw new Error("Openverse no proporcionó una URL original HTTPS pública válida.");
+  if (!originalUrl) throw new Error("El proveedor no proporcionó una URL original HTTPS pública válida.");
   const response = await fetch(originalUrl, { mode: "cors", credentials: "omit", redirect: "error", signal: AbortSignal.timeout(12000) });
   if (!response.ok) throw new Error("El servidor del recurso respondió HTTP " + response.status + ".");
   const mime = String(response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
@@ -50,7 +50,7 @@ export async function importOpenverseAsset(asset) {
   const bitmap = await createImageBitmap(blob);
   if (bitmap.width * bitmap.height > 40000000) { bitmap.close(); throw new Error("La imagen supera el límite de 40 megapíxeles."); }
   const record = {
-    asset_id: "ov-" + String(asset.id || sha256.slice(0, 20)).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 80),
+    asset_id: "licensed-" + String(asset.id || sha256.slice(0, 20)).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 80),
     blob, mime_type: mime, width: bitmap.width, height: bitmap.height, sha256,
     title: String(asset.title || "Recurso Openverse").slice(0, 220),
     creator: String(asset.creator || "Autor no indicado").slice(0, 180),
