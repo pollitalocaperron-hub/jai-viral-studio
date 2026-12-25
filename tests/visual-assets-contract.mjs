@@ -30,7 +30,7 @@ assert.match(direct, /visual_prompt_en debe tener 35–60 palabras en inglés/);
 assert.match(direct, /tipo de plano y encuadre/);
 assert.match(direct, /No generes tarjetas de título, diapositivas, palabras repetidas/);
 assert.match(direct, /24 px o 12 grados/);
-assert.match(direct, /zero-opacity transforms silently erased real actions/);
+assert.match(direct, /zero-opacity transforms silently erased real actions/);\nassert.match(direct, /headLayer.parent_part_id = "torso"/);\nassert.match(direct, /armLayer.parent_part_id = "torso"/);\nassert.match(direct, /torsoLayer.part_id = "torso"/);
 assert.match(direct, /fallbackProgress = stepIndex === 0/);
 assert.match(direct, /character_rig es un objeto global/);
 assert.match(direct, /jai-protagonist/);
