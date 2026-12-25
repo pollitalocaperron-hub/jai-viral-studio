@@ -51,14 +51,17 @@ async function autoAssignShotAssets(shots) {
     try{
       const response=await fetch(API_BASE+"/api/search-visual-assets",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query})});
       if(!response.ok)throw new Error("búsqueda HTTP "+response.status);
-      const data=await response.json(),shotSet=new Set(terms);
+      const data=await response.json();
       const ranked=(Array.isArray(data.assets)?data.assets:[]).map(asset=>{
-        const titleTerms=visualTerms(asset.title+" "+asset.attribution);
-        const overlap=titleTerms.filter(term=>shotSet.has(term)).length;
-        return {asset,score:overlap/Math.max(1,Math.min(5,shotSet.size))};
+        const titleTerms=new Set(visualTerms([asset.title,asset.attribution,asset.description].filter(Boolean).join(" ")));
+        const subjectHits=subjectTerms.filter(term=>titleTerms.has(term)).length;
+        const actionHits=actionTerms.filter(term=>titleTerms.has(term)).length;
+        const subjectScore=subjectHits/Math.max(1,Math.min(2,subjectTerms.length));
+        const actionScore=actionHits/Math.max(1,Math.min(2,actionTerms.length));
+        return {asset,score:subjectScore*.8+actionScore*.2,subjectHits};
       }).sort((a,b)=>b.score-a.score);
-      const match=ranked.find(item=>item.score>=0.35 && ["cc0","pdm","by"].includes(String(item.asset.license||"").toLowerCase()));
-if(!match){await assignProcedural(shot,shotId);report.proceduralAssigned++;continue;}
+      const match=ranked.find(item=>item.subjectHits>=1&&item.score>=0.4&&["cc0","pdm","by"].includes(String(item.asset.license||"").toLowerCase()));
+      if(!match)throw new Error("No se encontró una imagen original con coincidencia suficiente del sujeto y licencia comercial compatible.");
       const stored=await importOpenverseAsset(match.asset);
       const prepared=await prepareVisualAsset(stored);
       document.dispatchEvent(new CustomEvent("jai:visual-asset-ready",{detail:{asset:stored,prepared,autoAssignShotId:shotId}}));
