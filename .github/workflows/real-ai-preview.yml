@@ -37,19 +37,30 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Deploy isolated development Worker and inspect provider secret names
+      - name: Deploy isolated development Worker and sync provider secrets
         run: |
+          set -euo pipefail
           npm install --global wrangler@4
+          for name in GROQ_API_KEY GEMINI_API_KEY CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::$name is missing from GitHub Actions configuration."
+              exit 1
+            fi
+          done
+          printf '%s' "$GROQ_API_KEY" | wrangler secret put GROQ_API_KEY --name jai-viral-studio-api-dev
+          printf '%s' "$GEMINI_API_KEY" | wrangler secret put GEMINI_API_KEY --name jai-viral-studio-api-dev
+          wrangler deploy --config ./wrangler.jsonc
           wrangler secret list --name jai-viral-studio-api-dev > worker-secrets.json
           node --input-type=module -e '
             import fs from "node:fs";
             const secrets=JSON.parse(fs.readFileSync("worker-secrets.json","utf8"));
             const names=new Set((Array.isArray(secrets)?secrets:[]).map(item=>item.name));
-            for(const name of ["GROQ_API_KEY","GEMINI_API_KEY","NETLIFY_INSPECT_URL","NETLIFY_INSPECT_SECRET"]) {
-              console.log("Isolated Worker " + name + ": " + (names.has(name) ? "configured" : "missing"));
+            for(const name of ["GROQ_API_KEY","GEMINI_API_KEY"]) {
+              const ok=names.has(name);
+              console.log("Isolated Worker " + name + ": " + (ok ? "configured" : "missing"));
+              if(!ok) process.exitCode=1;
             }
           '
-          wrangler deploy --config ./wrangler.jsonc
       - name: Install renderer test browser
         run: |
           npm install --no-audit --no-fund
