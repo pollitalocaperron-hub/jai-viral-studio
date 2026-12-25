@@ -615,7 +615,7 @@ async function designAnimationShots(internal=false){
    const transient=[408,500,502,503,504].includes(status);
    throw Object.assign(new Error((transient?"El proveedor está temporalmente indisponible (HTTP "+status+"). ":"")+"No se pudo diseñar la secuencia de tomas. "+(retryAfterSeconds?"Próximo intento recomendado en "+retryAfterSeconds+" segundos.":"El checkpoint se conserva.")),{status,retryAfterSeconds});
   }
-  if(data.vector_preview_ready!==true||!Array.isArray(data.shots)||data.shots.length<currentScenes.length*2)throw new Error("El motor activo no devolvió un plan completo de capas vectoriales independientes.");
+  if(data.vector_preview_ready!==true||!Array.isArray(data.shots)||data.shots.length<currentScenes.length)throw new Error("El motor activo no devolvió al menos una toma vectorial validada por cada escena conceptual.");
   const requiredNarrativeLayers=["subject","head","arm","context","detail","prop"];
   const validShots=data.shots.every(shot=>{
    const layers=new Map((shot.layers||[]).map(layer=>[layer.id,layer]));
