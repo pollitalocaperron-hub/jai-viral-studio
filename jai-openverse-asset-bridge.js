@@ -40,6 +40,10 @@ async function autoAssignShotAssets(shots) {
   const list=Array.isArray(shots)?shots:[];
   const report={provider:"Openverse / Wikimedia Commons · recursos originales",attempted:0,assigned:0,failed:0,skipped:0,errors:[]};
   const usedAssetIds=new Set();
+  const pending=[];
+  // Search metadata sequentially to preserve deterministic unique-asset selection.
+  // Download and decode the selected originals concurrently: a slow Commons host
+  // must not serialize every shot behind the previous image's 30-second timeout.
   for(let index=0;index<list.length;index++){
     const shot=list[index],shotId=String(shot?.shot_id||"");
     if(!shotId||window.jaiVisualAssignments?.[shotId]?.prepared||window.jaiVisualAssignments?.[shotId]?.preparedLayers?.length===3){report.skipped++;continue;}
@@ -50,7 +54,7 @@ async function autoAssignShotAssets(shots) {
     if(subjectTerms.length<1||query.length<3){report.failed++;report.errors.push({shot_id:shotId,message:"La toma no contiene un sujeto concreto para buscar material visual real."});continue;}
     report.attempted++;
     try{
-      const response=await fetch(API_BASE+"/api/search-visual-assets",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query})});
+      const response=await fetch(API_BASE+"/api/search-visual-assets",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query}),signal:AbortSignal.timeout(45000)});
       if(!response.ok)throw new Error("búsqueda HTTP "+response.status);
       const data=await response.json();
       const ranked=(Array.isArray(data.assets)?data.assets:[]).map(asset=>{
@@ -63,15 +67,25 @@ async function autoAssignShotAssets(shots) {
       }).sort((a,b)=>b.score-a.score);
       const match=ranked.find(item=>item.subjectHits>=1&&item.score>=0.4&&!usedAssetIds.has(item.asset.id)&&["cc0","pdm","by"].includes(String(item.asset.license||"").toLowerCase()));
       if(!match)throw new Error("No se encontró una imagen original con coincidencia suficiente del sujeto y licencia comercial compatible.");
-      const stored=await importOpenverseAsset(match.asset);
-      const prepared=await prepareVisualAsset(stored);
-      document.dispatchEvent(new CustomEvent("jai:visual-asset-ready",{detail:{asset:stored,prepared,autoAssignShotId:shotId}}));
-      const library=readLibrary();
-      if(!library.some(item=>item.id===match.asset.id))library.unshift(match.asset);
-      saveLibrary(library);
       usedAssetIds.add(match.asset.id);
-      report.assigned++;
+      pending.push({shotId,asset:match.asset});
     }catch(error){report.failed++;report.errors.push({shot_id:shotId,message:String(error?.message||error).slice(0,220)});}
+  }
+  const imported=await Promise.all(pending.map(async item=>{
+    try{
+      const stored=await importOpenverseAsset(item.asset);
+      const prepared=await prepareVisualAsset(stored);
+      if(prepared.source_type!=="image"||!prepared.image)throw new Error("El archivo original no se pudo decodificar como imagen.");
+      return {...item,stored,prepared};
+    }catch(error){return {...item,error};}
+  }));
+  for(const item of imported){
+    if(item.error){report.failed++;report.errors.push({shot_id:item.shotId,message:String(item.error?.message||item.error).slice(0,220)});continue;}
+    document.dispatchEvent(new CustomEvent("jai:visual-asset-ready",{detail:{asset:item.stored,prepared:item.prepared,autoAssignShotId:item.shotId}}));
+    const library=readLibrary();
+    if(!library.some(entry=>entry.id===item.asset.id))library.unshift(item.asset);
+    saveLibrary(library);
+    report.assigned++;
   }
   const saved=document.getElementById("jaiAssetSaved");if(saved)renderLibrary(saved);
   return report;
