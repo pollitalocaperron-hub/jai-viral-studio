@@ -3,11 +3,52 @@ import http from "node:http";
 import fs from "node:fs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
+import { deflateSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import inspectVisualHandler from "../api/inspect-visual.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+function pngChunk(type, data) {
+  const name = Buffer.from(type), length = Buffer.alloc(4), checksum = Buffer.alloc(4);
+  length.writeUInt32BE(data.length);
+  const payload = Buffer.concat([name, data]);
+  checksum.writeUInt32BE(pngCrc32(payload));
+  return Buffer.concat([length, payload, checksum]);
+}
+function pngCrc32(buffer) {
+  let crc = 0xffffffff;
+  for (const byte of buffer) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+function makeSceneFixturePng(seed = 0) {
+  const width = 360, height = 640, stride = width * 4 + 1, raw = Buffer.alloc(stride * height);
+  const ellipse = (x, y, cx, cy, rx, ry) => ((x-cx)*(x-cx))/(rx*rx)+((y-cy)*(y-cy))/(ry*ry) <= 1;
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const offset = y * stride + 1 + x * 4, noise = ((x * 17 + y * 29 + seed * 13) % 9) - 4;
+    let color = y < 420 ? [55 + Math.floor(y*.035), 69 + Math.floor(y*.025), 82 + Math.floor(y*.02)] : [145 + noise, 105 + noise, 72 + noise];
+    if (ellipse(x,y,118,330,63,145)) color = [224+noise, 211+noise, 185+noise];
+    if (ellipse(x,y,118,205,47,56)) color = [190+noise, 139+noise, 102+noise];
+    if (ellipse(x,y,118,148,51,18) || ellipse(x,y,118,127,43,17)) color = [241, 239, 228];
+    if (ellipse(x,y,258,454,87,29)) color = [36, 40, 43];
+    if (ellipse(x,y,258,446,67,18)) color = [93, 51 + (seed%5)*3, 36];
+    if (ellipse(x,y,252,438,48,11)) color = [153 + noise, 82 + noise, 45 + noise];
+    if (x > 285 && x < 345 && y > 445 && y < 460) color = [50, 53, 56];
+    raw[offset] = Math.max(0,Math.min(255,color[0]));
+    raw[offset+1] = Math.max(0,Math.min(255,color[1]));
+    raw[offset+2] = Math.max(0,Math.min(255,color[2]));
+    raw[offset+3] = 255;
+  }
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width,0); ihdr.writeUInt32BE(height,4);
+  ihdr[8]=8; ihdr[9]=6; ihdr[10]=0; ihdr[11]=0; ihdr[12]=0;
+  return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),pngChunk("IHDR",ihdr),pngChunk("IDAT",deflateSync(raw)),pngChunk("IEND",Buffer.alloc(0))]);
+}
+
 function apiResponse() {
   return {
     statusCode: 200, body: null, headers: {},
@@ -107,7 +148,16 @@ const server = http.createServer((req, res) => {
     res.setHeader("content-type", "application/json");
     if (req.url === "/api/search-visual-assets") {
       counters.assetSearch++;
-      res.end(JSON.stringify({ provider: "Openverse fixture", query: String(body.query || ""), assets: [], total_available: 0, storage: "metadata_only" }));
+      const assetId = "fixture-" + counters.assetSearch;
+      const query = String(body.query || "scene").trim();
+      res.end(JSON.stringify({ provider: "Wikimedia Commons test fixture", query, assets: [{
+        id: assetId, title: query, description: query,
+        creator: "J.A.I. integration fixture", attribution: "Synthetic image fixture for automated tests",
+        source_url: "https://commons.wikimedia.org/wiki/File:" + assetId + ".png",
+        thumbnail: "https://assets.jai.test/" + assetId + ".png",
+        original_url: "https://assets.jai.test/" + assetId + ".png",
+        license: "cc0", license_version: "1.0", provider: "Wikimedia Commons"
+      }], total_available: 1, storage: "metadata_only" }));
       return;
     }
     if (req.url === "/api/generate") {
@@ -184,6 +234,10 @@ let browser;
 try {
   browser = await chromium.launch({ headless: true, ...(process.env.JAI_BROWSER_CHANNEL ? { channel: process.env.JAI_BROWSER_CHANNEL } : {}) });
   const page = await browser.newPage();
+  await page.route("https://assets.jai.test/**", async route => {
+    const seed = Number((new URL(route.request().url()).pathname.match(/fixture-(\\d+)/)||[])[1]) || 0;
+    await route.fulfill({ status: 200, contentType: "image/png", headers: { "Access-Control-Allow-Origin": "*" }, body: makeSceneFixturePng(seed) });
+  });
   const remoteCheckpointRecords = new Map();
   const remoteArtifactRecords = new Map();
   let remoteCheckpointWrites = 0, remoteArtifactWrites = 0;
@@ -279,10 +333,10 @@ try {
   await page.locator("#makeVisuals").click();
   await page.waitForFunction(() => {
     const status = document.querySelector("#visualStatus")?.textContent || "";
-    return status.includes("Ilustraciones 2D listas para animación") || /Producción detenida|Producción vectorial parcial|No se pudo completar|No hay escenas listas|Producción visual bloqueada|Espera a que termine/.test(status);
+    return status.includes("Material visual real listo") || /Producción detenida|Producción vectorial parcial|No se pudo completar|No hay escenas listas|Producción visual bloqueada|Espera a que termine/.test(status);
   }, null, { timeout: 60000 });
   const visualResult = await page.locator("#visualStatus").innerText();
-  assert.match(visualResult, /Ilustraciones 2D listas para animación/, "Visual generation failed: " + JSON.stringify({ visualStatus: visualResult, directorStatus: await page.locator("#directScenesStatus").innerText(), pageErrors: errors.slice(-20), consoleErrors: consoleErrors.slice(-20) }));
+  assert.match(visualResult, /Material visual real listo/, "Visual generation failed: " + JSON.stringify({ visualStatus: visualResult, directorStatus: await page.locator("#directScenesStatus").innerText(), pageErrors: errors.slice(-20), consoleErrors: consoleErrors.slice(-20) }));
   assert.equal(counters.directScenes, 1, "Visual production must automatically request and validate the directed shot plan");
   // El puente de recursos se prueba después de que existe el plan real de tomas;
   // la acción inicial #create solo genera el guion y no debe iniciar búsquedas visuales.
@@ -291,11 +345,13 @@ try {
     { shot_id: "asset-fixture-02", subject: "cocoa butter", visual_prompt_en: "Cocoa butter separating during heating" }
   ]));
   assert.ok(assetBridgeReport.attempted > 0, "The automatic visual asset bridge must search once directed shots exist");
-  assert.ok(counters.assetSearch > 0, "The automatic visual asset bridge must reach the local Openverse fixture");
+  assert.equal(assetBridgeReport.assigned, 2, "Both manual fixture shots must receive distinct original images.");
+  assert.equal(assetBridgeReport.failed, 0, "Real-image fixture assignments must not fall back to procedural art.");
+  assert.ok(counters.assetSearch > 0, "The automatic visual asset bridge must reach the local licensed-image fixture");
   assert.equal(await page.locator("#timelineTracks .scene").count(), realScenePlan ? 4 : 8, "The editable timeline must contain one full-duration shot per real conceptual scene.");
   assert.ok((await page.locator("#timelineTracks").innerText()).includes("SHOT-01"), "Directed shot IDs must be carried into the editable timeline");
-  assert.equal(counters.images, 0, "The vector illustration pipeline must not call external image-generation APIs or consume image credits");
-  assert.equal(await page.locator("#visualScenes img").count(), realScenePlan ? 4 : 8, "Every directed shot must be rasterized and displayed as its own vector preview.");
+  assert.equal(counters.images, 0, "The original-image pipeline must not call paid image-generation APIs or consume image credits");
+  assert.equal(await page.locator("#visualScenes img").count(), realScenePlan ? 4 : 8, "Every directed shot must display its own decoded original image preview.");
   const localPreflightCallsBefore = counters.inspect;
   const localPreflight = await page.evaluate(() => runLocalVisualPreflight(currentShotPlan.map((shot, shotIndex) => ({ shot, sceneIndex: Number(shot.scene_index), auditIndex: shotIndex }))));
   assert.equal(localPreflight.length, realScenePlan ? 4 : 8, "Local visual preflight must inspect every directed shot.");
