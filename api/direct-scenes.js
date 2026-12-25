@@ -238,13 +238,23 @@ function normalizeDirectorLayer(layer) {
   if (!Number.isFinite(Number(layer.pivot_y))) layer.pivot_y = 640;
   layer.path_d = normalizeDirectorVectorPath(raw);
   const bounds = getVectorPathBounds(layer.path_d);
-  if (layer.id === "head" && (!bounds || bounds.width < 48 || bounds.height < 48 || bounds.areaRatio < 0.001)) {
-    // Repair only a non-renderable articulated head; keep the AI-directed scene and expose the correction.
-    layer.path_d = "M 270 330 C 270 260 310 220 360 220 C 410 220 450 260 450 330 C 450 400 410 440 360 440 C 310 440 270 400 270 330 Z";
-    layer.pivot_x = 360;
-    layer.pivot_y = 330;
-    layer.geometry_autocorrected = true;
-    layer.geometry_correction_reason = "degenerate_provider_head_path";
+  if (!bounds || bounds.width < 48 || bounds.height < 48 || bounds.areaRatio < 0.001) {
+    // Repair only non-renderable primitives; preserve the provider-directed shot and expose every correction.
+    const repairs = {
+      head: { path: "M 270 330 C 270 260 310 220 360 220 C 410 220 450 260 450 330 C 450 400 410 440 360 440 C 310 440 270 400 270 330 Z", x: 360, y: 330 },
+      arm: { path: "M 350 520 C 410 485 475 520 520 585 L 485 640 C 440 590 405 585 360 610 Z", x: 435, y: 560 },
+      context: { path: "M 40 820 L 680 820 L 680 1160 L 40 1160 Z", x: 360, y: 990 },
+      detail: { path: "M 520 420 L 600 500 L 520 580 L 440 500 Z", x: 520, y: 500 },
+      prop: { path: "M 440 700 L 620 700 L 620 840 L 440 840 Z", x: 530, y: 770 }
+    };
+    const repair = repairs[layer.id];
+    if (repair) {
+      layer.path_d = repair.path;
+      layer.pivot_x = repair.x;
+      layer.pivot_y = repair.y;
+      layer.geometry_autocorrected = true;
+      layer.geometry_correction_reason = "degenerate_provider_" + layer.id + "_path";
+    }
   }
 }
 
