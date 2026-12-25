@@ -353,10 +353,26 @@ try {
 
   // La producción visual debe invocar automáticamente al director de tomas.
   await page.locator("#makeVisuals").click();
-  await page.waitForFunction(() => {
-    const status = document.querySelector("#visualStatus")?.textContent || "";
-    return status.includes("Material visual real listo") || /Producción detenida|Producción vectorial parcial|No se pudo completar|No hay escenas listas|Producción visual bloqueada|Espera a que termine/.test(status);
-  }, null, { timeout: 240000 });
+  try {
+    await page.waitForFunction(() => {
+      const status = document.querySelector("#visualStatus")?.textContent || "";
+      return status.includes("Material visual real listo") || /Producción detenida|Producción vectorial parcial|No se pudo completar|No hay escenas listas|Producción visual bloqueada|Espera a que termine/.test(status);
+    }, null, { timeout: 240000 });
+  } catch (error) {
+    const diagnostic = await page.evaluate(() => ({
+      visualStatus: document.querySelector("#visualStatus")?.textContent || "",
+      directorStatus: document.querySelector("#directScenesStatus")?.textContent || "",
+      assetStatus: document.querySelector("#jaiAssetStatus")?.textContent || "",
+      pipeline: [...document.querySelectorAll("#pipelineProgress [data-pipeline]")].map(item => ({stage:item.dataset.pipeline,state:item.dataset.state,progress:item.querySelector("progress")?.value ?? null,text:item.textContent?.trim()||""})),
+      visualGenerationRunning: typeof visualGenerationRunning === "boolean" ? visualGenerationRunning : null,
+      shotCount: Array.isArray(window.currentShotPlan) ? window.currentShotPlan.length : null,
+      assignments: Object.entries(window.jaiVisualAssignments || {}).map(([shotId,item]) => ({shotId,hasImage:!!item?.prepared?.image,assetId:item?.asset?.asset_id||null})),
+      imagePreviews: document.querySelectorAll("#visualScenes img").length
+    }));
+    fs.mkdirSync(path.join(root, "artifacts"), { recursive: true });
+    fs.writeFileSync(path.join(root, "artifacts", "jai-visual-generation-timeout.json"), JSON.stringify({diagnostic,counters,error:error.message},null,2));
+    throw new Error("Visual generation did not reach a terminal state: " + JSON.stringify({diagnostic,counters}) + ". Original: " + error.message);
+  }
   const visualResult = await page.locator("#visualStatus").innerText();
   assert.match(visualResult, /Material visual real listo/, "Visual generation failed: " + JSON.stringify({ visualStatus: visualResult, directorStatus: await page.locator("#directScenesStatus").innerText(), pageErrors: errors.slice(-20), consoleErrors: consoleErrors.slice(-20) }));
   assert.equal(counters.directScenes, 1, "Visual production must automatically request and validate the directed shot plan");
