@@ -236,6 +236,9 @@ function normalizeDirectorLayer(layer) {
   if (!Number.isFinite(Number(layer.stroke_width))) layer.stroke_width = Number(readDirectorSvgAttribute(raw,"stroke-width")) || 3;
   if (!Number.isFinite(Number(layer.pivot_x))) layer.pivot_x = 360;
   if (!Number.isFinite(Number(layer.pivot_y))) layer.pivot_y = 640;
+  layer.stroke_width = Math.max(0, Math.min(24, Number(layer.stroke_width)));
+  layer.pivot_x = Math.max(0, Math.min(720, Number(layer.pivot_x)));
+  layer.pivot_y = Math.max(0, Math.min(1280, Number(layer.pivot_y)));
   layer.path_d = normalizeDirectorVectorPath(raw);
   const bounds = getVectorPathBounds(layer.path_d);
   if (!bounds || bounds.width < 48 || bounds.height < 48 || bounds.areaRatio < 0.001) {
