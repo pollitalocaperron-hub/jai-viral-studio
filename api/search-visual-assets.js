@@ -46,28 +46,47 @@ function normalizeWikimediaAsset(page) {
     media_type: "image"
   };
 }
+async function fetchWikimediaJson(url) {
+  let lastError = null;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const response = await fetch(url, {
+      headers: {
+        Accept: "application/json",
+        "Api-User-Agent": "JAI-Viral-Studio/1.0 (https://github.com/pollitalocaperron-hub/jai-viral-studio)",
+        "User-Agent": "JAI-Viral-Studio/1.0 (https://github.com/pollitalocaperron-hub/jai-viral-studio)"
+      },
+      signal: AbortSignal.timeout(15000)
+    });
+    if (response.ok) return response.json();
+    lastError = new Error("Wikimedia Commons HTTP " + response.status);
+    if (![429, 503].includes(response.status)) throw lastError;
+    const retryAfter = Number(response.headers.get("retry-after"));
+    const waitMs = Math.min(15000, Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 1500 * (2 ** attempt));
+    await new Promise(resolve => setTimeout(resolve, waitMs));
+  }
+  throw lastError || new Error("Wikimedia Commons rate limit persisted after retries.");
+}
 async function searchWikimediaCommons(query) {
   const url = new URL("https://commons.wikimedia.org/w/api.php");
   url.searchParams.set("action", "query");
   url.searchParams.set("generator", "search");
-  url.searchParams.set("gsrsearch", query);
   url.searchParams.set("gsrnamespace", "6");
-  url.searchParams.set("gsrlimit", "16");
+  url.searchParams.set("gsrlimit", "20");
   url.searchParams.set("prop", "info|imageinfo");
   url.searchParams.set("inprop", "url");
   url.searchParams.set("iiprop", "url|mime|extmetadata");
   url.searchParams.set("iiurlwidth", "1280");
+  url.searchParams.set("maxlag", "5");
   url.searchParams.set("format", "json");
   url.searchParams.set("origin", "*");
   const candidates = [...new Set([query, query.split(" ").slice(0, 4).join(" "), query.split(" ").slice(0, 2).join(" ")].filter(Boolean))];
   const assets = [];
-  for (const candidate of candidates) {
-    url.searchParams.set("gsrsearch", candidate);
-    const response = await fetch(url, { headers: { Accept: "application/json", "User-Agent": "JAI-Viral-Studio/1.0 (open educational video editor)" }, signal: AbortSignal.timeout(10000) });
-    if (!response.ok) throw new Error("Wikimedia Commons HTTP " + response.status);
-    const data = await response.json();
+  for (let index = 0; index < candidates.length; index++) {
+    url.searchParams.set("gsrsearch", candidates[index]);
+    const data = await fetchWikimediaJson(url);
     assets.push(...Object.values(data.query?.pages || {}).map(normalizeWikimediaAsset).filter(Boolean));
     if (assets.length >= 8) break;
+    if (index < candidates.length - 1) await new Promise(resolve => setTimeout(resolve, 1000));
   }
   return [...new Map(assets.map(asset => [asset.id, asset])).values()].slice(0, 12);
 }
