@@ -424,7 +424,12 @@ async function restoreJaiRecovery(){
   const prepared=await prepareJaiRecoveryMedia(snapshot,Array.isArray(snapshot.data.story)?snapshot.data.story:[]);
   if(currentPlanData||planningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){const status=$("autosaveStatus");if(status)status.textContent="El proyecto cambió durante la validación; se conservó sin reemplazarlo.";return;}
   loadSavedProject({topic:snapshot.topic,notes:snapshot.notes,plan:snapshot.plan,data:snapshot.data},{recovery:true});jaiProductionRunState=snapshot.productionRun&&snapshot.productionRun.version===1?snapshot.productionRun:null;currentRetentionMap=Array.isArray(snapshot.retentionMap)?snapshot.retentionMap:currentRetentionMap;currentShotPlan=prepared.shotPlan;
-  if(currentShotPlan.some(shot=>Array.isArray(shot.procedural_layer_asset_ids)&&shot.procedural_layer_asset_ids.length===3)){
+  if(currentShotPlan.some(shot=>shot.visual_asset_id&&shot.visual_source_type==="image")){
+    await waitForJaiVisualAssetBridge();
+    const imageRecovery=await window.JAIAutoVisualAssets.restoreRealImageAssignments(currentShotPlan);
+    if(imageRecovery?.missing?.length)console.warn("[JAI] Imágenes originales no recuperadas:",imageRecovery.missing);
+   }
+   if(currentShotPlan.some(shot=>Array.isArray(shot.procedural_layer_asset_ids)&&shot.procedural_layer_asset_ids.length===3)){
    await waitForJaiVisualAssetBridge();
    const layerRecovery=await window.JAIAutoVisualAssets.restoreProceduralLayerAssignments(currentShotPlan);
    if(layerRecovery?.missing?.length)console.warn("[JAI] Capas procedurales no recuperadas:",layerRecovery.missing);
