@@ -344,7 +344,7 @@ try {
   const renderButton = page.locator("#renderVideo");
   assert.equal(await renderButton.isDisabled(), true, "A recovered project without its directed shot plan and per-shot visual approvals must remain blocked from final export");
   assert.equal(await page.locator("#downloadVideo").isVisible(), false, "No final video download may be exposed before the render has completed its technical quality checks");
-  assert.match(await page.locator("#renderStatus").innerText(), /Exportación bloqueada:.*(revisión visual|animación 2D)/i, "The UI must explain that vector previews are not final cinematic assets");
+  assert.match(await page.locator("#renderStatus").innerText(), /Exportación bloqueada:.*(imágenes originales|revisión visual)/i, "The UI must explain that original scene images and visual approval are required before export");
   await page.evaluate(() => buildTimeline());
   assert.equal(await page.locator("#timelineTracks .scene").count(), 4, "A recovered four-shot directed plan must rebuild four timeline blocks, preserving the full 36-second storyboard");
   const rebuiltTimeline = await page.evaluate(() => ({
