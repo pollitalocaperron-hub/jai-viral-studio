@@ -14,22 +14,22 @@ function safeHttps(value) {
 }
 
 function cleanMetadata(value, max = 500) {
-  return text(String(value || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/\\s+/g, " "), max);
+  return text(String(value || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, " "), max);
 }
 function normalizeWikimediaAsset(page) {
   const info = page?.imageinfo?.[0] || {};
   const meta = info.extmetadata || {};
   const short = cleanMetadata(meta.LicenseShortName?.value || meta.License?.value, 80).toLowerCase();
   let license = "";
-  if (/\\bcc0\\b/.test(short)) license = "cc0";
-  else if (/public domain|\\bpd[- ]|\\bpublic-domain\\b/.test(short)) license = "pdm";
-  else if (/creative commons attribution|\\bcc by(?:\\s|$)/.test(short)) license = "by";
+  if (/\bcc0\b/.test(short)) license = "cc0";
+  else if (/public domain|\bpd[- ]|\bpublic-domain\b/.test(short)) license = "pdm";
+  else if (/creative commons attribution|\bcc by(?:\s|$)/.test(short)) license = "by";
   // BY-SA, NC and ND are intentionally excluded from automatic commercial reuse.
   if (!license) return null;
   const original = safeHttps(info.url);
   const thumbnail = safeHttps(info.thumburl || info.url);
   const source = safeHttps(page?.canonicalurl || page?.fullurl);
-  if (!original || !thumbnail || !source || !/^image\\/(jpeg|png|webp)$/i.test(info.mime || "")) return null;
+  if (!original || !thumbnail || !source || !/^image\/(jpeg|png|webp)$/i.test(info.mime || "")) return null;
   return {
     id: "commons-" + String(page.pageid || page.title || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 80),
     title: cleanMetadata(page.title || "Wikimedia Commons image", 220),
