@@ -38,25 +38,15 @@ function visualTerms(value) {
 }
 async function autoAssignShotAssets(shots) {
   const list=Array.isArray(shots)?shots:[];
-  const report={provider:"Openverse + J.A.I. procedural fallback",attempted:0,assigned:0,proceduralAssigned:0,skipped:0,errors:[]};
-  async function assignProcedural(shot,shotId){
-    const scene=await renderProceduralIllustration(shot);
-    const preparedLayers=[];
-    for(const layer of scene.layers){
-      const file=new File([layer.blob],"jai-"+shotId.replace(/[^a-zA-Z0-9_-]/g,"-")+"-"+layer.id+".png",{type:"image/png"});
-      const stored=await importLocalMediaFile(file);
-      preparedLayers.push({id:layer.id,role:layer.role,z:layer.z,asset:stored,prepared:await prepareVisualAsset(stored)});
-    }
-    const asset={asset_id:"procedural-"+shotId,title:"Ilustración procedural 2D · "+shotId,mime_type:"image/png",sha256:preparedLayers.map(layer=>layer.asset.sha256)};
-    document.dispatchEvent(new CustomEvent("jai:visual-asset-ready",{detail:{asset,preparedLayers,autoAssignShotId:shotId,visualProducer:"procedural-2d-layer-stack"}}));
-  }
+  const report={provider:"Openverse / Wikimedia Commons · recursos originales",attempted:0,assigned:0,failed:0,skipped:0,errors:[]};
   for(let index=0;index<list.length;index++){
     const shot=list[index],shotId=String(shot?.shot_id||"");
     if(!shotId||window.jaiVisualAssignments?.[shotId]?.prepared||window.jaiVisualAssignments?.[shotId]?.preparedLayers?.length===3){report.skipped++;continue;}
-    const concepts=[shot.subject,shot.visual_subject,shot.visual_state,shot.visual_action,shot.visual_composition,shot.setting,shot.environment,shot.background,shot.location,shot.on_screen_text,shot.continuity_anchor,shot.visual_prompt_en].filter(Boolean).join(" ");
-    const terms=[...new Set(visualTerms(concepts))];
-    const query=terms.slice(0,7).join(" ");
-    if(query.length<3){await assignProcedural(shot,shotId);report.proceduralAssigned++;continue;}
+    const subjectTerms=[...new Set(visualTerms([shot.visual_subject,shot.subject,shot.visual_state].filter(Boolean).join(" ")))];
+    const actionTerms=[...new Set(visualTerms([shot.visual_action,shot.setting,shot.environment].filter(Boolean).join(" ")))];
+    const terms=[...new Set([...subjectTerms.slice(0,5),...actionTerms.slice(0,3)])];
+    const query=terms.slice(0,8).join(" ");
+    if(subjectTerms.length<1||query.length<3){report.failed++;report.errors.push({shot_id:shotId,message:"La toma no contiene un sujeto concreto para buscar material visual real."});continue;}
     report.attempted++;
     try{
       const response=await fetch(API_BASE+"/api/search-visual-assets",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query})});
@@ -76,7 +66,7 @@ if(!match){await assignProcedural(shot,shotId);report.proceduralAssigned++;conti
       if(!library.some(item=>item.id===match.asset.id))library.unshift(match.asset);
       saveLibrary(library);
       report.assigned++;
-    }catch(error){try{await assignProcedural(shot,shotId);report.proceduralAssigned++;}catch(fallbackError){report.errors.push({shot_id:shotId,message:String(error?.message||error).slice(0,120),fallback:String(fallbackError?.message||fallbackError).slice(0,120)});}}
+    }catch(error){report.failed++;report.errors.push({shot_id:shotId,message:String(error?.message||error).slice(0,220)});}
   }
   const saved=document.getElementById("jaiAssetSaved");if(saved)renderLibrary(saved);
   return report;
