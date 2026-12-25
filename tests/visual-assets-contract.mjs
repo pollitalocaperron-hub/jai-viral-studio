@@ -29,7 +29,7 @@ assert.match(direct, /Actúa como director cinematográfico/);
 assert.match(direct, /visual_prompt_en debe tener 35–60 palabras en inglés/);
 assert.match(direct, /tipo de plano y encuadre/);
 assert.match(direct, /No generes tarjetas de título, diapositivas, palabras repetidas/);
-assert.match(direct, /24 px o 12 grados/);
+assert.match(direct, /24 px o 12 grados/);\nassert.match(direct, /zero-opacity transforms silently erased real actions/);\nassert.match(direct, /fallbackProgress = stepIndex === 0/);
 assert.match(direct, /character_rig es un objeto global/);
 assert.match(direct, /jai-protagonist/);
 assert.match(direct, /Cada toma l contiene solo context\/detail\/prop/);
