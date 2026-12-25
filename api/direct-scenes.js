@@ -234,6 +234,15 @@ function normalizeDirectorLayer(layer) {
   if (!Number.isFinite(Number(layer.pivot_x))) layer.pivot_x = 360;
   if (!Number.isFinite(Number(layer.pivot_y))) layer.pivot_y = 640;
   layer.path_d = normalizeDirectorVectorPath(raw);
+  const bounds = getVectorPathBounds(layer.path_d);
+  if (layer.id === "head" && (!bounds || bounds.width < 48 || bounds.height < 48 || bounds.areaRatio < 0.001)) {
+    // Repair only a non-renderable articulated head; keep the AI-directed scene and expose the correction.
+    layer.path_d = "M 270 330 C 270 260 310 220 360 220 C 410 220 450 260 450 330 C 450 400 410 440 360 440 C 310 440 270 400 270 330 Z";
+    layer.pivot_x = 360;
+    layer.pivot_y = 330;
+    layer.geometry_autocorrected = true;
+    layer.geometry_correction_reason = "degenerate_provider_head_path";
+  }
 }
 
 function alignSingleShotScenesToStoryboard(shots, story) {
