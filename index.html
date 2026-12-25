@@ -693,16 +693,12 @@ async function generateAIVisuals(internal=false){
  renderVisualScenes();
  try{
   const report=await window.JAIAutoVisualAssets.assignShotAssets(currentShotPlan);
-  if(report.failed||report.assigned!==currentShotPlan.length){
-   const details=(report.errors||[]).map(item=>item.shot_id+": "+item.message).join(" · ");
-   throw new Error("No se pudieron obtener imágenes originales pertinentes para todas las tomas ("+report.assigned+"/"+currentShotPlan.length+"). "+details+" No se sustituirán por figuras vectoriales.");
-  }
   let generatedCount=0;
   for(let i=0;i<scenes.length;i++){
    const scene=scenes[i],shots=currentShotPlan.filter(shot=>Number(shot.scene_index)===i);
    if(!shots.length)throw new Error("La escena "+(i+1)+" no tiene tomas dirigidas.");
    const firstShot=shots[0],assigned=window.jaiVisualAssignments?.[firstShot.shot_id],prepared=assigned?.prepared;
-   if(!prepared?.image||prepared.source_type!=="image")throw new Error("La toma "+firstShot.shot_id+" no contiene una imagen original decodificada.");
+   if(!prepared?.image||prepared.source_type!=="image")continue;
    const frame=getPortraitFrame(prepared.image);
    if(!frame||frame.width!==720||frame.height!==1280)throw new Error("No se pudo adaptar la imagen original de "+firstShot.shot_id+" al lienzo vertical.");
    jaiSceneImages[i]={src:frame.toDataURL("image/jpeg",.88),image:prepared.image,shot:firstShot.subject||scene.visual_subject,time:scene.time,sceneIndex:i,prompt:firstShot.visual_prompt_en,provider:assigned.asset?.provider||"Openverse",assetTitle:assigned.asset?.title||"",sourceUrl:assigned.asset?.source_url||"",license:assigned.asset?.license||""};
@@ -713,7 +709,11 @@ async function generateAIVisuals(internal=false){
    setPipelineStage("visual",percent,"Recursos originales descargados y decodificados: "+generatedCount+"/"+scenes.length,"running");
    renderVisualScenes();scheduleJaiAutosave();
   }
-  if(currentShotPlan.some(shot=>!window.jaiVisualAssignments?.[shot.shot_id]?.prepared?.image))throw new Error("Una o más tomas no conservaron su imagen asignada.");
+  const missingShots=currentShotPlan.filter(shot=>!window.jaiVisualAssignments?.[shot.shot_id]?.prepared?.image).map(shot=>shot.shot_id);
+  if(report.failed||report.assigned!==currentShotPlan.length||missingShots.length){
+   const details=(report.errors||[]).map(item=>item.shot_id+": "+item.message).join(" · ");
+   throw new Error("No se pudieron obtener imágenes originales pertinentes para todas las tomas ("+report.assigned+"/"+currentShotPlan.length+"). Faltan: "+missingShots.join(", ")+". "+details+" No se sustituirán por figuras vectoriales.");
+  }
   setPipelineStage("visual",100,generatedCount+" escenas con imágenes originales; pendientes de inspección semántica","done");
   $("visualStatus").textContent="Material visual real listo: "+generatedCount+" imágenes originales con fuente y licencia registradas. Ahora debe aprobarse la coincidencia semántica con cada acción.";
   setTaskProgress("visualStatus",100,"Imágenes originales listas · inspección pendiente");
