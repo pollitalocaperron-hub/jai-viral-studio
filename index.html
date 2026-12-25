@@ -1556,20 +1556,20 @@ function drawProceduralLayerStack(ctx,w,h,stack,progress){
 function drawVideoScene(item,index,progress,audioElapsed=0){
  const ctx=renderCtx,w=renderCanvas.width,h=renderCanvas.height,p=Math.max(0,Math.min(1,Number(progress)||0));
  ctx.clearRect(0,0,w,h);
- const vectorShot=item?.directedShot;
- const assigned=window.jaiVisualAssignments?.[item?.shot_id];
- const prepared=assigned?.prepared;
- if(!prepared||!window.JAIMediaRenderer?.drawPreparedVisualNow){
+ const vectorShot=item?.directedShot,assigned=window.jaiVisualAssignments?.[item?.shot_id],prepared=assigned?.prepared;
+ const imageIndex=Number.isInteger(item?.visualIndex)?item.visualIndex:index,generated=jaiSceneImages[imageIndex];
+ const sourceImage=prepared?.source_type==="image"&&prepared.image?prepared.image:generated?.image;
+ if(!sourceImage&&(!prepared||prepared.source_type==="image")){
   ctx.fillStyle="#071326";ctx.fillRect(0,0,w,h);
   ctx.fillStyle="#F4F8FF";ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="700 24px Arial";
   ctx.fillText("IMAGEN ORIGINAL NO DISPONIBLE",w/2,h/2);
   return;
  }
- if(prepared.source_type==="image"&&prepared.image){
-  const frame=getPortraitFrame(prepared.image),eased=p*p*(3-2*p),zoom=1.025+eased*.065,drawWidth=w*zoom,drawHeight=h*zoom;
+ if(sourceImage){
+  const frame=getPortraitFrame(sourceImage),eased=p*p*(3-2*p),zoom=1.025+eased*.065,drawWidth=w*zoom,drawHeight=h*zoom;
   const direction=index%2===0?1:-1,driftX=direction*(eased-.5)*Math.min(34,w*.05),driftY=Math.sin(eased*Math.PI+index*.6)*Math.min(24,h*.02);
   ctx.drawImage(frame,(w-drawWidth)/2+driftX,(h-drawHeight)/2+driftY,drawWidth,drawHeight);
- }else{
+ }else if(prepared){
   const rendered=window.JAIMediaRenderer.drawPreparedVisualNow(ctx,w,h,prepared,p,{fit:"cover",background:"#071326"});
   if(!rendered){
    ctx.fillStyle="#071326";ctx.fillRect(0,0,w,h);
@@ -1577,6 +1577,15 @@ function drawVideoScene(item,index,progress,audioElapsed=0){
    ctx.fillText("RECURSO VISUAL NO DISPONIBLE",w/2,h/2);
    return;
   }
+ }
+ const previousIndex=item&&Object.prototype.hasOwnProperty.call(item,"previousVisualIndex")?(Number.isInteger(item.previousVisualIndex)?item.previousVisualIndex:index-1):index-1;
+ const transition=String(item?.transition||"fade"),transitionDuration=Math.max(.1,Math.min(1,Number(item?.transitionDuration)||.3));
+ const transitionProgress=Math.max(0,Math.min(1,(p*Math.max(.1,Number(item?.seconds)||3))/transitionDuration));
+ if(previousIndex>=0&&transition!=="cut"&&transitionProgress<1&&jaiSceneImages[previousIndex]?.image){
+  const previous=getPortraitFrame(jaiSceneImages[previousIndex].image);ctx.save();
+  if(transition==="wipe"){ctx.beginPath();ctx.rect(0,0,w*(1-transitionProgress),h);ctx.clip();ctx.drawImage(previous,0,0,w,h);}
+  else{ctx.globalAlpha=1-transitionProgress;ctx.drawImage(previous,0,0,w,h);}
+  ctx.restore();
  }
  const shade=ctx.createLinearGradient(0,0,0,h);shade.addColorStop(0,"rgba(2,8,18,.10)");shade.addColorStop(.68,"rgba(2,8,18,.04)");shade.addColorStop(1,"rgba(2,8,18,.72)");ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);
  const profileId=String(vectorShot?.style_profile_id||currentVisualStyleProfileId||"cinematic-cartoon-story");
