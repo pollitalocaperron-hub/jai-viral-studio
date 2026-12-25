@@ -549,7 +549,6 @@ export default async function handler(req, res) {
       );
       const raw = await response.text();
       const data = parseProviderPayload(raw, response, "Gemini");
-      if (deferredRetryAfterSeconds && !data) geminiFailure = { status: response.status, retryAfterSeconds: deferredRetryAfterSeconds };
       geminiResponseMeta = { finishReason: data.candidates?.[0]?.finishReason || null, promptTokenCount: data.usageMetadata?.promptTokenCount ?? null, candidatesTokenCount: data.usageMetadata?.candidatesTokenCount ?? null, totalTokenCount: data.usageMetadata?.totalTokenCount ?? null };
       output = data.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "";
       if (!output) throw new Error("Gemini respondió sin contenido.");
@@ -900,7 +899,7 @@ export default async function handler(req, res) {
       console.warn("[JAI][Scene Director] Se activa el plan local validado tras fallar la reparación IA:", fallbackMessage);
     }
   }
-  if ((!parsed || validationError) && !fallbackMode) {
+  if (!parsed && !fallbackMode) {
     const localShots = buildLocalFallbackShots(topic, script, story);
     const localValidationError = validateShots(localShots, story, { requireNarrativeCharacter: false });
     if (localValidationError) {
@@ -916,7 +915,7 @@ export default async function handler(req, res) {
     parsed = parseDirectorOutput(output, story);
     provider = "Director vectorial local (sin IA)";
     fallbackMode = true;
-    fallbackReason = !parsed ? "invalid_provider_json" : "provider_plan_invalid";
+    fallbackReason = "invalid_provider_json";
     validationError = parsed ? validateShots(parsed.shots, story, { requireNarrativeCharacter: false }) : "No se pudo interpretar el respaldo local.";
     console.warn("[JAI][Scene Director] Respuesta IA inválida; se entrega respaldo local explícitamente identificado:", fallbackReason);
   }
