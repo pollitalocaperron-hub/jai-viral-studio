@@ -370,12 +370,14 @@ try {
         step_2: { i: "prop", a: "place", f: "held", t: "placed", s: [0, 0, 0, 1, 1], e: [24, 18, 0, 1, 1] }
       },
       layers: shot.layers.map(layer => {
+        const offset = ["detail", "prop"].includes(layer.id) ? Number(shot.scene_index) * 3 : 0;
+        const shiftPath = value => offset ? value.replace(/-?\\d+(?:\\.\\d+)?/g, number => String(Number(number) + offset)) : value;
         const pathMarkup = layer.id === "context"
           ? `<svg><rect x="100" y="900" width="520" height="100" fill="#D8E1E8" stroke="#25364A" stroke-width="6"/></svg>`
           : layer.id === "detail"
-            ? `<svg><path d="M 250 500 C 270 470 300 465 325 485 C 350 505 350 545 335 575 C 320 605 280 610 255 590 C 230 570 230 530 250 500 Z M 270 540 C 285 525 305 525 318 540 C 330 555 315 570 300 570 C 285 570 265 555 270 540 Z" fill="#E9D16C" stroke="#25364A" stroke-width="5"/></svg>`
+            ? `<svg><path d="${shiftPath("M 250 500 C 270 470 300 465 325 485 C 350 505 350 545 335 575 C 320 605 280 610 255 590 C 230 570 230 530 250 500 Z M 270 540 C 285 525 305 525 318 540 C 330 555 315 570 300 570 C 285 570 265 555 270 540 Z")}" fill="#E9D16C" stroke="#25364A" stroke-width="5"/></svg>`
             : layer.id === "prop"
-              ? `<svg><path d="M 485 560 C 495 525 520 500 550 495 C 585 490 615 515 620 550 C 625 585 600 615 570 625 C 545 635 520 625 505 605 C 490 590 480 575 485 560 Z M 525 560 C 540 540 560 540 575 555 C 590 570 575 590 555 590 C 540 590 520 575 525 560 Z" fill="#8FA9C4" stroke="#25364A" stroke-width="7"/></svg>`
+              ? `<svg><path d="${shiftPath("M 485 560 C 495 525 520 500 550 495 C 585 490 615 515 620 550 C 625 585 600 615 570 625 C 545 635 520 625 505 605 C 490 590 480 575 485 560 Z M 525 560 C 540 540 560 540 575 555 C 590 570 575 590 555 590 C 540 590 520 575 525 560 Z")}" fill="#8FA9C4" stroke="#25364A" stroke-width="7"/></svg>`
               : `<svg><path d="${layer.path_d}" fill="${layer.fill}" stroke="${layer.stroke}" stroke-width="${layer.stroke_width}"/></svg>`;
         return {
           ...layer, path_d: pathMarkup, fill: undefined, stroke: undefined, stroke_width: undefined,
@@ -395,7 +397,7 @@ try {
       "Scene props and environments must not be misclassified as bones of the protagonist rig.");
     assert.deepEqual(oneShotResponse.body.character_bible[0].parts.map(part => part.part_id).sort(), ["arm", "head", "torso"]);
     assert.deepEqual(oneShotResponse.body.shots[0].animation_steps[0].from_transform, { x: 0, y: 0, rotation: 0, scale: 1, opacity: 1 }, "Compact s/e arrays must normalize into complete animation transforms.");
-    assert.deepEqual(oneShotResponse.body.shots[0].animation_steps[0].to_transform, { x: 0, y: 28, rotation: 16, scale: 1.1, opacity: 1 }, "The director compact transform arrays must preserve visible arm motion.");
+    assert.deepEqual(oneShotResponse.body.shots[0].animation_steps[0].to_transform, { x: 0, y: 48, rotation: 16, scale: 1.1, opacity: 1 }, "The director compact transform arrays must preserve clearly visible arm motion.");
     assert.ok(oneShotResponse.body.shots.every(shot => shot.layers.every(layer => !layer.path_d.includes("<svg") && /Z$/.test(layer.path_d))),
       "Embedded SVG wrappers must be reduced to safe, closed path data.");
     assert.ok(!oneShotResponse.body.shots[0].layers.find(layer => layer.id === "subject").parent_part_id,
