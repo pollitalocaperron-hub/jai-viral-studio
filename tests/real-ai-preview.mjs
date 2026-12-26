@@ -161,6 +161,7 @@ for (let sceneIndex = 0; sceneIndex < story.length; sceneIndex++) {
   if (shot.layers.filter(layer => ["context", "detail", "prop"].includes(layer.id)).some(layer => layer.character_id || layer.part_id || layer.parent_part_id)) {
     throw new Error("Environment and props must remain separate from the protagonist's articulated rig.");
   }
+  }
 }
 const geometryByScene = new Map();
 for (const shot of data.shots) {
