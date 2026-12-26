@@ -785,7 +785,7 @@ try {
   {
     const story = makeValidPlan().story;
     const rawShots = makeValidDirectorShots(story).map((shot, shotIndex) => {
-      if (shotIndex === 0) shot.layers[0].path_d = "M 350 620 L 370 620 L 370 660 L 350 660 Z";
+      if (shotIndex === 0) shot.layers[0].path_d = "M 350 620 C 340 600 380 600 370 620 C 390 650 330 650 350 620 Z";
       if (shotIndex === 0) shot.layers[2].path_d = "M 500 420 L 505 420 L 505 425 L 500 425";
       if (shotIndex === 0) { shot.animation_steps[0].from_transform.x = 500; shot.animation_steps[0].to_transform.scale = 5; }
       if (shotIndex === 1) shot.visual_prompt_en = "A short visual prompt.";
