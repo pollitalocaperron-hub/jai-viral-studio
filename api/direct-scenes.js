@@ -661,7 +661,7 @@ export default async function handler(req, res) {
       const requestGemini = timeoutMs => fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
         method: "POST",
         headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 7000, thinkingConfig: { thinkingLevel: "MINIMAL" } } }),
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 8192, thinkingConfig: { thinkingLevel: "MINIMAL" } } }),
         signal: AbortSignal.timeout(timeoutMs)
       });
       const { response, deferredRetryAfterSeconds } = await fetchGeminiWithRetry(
