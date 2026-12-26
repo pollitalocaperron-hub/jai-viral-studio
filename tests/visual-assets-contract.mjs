@@ -85,4 +85,6 @@ assert.match(endpoint, /public domain/i);
 const store = readFileSync(new URL("../jai-visual-asset-store.js", import.meta.url), "utf8");
 assert.match(store, /provider: String\(asset\.provider/);
 assert.match(store, /asset_id: "licensed-"/);
-assert.match(renderer, /replace\(\/\\bPALABRA\\b\/gi/);\nassert.match(direct, /contornos orgánicos detallados/);\nconsole.log("Director-authored vector scene layers, motion and subtitle placeholder guards: PASS");
+assert.match(renderer, /replace\\(\\/\\\\bPALABRA\\\\b\\/gi/);
+assert.match(direct, /contornos orgánicos detallados/);
+console.log("Director-authored vector scene layers, motion and subtitle placeholder guards: PASS");
