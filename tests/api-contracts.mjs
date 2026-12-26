@@ -454,8 +454,14 @@ try {
         }
         if (target.includes("generativelanguage.googleapis.com")) {
           const repairPrompt = JSON.parse(options.body || "{}").contents?.[0]?.parts?.[0]?.text || "";
-          assert.match(repairPrompt, /detail y prop deben ser distintas en cada escena/);
-          return response({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify({ shots: validShots }) }] } }] });
+          assert.match(repairPrompt, /detail y prop deben ser geométricamente distintas entre escenas/);
+          const repairs = validShots.map((shot, shotIndex) => ({
+            shot_index: shotIndex,
+            shot_id: shot.shot_id,
+            scene_index: shot.scene_index,
+            layers: shot.layers.filter(layer => ["detail", "prop"].includes(layer.id)).map(layer => ({ id: layer.id, path_d: layer.path_d }))
+          }));
+          return response({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify({ repairs }) }] } }] });
         }
         throw new Error("Unexpected provider in duplicate geometry repair test: " + target);
       };
