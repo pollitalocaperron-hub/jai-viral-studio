@@ -268,11 +268,17 @@ function normalizeDirectorLayer(layer) {
     const repairs = {
       head: { path: "M 270 330 C 270 260 310 220 360 220 C 410 220 450 260 450 330 C 450 400 410 440 360 440 C 310 440 270 400 270 330 Z", x: 360, y: 330 },
       arm: { path: "M 350 520 C 410 485 475 520 520 585 L 485 640 C 440 590 405 585 360 610 Z", x: 435, y: 560 },
-      context: { path: "M 40 820 L 680 820 L 680 1160 L 40 1160 Z", x: 360, y: 990 },
-      detail: { path: "M 520 420 L 600 500 L 520 580 L 440 500 Z", x: 520, y: 500 },
-      prop: { path: "M 440 700 L 620 700 L 620 840 L 440 840 Z", x: 530, y: 770 }
+      context: { path: "M 35 770 C 145 735 245 745 360 770 C 475 795 575 785 685 750 L 685 1160 Q 360 1190 35 1160 Z", x: 360, y: 960 },
+      detail: { path: "M 520 420 C 575 430 615 475 605 525 C 595 580 540 610 485 590 C 430 570 410 520 430 475 C 445 440 480 415 520 420 Z", x: 520, y: 500 },
+      prop: { path: "M 440 700 C 455 665 500 650 540 660 C 580 650 615 680 620 715 C 635 750 605 790 565 795 C 525 815 475 795 455 775 C 425 760 420 725 440 700 Z", x: 530, y: 730 }
     };
-    const repair = repairs[layer.id];
+    const description = String(layer.description || "").toLowerCase();
+    const semanticPropRepair = layer.id === "prop" && /spatula|esp[aá]tula|utensil|turner/.test(description)
+      ? { path: "M 485 690 C 470 670 475 645 495 630 L 555 570 L 575 590 L 520 655 C 540 690 550 730 540 770 C 530 795 500 795 490 770 Z", x: 520, y: 680 }
+      : layer.id === "prop" && /patty|beef|carne|hamburg|meat/.test(description)
+        ? { path: "M 440 700 C 450 670 485 655 515 665 C 545 650 590 670 605 700 C 630 730 610 765 585 780 C 550 805 495 795 465 780 C 430 765 420 730 440 700 Z", x: 520, y: 730 }
+        : null;
+    const repair = semanticPropRepair || repairs[layer.id];
     if (repair) {
       layer.path_d = repair.path;
       layer.pivot_x = repair.x;
