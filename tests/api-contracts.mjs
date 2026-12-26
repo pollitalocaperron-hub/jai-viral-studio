@@ -366,8 +366,8 @@ try {
     const oneShotPerScene = shots.filter((shot, index) => index % 5 === 0).map(shot => ({
       ...shot, start_seconds: 0, end_seconds: 4.5, animation_steps: undefined,
       m: {
-        step_1: { i: "arm", a: "reach", f: "rest", t: "reach", s: [0, 0, 0, 1, 1], e: [0, 28, 16, 1.1, 1] },
-        step_2: { i: "prop", a: "place", f: "held", t: "placed", s: [0, 0, 0, 1, 1], e: [24, 18, 0, 1, 1] }
+        step_1: { a: "reach", f: "rest", t: "reach", s: [0, 0, 0, 1, 1], e: [0, 28, 16, 1.1, 1] },
+        step_2: { a: "place", f: "held", t: "placed", s: [0, 0, 0, 1, 1], e: [24, 18, 0, 1, 1] }
       },
       layers: shot.layers.map(layer => {
         const offset = ["detail", "prop"].includes(layer.id) ? Number(shot.scene_index) * 3 : 0;
@@ -397,6 +397,8 @@ try {
       "Scene props and environments must not be misclassified as bones of the protagonist rig.");
     assert.deepEqual(oneShotResponse.body.character_bible[0].parts.map(part => part.part_id).sort(), ["arm", "head", "torso"]);
     assert.deepEqual(oneShotResponse.body.shots[0].animation_steps[0].from_transform, { x: 0, y: 0, rotation: 0, scale: 1, opacity: 1 }, "Compact s/e arrays must normalize into complete animation transforms.");
+    assert.deepEqual(oneShotResponse.body.shots[0].animation_steps.map(step => step.target_id), ["arm", "prop"],
+      "The compact step_1/step_2 contract must restore arm/prop targets when the provider omits explicit IDs.");
     assert.deepEqual(oneShotResponse.body.shots[0].animation_steps[0].to_transform, { x: 0, y: 48, rotation: 16, scale: 1.1, opacity: 1 }, "The director compact transform arrays must preserve clearly visible arm motion.");
     assert.ok(oneShotResponse.body.shots.every(shot => shot.layers.every(layer => !layer.path_d.includes("<svg") && /Z$/.test(layer.path_d))),
       "Embedded SVG wrappers must be reduced to safe, closed path data.");
