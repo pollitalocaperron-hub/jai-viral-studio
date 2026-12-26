@@ -334,8 +334,9 @@ try {
     }
     const providerShots = shots.map((shot, index) => index === 2 ? { ...shot, animation_steps: shot.animation_steps.map((step, stepIndex) => stepIndex === 1 ? {
       ...step,
-      from_transform: { x: 96, y: -96, rotation: 360, scale: 1, opacity: 1 },
-      to_transform: { x: 96, y: -96, rotation: 360, scale: 1, opacity: 1 }
+      action: "El chef observa la sartén sin desplazar la herramienta.",
+      from_transform: { x: 0, y: 12, rotation: -4, scale: 0.85, opacity: 0.65 },
+      to_transform: { x: 0, y: 0, rotation: 0, scale: 1, opacity: 1 }
     } : step) } : shot);
     globalThis.fetch = async (url, options = {}) => {
       const target=String(url), payload=JSON.parse(options.body||"{}");
