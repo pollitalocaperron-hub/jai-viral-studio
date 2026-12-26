@@ -634,6 +634,7 @@ export default async function handler(req, res) {
     const fittedBounds = getVectorPathBounds(fitted);
     return fittedBounds && fittedBounds.width >= minWidth && fittedBounds.height >= minHeight && fittedBounds.areaRatio >= minAreaRatio && fittedBounds.areaRatio <= maxAreaRatio ? fitted : path;
   };
+  const parseDiagnostics = [];
   const parseDirectorOutput = (value, story) => {
     const raw = String(value || "").trim();
     const candidates = [raw.replace(/^\\x60\\x60\\x60(?:json)?\\s*/i, "").replace(/\\s*\\x60\\x60\\x60\\s*$/, "").trim()];
@@ -816,7 +817,9 @@ export default async function handler(req, res) {
         }
         return parsed;
       } catch (error) {
-        console.warn("[JAI][Scene Director] JSON parse/normalization failed: " + String(error?.message || error));
+        const diagnostic = { message: String(error?.message || error).slice(0, 240), length: candidate.length, preview: candidate.slice(0, 220), tail: candidate.slice(-160) };
+        parseDiagnostics.push(diagnostic);
+        console.warn("[JAI][Scene Director] JSON parse/normalization failed:", JSON.stringify(diagnostic));
       }
     }
     return null;
@@ -990,5 +993,5 @@ export default async function handler(req, res) {
     fallback_notice: fallbackMode ? "Modo de continuidad local gratuito: plan vectorial simbólico y simplificado; no equivale a una dirección generada por IA." : null,
     style_profile_id: styleProfile.id, style_profile_label: styleProfile.label, animation_plan_validated: true, vector_preview_ready: true, animation_ready: false,
     provider_failures: [groqFailure, geminiFailure].filter(Boolean),
-    providerFailures: [groqFailure, geminiFailure].filter(Boolean), groqResponseMeta, geminiResponseMeta, directorOutputSummary, validationError: providerValidationError, fallbackReason });
+    providerFailures: [groqFailure, geminiFailure].filter(Boolean), groqResponseMeta, geminiResponseMeta, directorOutputSummary, parseDiagnostics, outputPreview: String(output || "").slice(0, 220), outputTail: String(output || "").slice(-160), validationError: providerValidationError, fallbackReason });
 }
