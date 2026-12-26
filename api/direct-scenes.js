@@ -1073,6 +1073,15 @@ export default async function handler(req, res) {
       const fallbackStatus = Number(error?.status || 0);
       const fallbackMessage = String(error?.message || "Error del respaldo Gemini").slice(0, 240);
       console.warn("[JAI][Scene Director] Groq produjo un plan inválido y Gemini no pudo repararlo:", fallbackMessage, "validación Groq:", providerValidationError, "metadatos Gemini:", JSON.stringify(geminiResponseMeta));
+      if (fallbackStatus === 429) {
+        return res.status(429).json({
+          error: "El plan de Groq necesitaba reparación y el motor gratuito Gemini alcanzó su cuota temporal. No se realizará ningún cobro; conserva tu proyecto y vuelve a intentarlo cuando se renueve la cuota.",
+          diagnosticCode: "FREE_QUOTA_EXHAUSTED",
+          retryAfterSeconds: Number(error?.retryAfterSeconds) || null,
+          checkpointPreserved: true,
+          providerFailures: [groqFailure, { status: fallbackStatus, message: fallbackMessage, retryAfterSeconds: Number(error?.retryAfterSeconds) || null }].filter(Boolean)
+        });
+      }
       if (failClosedValidation) {
         return res.status(502).json({
           error: "El plan de IA no supera la validación estructural: " + String(providerValidationError || fallbackMessage),
@@ -1082,15 +1091,6 @@ export default async function handler(req, res) {
           checkpointPreserved: true,
           providerFailures: [groqFailure, { status: fallbackStatus || 502, message: fallbackMessage }].filter(Boolean),
           groqResponseMeta, geminiResponseMeta, directorOutputSummary, validationError: providerValidationError
-        });
-      }
-      if (fallbackStatus === 429) {
-        return res.status(429).json({
-          error: "El plan de Groq necesitaba reparación y el motor gratuito Gemini alcanzó su cuota temporal. No se realizará ningún cobro; conserva tu proyecto y vuelve a intentarlo cuando se renueve la cuota.",
-          diagnosticCode: "FREE_QUOTA_EXHAUSTED",
-          retryAfterSeconds: Number(error?.retryAfterSeconds) || null,
-          checkpointPreserved: true,
-          providerFailures: [groqFailure, { status: fallbackStatus, message: fallbackMessage, retryAfterSeconds: Number(error?.retryAfterSeconds) || null }].filter(Boolean)
         });
       }
       const localShots = buildLocalFallbackShots(topic, script, story);
