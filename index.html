@@ -1475,8 +1475,8 @@ function getPortraitFrame(source){
  portraitFrameCache.set(source,canvas);return canvas;
 }
 function drawReferenceTitle(ctx,title,w,h,profile){
- const cleaned=String(title||"").replace(/\\bPALABRA\\b/gi," ").replace(/\\s+/g," ").trim();
- const words=cleaned.split(/\\s+/).filter(Boolean);if(!words.length)return;
+ const cleaned=String(title||"").replace(/\bPALABRA\b/gi," ").replace(/\s+/g," ").trim();
+ const words=cleaned.split(/\s+/).filter(Boolean);if(!words.length)return;
  if(words.length>=3&&new Set(words.map(word=>word.toLowerCase())).size===1)return;
  let fontSize=36;ctx.font="900 "+fontSize+"px Arial";const lines=[];let line="";
  words.forEach(word=>{const candidate=line?line+" "+word:word;if(line&&ctx.measureText(candidate).width>w-112){lines.push(line);line=word;}else line=candidate;});
