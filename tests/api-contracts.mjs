@@ -340,7 +340,8 @@ try {
     globalThis.fetch = async (url, options = {}) => {
       const target=String(url), payload=JSON.parse(options.body||"{}");
       if(target.includes("api.groq.com")){
-        assert.match(payload.messages?.[1]?.content||"",/character_rig es un objeto global/);
+        assert.match(payload.messages?.[1]?.content||"",/una o dos tomas visuales por escena/);
+        assert.match(payload.messages?.[1]?.content||"",/seis capas subject,head,arm,context,detail,prop/);
         return response({choices:[{message:{content:JSON.stringify({shots:providerShots})}}]});
       }
       if(target.includes("generativelanguage.googleapis.com")){
