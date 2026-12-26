@@ -93,8 +93,8 @@ function makeValidDirectorShots(story) {
           { id: "prop", description: "Herramienta manipulada por el personaje", role: "prop", path_d: "M 485 560 C 495 525 520 500 550 495 C 585 490 615 515 620 550 C 625 585 600 615 570 625 C 545 635 520 625 505 605 C 490 590 480 575 485 560 Z M 525 560 C 540 540 560 540 575 555 C 590 570 575 590 555 590 C 540 590 520 575 525 560 Z", fill: "#8FA9C4", stroke: "#25364A", stroke_width: 7, pivot_x: 520, pivot_y: 600 }
         ],
         animation_steps: [
-          { target_id: "arm", action: "Levantar el brazo para señalar", from_state: "Brazo abajo", to_state: "Brazo elevado", start_progress: 0, end_progress: 0.5, from_transform: neutral, to_transform: { x: 18, y: -18, rotation: -24, scale: 1, opacity: 1 } },
-          { target_id: "prop", action: "Mover la herramienta hacia el componente", from_state: "Herramienta alejada", to_state: "Herramienta junto al componente", start_progress: 0.5, end_progress: 1, from_transform: { x: 0, y: 12, rotation: 0, scale: 1, opacity: 1 }, to_transform: { x: -28, y: -20, rotation: 18, scale: 1, opacity: 1 } }
+          { target_id: "arm", action: "Levantar el brazo para señalar", from_state: "Brazo abajo", to_state: "Brazo elevado", start_progress: 0, end_progress: 0.5, from_transform: neutral, to_transform: { x: 18, y: 48, rotation: -24, scale: 1, opacity: 1 } },
+          { target_id: "prop", action: "Mover la herramienta hacia el componente", from_state: "Herramienta alejada", to_state: "Herramienta junto al componente", start_progress: 0.5, end_progress: 1, from_transform: { x: 0, y: 12, rotation: 0, scale: 1, opacity: 1 }, to_transform: { x: -48, y: -36, rotation: 32, scale: 1, opacity: 1 } }
         ]
       });
       const createdShot = shots[shots.length - 1];
