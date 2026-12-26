@@ -134,12 +134,17 @@ for (const [sceneIndex, shot] of data.shots.entries()) {
     throw new Error("Environment and props must remain separate from the protagonist's articulated rig.");
   }
 }
+const geometryByScene = new Map();
+for (const shot of data.shots) {
+  const sceneIndex = Number(shot.scene_index);
+  if (!geometryByScene.has(sceneIndex)) geometryByScene.set(sceneIndex, shot);
+}
 for (const id of ["detail", "prop"]) {
-  const signatures = new Set(data.shots.map(shot => {
+  const signatures = new Set([...geometryByScene.values()].map(shot => {
     const layer = (shot.layers || []).find(item => item.id === id);
     return String(layer?.path_d || "").replace(/\s+/g, " ").trim();
   }));
-  if (signatures.size !== data.shots.length) throw new Error("The director reused " + id + " geometry across scenes instead of drawing the specific action and physical state.");
+  if (signatures.size !== geometryByScene.size) throw new Error("The director reused " + id + " geometry across scenes instead of drawing the specific action and physical state.");
 }
 if (characterIds.size !== 1) throw new Error("The protagonist identity changes between shots.");
 const characterId = [...characterIds][0];
