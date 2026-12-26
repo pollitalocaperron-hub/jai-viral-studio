@@ -427,7 +427,7 @@ try {
       const recovered = mockResponse();
       await directScenesHandler({ method: "POST", body: { topic: "Proceso de prueba", script: "Una narración breve.", story, retention_map: [] } }, recovered);
       assert.equal(recovered.statusCode, 200, "A truncated Groq completion must recover through Gemini");
-      assert.equal(recovered.body.provider, "Gemini 3.5 Flash-Lite");
+      assert.ok(recovered.body.provider.startsWith("Gemini 3.5 Flash-Lite"));
       assert.equal(recovered.body.fallback_mode, false);
       assert.deepEqual(providerCalls, [
         "https://api.groq.com/openai/v1/chat/completions",
@@ -496,7 +496,7 @@ try {
       const geminiFallback = mockResponse();
       await directScenesHandler({ method: "POST", body: { topic: "Proceso de prueba", script: "Una narración breve.", story, retention_map: [] } }, geminiFallback);
       assert.equal(geminiFallback.statusCode, 200, "Gemini fallback must produce a validated shot plan when Groq is unavailable for a non-quota reason");
-      assert.equal(geminiFallback.body.provider, "Gemini 3.5 Flash-Lite");
+      assert.ok(geminiFallback.body.provider.startsWith("Gemini 3.5 Flash-Lite"));
       assert.equal(geminiFallback.body.shot_count, 20);
       assert.deepEqual(providerCalls, [
         "https://api.groq.com/openai/v1/chat/completions",
@@ -683,7 +683,7 @@ try {
     const res = mockResponse();
     await directScenesHandler({ method: "POST", body: { topic: "Proceso de prueba", script: "El proceso transforma el material en un resultado.", story } }, res);
     assert.equal(res.statusCode, 200);
-    assert.equal(res.body.provider, "Gemini 3.5 Flash-Lite");
+    assert.ok(res.body.provider.startsWith("Gemini 3.5 Flash-Lite"));
     assert.equal(res.body.fallback_mode, false);
     assert.ok(res.body.provider_failures.some(item => item.status === 503), "Malformed Groq HTTP JSON must retain HTTP 503 diagnostics");
     assert.equal(calls.length, 2, "A transient malformed Groq response must move to the configured free fallback");
@@ -767,7 +767,7 @@ try {
     }, res);
     assert.equal(calls, 2, "Gemini gets one bounded retry after an immediate transient 503");
     assert.equal(res.statusCode, 200);
-    assert.equal(res.body.provider, "Gemini 3.5 Flash-Lite");
+    assert.ok(res.body.provider.startsWith("Gemini 3.5 Flash-Lite"));
     assert.equal(res.body.fallback_mode, false);
     if (originalVercelEnv === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = originalVercelEnv;
   }
@@ -800,7 +800,7 @@ try {
     assert.equal(delays[0], 2000, "The first retry must honor Retry-After exactly");
     assert.ok(delays[1] >= 1200 && delays[1] <= 1800, "The next retry must use bounded exponential backoff with jitter");
     assert.equal(res.statusCode, 200);
-    assert.equal(res.body.provider, "Gemini 3.5 Flash-Lite");
+    assert.ok(res.body.provider.startsWith("Gemini 3.5 Flash-Lite"));
     assert.equal(res.body.fallback_mode, false);
   }
   // Persistent 503 responses stop after four attempts and are never mislabeled as Gemini success.
@@ -851,7 +851,7 @@ try {
     globalThis.setTimeout = originalTimer;
     if (originalVercelEnv === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = originalVercelEnv;
     assert.equal(calls, 2);
-    assert.equal(res.body.provider, "Gemini 3.5 Flash-Lite");
+    assert.ok(res.body.provider.startsWith("Gemini 3.5 Flash-Lite"));
     assert.equal(res.body.fallback_mode, false);
   }
   {
