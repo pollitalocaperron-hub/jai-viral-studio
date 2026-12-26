@@ -853,14 +853,32 @@ export default async function handler(req, res) {
               const byId = new Map([...sharedRigLayers, ...(Array.isArray(normalized.layers) ? normalized.layers : [])].map(layer => [layer.id, layer]));
               normalized.layers = ["subject", "head", "arm", "context", "detail", "prop"].map(id => byId.get(id)).filter(Boolean);
             }
-            const protagonistId = clean(normalized.layers?.find(layer => String(layer.id) === "subject")?.character_id, 80) || "jai-protagonist";
+            const subjectLayer = normalized.layers?.find(layer => String(layer.id) === "subject");
+            const protagonistId = subjectLayer?.character_id == null ? "jai-protagonist" : clean(subjectLayer.character_id, 80);
             const roleByLayer = { subject: "subject", head: "character", arm: "character", context: "environment", detail: "detail", prop: "prop" };
             normalized.layers = (Array.isArray(normalized.layers) ? normalized.layers : []).map(layer => {
               const id = String(layer.id || "");
-              if (id === "subject") return { ...layer, role: "subject", character_id: protagonistId, part_id: "torso", parent_part_id: null };
-              if (id === "head") return { ...layer, role: "character", character_id: protagonistId, part_id: "head", parent_part_id: "torso" };
-              if (id === "arm") return { ...layer, role: "character", character_id: protagonistId, part_id: "arm", parent_part_id: "torso" };
-              if (["context", "detail", "prop"].includes(id)) return { ...layer, role: roleByLayer[id], character_id: null, part_id: null, parent_part_id: null };
+              if (id === "subject") return {
+                ...layer, role: layer.role || "subject",
+                character_id: layer.character_id == null ? protagonistId : layer.character_id,
+                part_id: layer.part_id == null ? "torso" : layer.part_id,
+                parent_part_id: layer.parent_part_id ?? null
+              };
+              if (id === "head" || id === "arm") return {
+                ...layer, role: layer.role || "character",
+                character_id: layer.character_id == null ? protagonistId : layer.character_id,
+                part_id: layer.part_id == null ? id : layer.part_id,
+                parent_part_id: layer.parent_part_id == null ? "torso" : layer.parent_part_id
+              };
+              if (["context", "detail", "prop"].includes(id)) {
+                const customRigPart = !!clean(layer.character_id, 80) && !!clean(layer.part_id, 80) && clean(layer.part_id, 80) !== id;
+                return {
+                  ...layer, role: layer.role || roleByLayer[id],
+                  character_id: customRigPart ? layer.character_id : null,
+                  part_id: customRigPart ? layer.part_id : null,
+                  parent_part_id: customRigPart ? (layer.parent_part_id ?? null) : null
+                };
+              }
               return layer;
             });
             if (!Array.isArray(normalized.animation_steps) && normalized.m && typeof normalized.m === "object" && !Array.isArray(normalized.m)) {
