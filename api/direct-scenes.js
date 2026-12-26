@@ -873,7 +873,7 @@ export default async function handler(req, res) {
               if (["context", "detail", "prop"].includes(id)) {
                 const customRigPart = !!clean(layer.character_id, 80) && !!clean(layer.part_id, 80) && clean(layer.part_id, 80) !== id;
                 return {
-                  ...layer, role: layer.role || roleByLayer[id],
+                  ...layer, role: customRigPart ? "character" : (layer.role || roleByLayer[id]),
                   character_id: customRigPart ? layer.character_id : null,
                   part_id: customRigPart ? layer.part_id : null,
                   parent_part_id: customRigPart ? (layer.parent_part_id ?? null) : null
