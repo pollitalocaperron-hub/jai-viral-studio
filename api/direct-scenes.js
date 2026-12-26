@@ -865,12 +865,12 @@ export default async function handler(req, res) {
         applyMinimumVisibleActionMotion(parsed.shots);
       }
       validationError = parsed ? validateShots(parsed?.shots, story) : "Gemini no devolvió JSON válido.";
-      providerValidationError = validationError;
+      if (!providerValidationError) providerValidationError = validationError;
       provider = "Gemini 3.5 Flash-Lite (respaldo por validación)";
     } catch (error) {
       const fallbackStatus = Number(error?.status || 0);
       const fallbackMessage = String(error?.message || "Error del respaldo Gemini").slice(0, 240);
-      console.warn("[JAI][Scene Director] Groq produjo un plan inválido y Gemini no pudo repararlo:", fallbackMessage);
+      console.warn("[JAI][Scene Director] Groq produjo un plan inválido y Gemini no pudo repararlo:", fallbackMessage, "validación Groq:", providerValidationError, "metadatos Gemini:", JSON.stringify(geminiResponseMeta));
       if (fallbackStatus === 429) {
         return res.status(429).json({
           error: "El plan de Groq necesitaba reparación y el motor gratuito Gemini alcanzó su cuota temporal. No se realizará ningún cobro; conserva tu proyecto y vuelve a intentarlo cuando se renueve la cuota.",
