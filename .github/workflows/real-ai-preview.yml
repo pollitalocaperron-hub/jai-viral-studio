@@ -52,8 +52,16 @@ jobs:
               exit 1
             fi
           done
-          printf '%s' "$GROQ_API_KEY" | wrangler secret put GROQ_API_KEY --name jai-viral-studio-api-dev
-          printf '%s' "$GEMINI_API_KEY" | wrangler secret put GEMINI_API_KEY --name jai-viral-studio-api-dev
+          trap 'rm -f worker-secrets-upload.json worker-secrets.json' EXIT
+          node --input-type=module -e '
+            import fs from "node:fs";
+            fs.writeFileSync("worker-secrets-upload.json", JSON.stringify({
+              GROQ_API_KEY: process.env.GROQ_API_KEY,
+              GEMINI_API_KEY: process.env.GEMINI_API_KEY
+            }), { mode: 0o600 });
+          '
+          # Bulk upload both secrets in one Worker version to avoid an undeployed intermediate version.
+          wrangler secret bulk worker-secrets-upload.json --name jai-viral-studio-api-dev
           wrangler deploy --config ./wrangler.jsonc
           wrangler secret list --name jai-viral-studio-api-dev > worker-secrets.json
           node --input-type=module -e '
