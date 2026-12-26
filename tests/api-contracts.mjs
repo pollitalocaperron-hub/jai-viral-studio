@@ -575,7 +575,7 @@ try {
     ) }));
     const customRigResponse = mockResponse();
     await directScenesHandler({ method: "POST", body: { topic: "Rig personalizado", script: "Narración de prueba.", story, shot_plan: customRigPlan } }, customRigResponse);
-    assert.equal(customRigResponse.statusCode, 200);
+    assert.equal(customRigResponse.statusCode, 200, JSON.stringify(customRigResponse.body));
     assert.equal(customRigResponse.body.reusable_rigs[0].bones.find(bone => bone.bone_id === "head").parent_bone_id, "housing",
       "A valid explicit parent_part_id from the director must override the default head-to-torso inference.");
 
