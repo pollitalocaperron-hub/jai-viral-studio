@@ -974,11 +974,11 @@ export default async function handler(req, res) {
   if ((!parsed || validationError) && provider.startsWith("Groq") && process.env.GEMINI_API_KEY && !isolatedGroqPreviewTest) {
     try {
       if (!parsed) {
-        const legacyRepairPrompt = prompt + "\n\nREPARACIÓN OBLIGATORIA: el plan anterior no pudo analizarse como JSON. Devuelve un plan JSON completo válido con scenes scene_0 hasta scene_" + (story.length - 1) + ", character_rig global y seis capas completas por toma. Cada path_d de subject/head/arm/detail/prop debe tener 180–500 caracteres y al menos tres curvas C/Q; detail y prop deben tener geometría distinta por escena. Conserva las acciones, tiempos y narración. Responde solo JSON.";
+        const legacyRepairPrompt = prompt + "\n\nREPARACIÓN OBLIGATORIA: el plan anterior no pudo analizarse como JSON. Devuelve un arreglo shots JSON completo válido, con una o dos tomas por cada escena conceptual y seis capas por toma. No incluyas character_rig global; el servidor añadirá metadatos de rig. Cada path_d de subject/head/arm/detail/prop debe tener 180–500 caracteres y al menos tres curvas C/Q; detail y prop deben tener geometría distinta por escena. Conserva las acciones, tiempos y narración. Responde solo JSON.";
         const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
           method: "POST",
           headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
-          body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: legacyRepairPrompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 7500 } }),
+          body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: legacyRepairPrompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 8192 } }),
           signal: AbortSignal.timeout(45000)
         });
         const raw = await response.text();
