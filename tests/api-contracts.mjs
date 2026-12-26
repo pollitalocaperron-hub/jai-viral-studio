@@ -484,7 +484,8 @@ try {
         if (target.includes("api.groq.com")) return response({ error: { message: "Temporary Groq service unavailable" } }, 503);
         if (target.includes("generativelanguage.googleapis.com")) {
           const payload = JSON.parse(options.body || "{}");
-          assert.match(payload.contents?.[0]?.parts?.[0]?.text || "", /character_rig es un objeto global/);
+          assert.match(payload.contents?.[0]?.parts?.[0]?.text || "", /exactamente una toma por cada escena del storyboard/);
+          assert.match(payload.contents?.[0]?.parts?.[0]?.text || "", /seis capas subject,head,arm,context,detail,prop/);
           return response({ candidates: [{ content: { parts: [{ text: JSON.stringify({ shots }) }] } }] });
         }
         throw new Error("Unexpected provider in Gemini scene-director fallback test: " + target);
