@@ -142,8 +142,7 @@ for (let sceneIndex = 0; sceneIndex < story.length; sceneIndex++) {
   for (const step of shot.animation_steps || []) {
     const from = step.from_transform || {}, to = step.to_transform || {};
     const delta = Math.max(Math.abs(Number(to.x) - Number(from.x)), Math.abs(Number(to.y) - Number(from.y)),
-      Math.abs(Number(to.rotation) - Number(from.rotation)) * 1.5, Math.abs(Number(to.scale) - Number(from.scale)) * 100,
-      Math.abs(Number(to.opacity) - Number(from.opacity)) * 100);
+      Math.abs(Number(to.rotation) - Number(from.rotation)) * 1.5, Math.abs(Number(to.scale) - Number(from.scale)) * 100);
     if (delta < 48) throw new Error("The provider animation is too subtle to read: each physical arm/prop action must move at least 48 px equivalents.");
   }
   for (const layer of shot.layers) {
