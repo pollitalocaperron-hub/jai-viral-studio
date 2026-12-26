@@ -374,7 +374,7 @@ try {
     throw new Error("Visual generation did not reach a terminal state: " + JSON.stringify({diagnostic,counters}) + ". Original: " + error.message);
   }
   const visualResult = await page.locator("#visualStatus").innerText();
-  assert.match(visualResult, /Composición vectorial J\\.A\\.I\\. lista/, "Visual generation failed: " + JSON.stringify({ visualStatus: visualResult, directorStatus: await page.locator("#directScenesStatus").innerText(), pageErrors: errors.slice(-20), consoleErrors: consoleErrors.slice(-20) }));
+  assert.match(visualResult, /Composición vectorial J\.A\.I\. lista/, "Visual generation failed: " + JSON.stringify({ visualStatus: visualResult, directorStatus: await page.locator("#directScenesStatus").innerText(), pageErrors: errors.slice(-20), consoleErrors: consoleErrors.slice(-20) }));
   assert.equal(counters.directScenes, 1, "Visual production must automatically request and validate the directed shot plan");
   // La producción visual debe usar las capas vectoriales validadas del director, no fotos externas.
   const directedVectorAudit = await page.evaluate(() => currentShotPlan.map(shot => ({
