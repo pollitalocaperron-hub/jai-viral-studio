@@ -431,6 +431,41 @@ try {
       assert.equal(recovered.body.groqResponseMeta?.finishReason, "length");
     }
 
+    // Repeated prop/detail paths across conceptual scenes must trigger a Gemini geometry repair.
+    {
+      const story = makeValidPlan().story;
+      const validShots = makeValidDirectorShots(story).filter((shot, index) => index % 2 === 0).map(shot => ({
+        ...shot, end_seconds: (Number(shot.scene_index) + 1) * 9
+      }));
+      const duplicateShots = validShots.map(shot => ({
+        ...shot,
+        layers: shot.layers.map(layer => ["detail", "prop"].includes(layer.id)
+          ? { ...layer, path_d: validShots[0].layers.find(item => item.id === layer.id).path_d }
+          : layer)
+      }));
+      const calls = [];
+      globalThis.fetch = async (url, options = {}) => {
+        const target = String(url);
+        calls.push(target);
+        if (target.includes("api.groq.com")) {
+          return response({ choices: [{ message: { content: JSON.stringify({ shots: duplicateShots }) }, finish_reason: "stop" }] });
+        }
+        if (target.includes("generativelanguage.googleapis.com")) {
+          const repairPrompt = JSON.parse(options.body || "{}").contents?.[0]?.parts?.[0]?.text || "";
+          assert.match(repairPrompt, /detail y prop deben ser distintas en cada escena/);
+          return response({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify({ shots: validShots }) }] } }] });
+        }
+        throw new Error("Unexpected provider in duplicate geometry repair test: " + target);
+      };
+      const res = mockResponse();
+      await directScenesHandler({ method: "POST", body: { topic: "Proceso con cuatro acciones", script: "Una narración breve.", story, retention_map: [] } }, res);
+      assert.equal(res.statusCode, 200, JSON.stringify(res.body));
+      assert.match(res.body.provider, /^Gemini/);
+      assert.equal(res.body.fallback_mode, false);
+      assert.equal(res.body.shot_count, 4);
+      assert.equal(calls.length, 2, "Repeated scene geometry must be repaired by Gemini rather than accepted or replaced locally.");
+    }
+
     // A non-quota Groq outage must route to Gemini and accept a complete, validated real-format shot payload.
     {
       const providerCalls = [];
