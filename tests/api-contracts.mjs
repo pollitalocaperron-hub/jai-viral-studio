@@ -413,7 +413,7 @@ try {
         "https://api.groq.com/openai/v1/chat/completions",
         "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"
       ]);
-      assert.ok(recovered.body.groqResponseMeta?.finishReason === "length" || recovered.body.groq_response_meta?.finishReason === "length");
+      assert.equal(recovered.body.groqResponseMeta?.finishReason, "length");
     }
 
     // A non-quota Groq outage must route to Gemini and accept a complete, validated real-format shot payload.
