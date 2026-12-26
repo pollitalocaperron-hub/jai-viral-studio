@@ -243,7 +243,7 @@ const server = http.createServer((req, res) => {
           for (const layer of createdShot.layers) {
             layer.path_d += pathDetails[layer.id] || "";
             if (["detail", "prop"].includes(layer.id) && sceneIndex) {
-              layer.path_d = layer.path_d.replace(/-?\\d+(?:\\.\\d+)?/g, value => String(Number(value) + sceneIndex * 3));
+              layer.path_d = layer.path_d.replace(/-?\d+(?:\.\d+)?/g, value => String(Number(value) + sceneIndex * 3));
             }
           }
         }
