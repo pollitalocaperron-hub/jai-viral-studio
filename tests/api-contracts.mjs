@@ -356,7 +356,7 @@ try {
     assert.equal(res.body.shot_count, 20, "The director must accept five continuous shots per conceptual scene");
     assert.equal(res.body.shots[2].animation_steps[1].motion_autocorrected, true,
       "A meaningful prop action with an undersized transform must receive the documented minimum visible displacement.");
-    assert.ok(Math.abs(res.body.shots[2].animation_steps[1].to_transform.x - res.body.shots[2].animation_steps[1].from_transform.x) >= 8,
+    assert.ok(Math.abs(res.body.shots[2].animation_steps[1].to_transform.x - res.body.shots[2].animation_steps[1].from_transform.x) >= 48,
       "The corrected prop action must have a visible physical-layer displacement.");
     assert.equal(res.body.conceptual_scene_count, 4);
     assert.equal(res.body.animation_plan_validated, true);
