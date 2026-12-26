@@ -340,7 +340,7 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
       if (!/^#[0-9a-fA-F]{6}$/.test(stroke) && stroke !== "none") return "La capa " + id + " tiene un contorno no válido.";
       if (!Number.isFinite(strokeWidth) || strokeWidth < 0 || strokeWidth > 24 || !Number.isFinite(pivotX) || pivotX < 0 || pivotX > 720 || !Number.isFinite(pivotY) || pivotY < 0 || pivotY > 1280) return "La capa " + id + " tiene grosor o punto de pivote fuera del lienzo.";
       const normalizedPath = path.replace(/\s+/g, " ").trim();
-      if (["subject","head","arm","detail","prop"].includes(id)) {
+      if (requireNarrativeCharacter && ["subject","head","arm","detail","prop"].includes(id)) {
         const curveCount = (path.match(/[CcQqSs]/g) || []).length;
         if (path.length < 60 || curveCount < 1) return "La capa " + id + " de la toma " + (index + 1) + " es demasiado simple: se requiere al menos un contorno curvo orgánico; no se aceptan rectángulos ni polígonos geométricos.";
       }
