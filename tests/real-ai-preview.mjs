@@ -88,19 +88,47 @@ if (responseStatus < 200 || responseStatus >= 300) {
 if (data.fallback_mode || !/^(Groq|Gemini)/.test(String(data.provider || ""))) {
   throw new Error("SCENE DIRECTOR NOT VALIDATED: provider=" + (data.provider || "unknown") + ", fallback=" + Boolean(data.fallback_mode) + ", diagnostics=" + JSON.stringify({providerFailures:data.providerFailures,groq:data.groqResponseMeta,gemini:data.geminiResponseMeta,directorOutputSummary:data.directorOutputSummary,parseDiagnostics:data.parseDiagnostics,outputPreview:data.outputPreview,outputTail:data.outputTail,validationError:data.validationError,fallbackReason:data.fallbackReason}));
 }
-if (data.vector_preview_ready !== true || !Array.isArray(data.shots) || data.shots.length !== story.length) {
-  throw new Error("The real provider did not return one complete animated shot per conceptual scene.");
+if (data.vector_preview_ready !== true || !Array.isArray(data.shots) || data.shots.length < story.length || data.shots.length > story.length * 2) {
+  throw new Error("The real provider must return one or two complete animated shots per conceptual scene.");
+}
+const sceneRange = (time, index) => {
+  const matches = [...String(time || "").matchAll(/(\\d{2}):(\\d{2})/g)];
+  if (matches.length < 2) return { start: index * 9, end: (index + 1) * 9 };
+  const seconds = matches.map(match => Number(match[1]) * 60 + Number(match[2]));
+  return { start: seconds[0], end: seconds[1] };
+};
+const shotsByScene = new Map();
+for (const shot of data.shots) {
+  const sceneIndex = Number(shot.scene_index);
+  if (!Number.isInteger(sceneIndex) || sceneIndex < 0 || sceneIndex >= story.length) {
+    throw new Error("Every shot must reference a valid conceptual scene index.");
+  }
+  if (!shotsByScene.has(sceneIndex)) shotsByScene.set(sceneIndex, []);
+  shotsByScene.get(sceneIndex).push(shot);
 }
 const requiredLayers = ["subject", "head", "arm", "context", "detail", "prop"];
 const characterIds = new Set();
-for (const [sceneIndex, shot] of data.shots.entries()) {
-  if (shot.scene_index !== sceneIndex || shot.start_seconds !== sceneIndex * 9 || shot.end_seconds !== (sceneIndex + 1) * 9) {
-    throw new Error("The director shot must cover exactly its approved nine-second story scene.");
+for (let sceneIndex = 0; sceneIndex < story.length; sceneIndex++) {
+  const range = sceneRange(story[sceneIndex].time, sceneIndex);
+  const sceneShots = (shotsByScene.get(sceneIndex) || []).sort((a, b) => Number(a.start_seconds) - Number(b.start_seconds));
+  if (sceneShots.length < 1 || sceneShots.length > 2) throw new Error("Each conceptual scene must contain one or two directed shots.");
+  if (Math.abs(Number(sceneShots[0].start_seconds) - range.start) > 0.25 ||
+      Math.abs(Number(sceneShots[sceneShots.length - 1].end_seconds) - range.end) > 0.25) {
+    throw new Error("The directed shots must cover the complete approved scene interval.");
   }
-  if (!Array.isArray(shot.narration_sync) || shot.narration_sync.length < 2) {
-    throw new Error("Each shot must synchronize both physical animation actions.");
-  }
-  const layers = new Map((shot.layers || []).map(layer => [layer.id, layer]));
+  for (let shotIndex = 0; shotIndex < sceneShots.length; shotIndex++) {
+    const shot = sceneShots[shotIndex];
+    const duration = Number(shot.end_seconds) - Number(shot.start_seconds);
+    if (duration < 3 || duration > 9.25 || Number(shot.start_seconds) < range.start - 0.25 || Number(shot.end_seconds) > range.end + 0.25) {
+      throw new Error("Each directed shot must last 3–9 seconds and remain inside its approved scene.");
+    }
+    if (shotIndex > 0 && Math.abs(Number(sceneShots[shotIndex - 1].end_seconds) - Number(shot.start_seconds)) > 0.25) {
+      throw new Error("Consecutive shots within a scene must not contain gaps or overlaps.");
+    }
+    if (!Array.isArray(shot.narration_sync) || shot.narration_sync.length < 2) {
+      throw new Error("Each shot must synchronize both physical animation actions.");
+    }
+    const layers = new Map((shot.layers || []).map(layer => [layer.id, layer]));
   if (requiredLayers.some(id => !layers.has(id))) throw new Error("A provider shot is missing a required narrative layer.");
   const torso = layers.get("subject"), head = layers.get("head"), arm = layers.get("arm");
   if (!torso.character_id || torso.part_id !== "torso" || head.character_id !== torso.character_id ||
