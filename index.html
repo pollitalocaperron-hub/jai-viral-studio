@@ -1584,11 +1584,11 @@ function drawProceduralLayerStack(ctx,w,h,stack,progress){
 function drawVideoScene(item,index,progress,audioElapsed=0){
  const ctx=renderCtx,w=renderCanvas.width,h=renderCanvas.height,p=Math.max(0,Math.min(1,Number(progress)||0));
  ctx.clearRect(0,0,w,h);
- const vectorShot=item?.directedShot,assigned=window.jaiVisualAssignments?.[item?.shot_id],prepared=assigned?.prepared;
+ const vectorShot=item?.directedShot,hasRenderableVectorShot=Array.isArray(vectorShot?.layers)&&vectorShot.layers.length>=6&&vectorShot.layers.every(layer=>typeof layer.path_d==="string"&&!!getVectorPath(layer)),assigned=window.jaiVisualAssignments?.[item?.shot_id],prepared=assigned?.prepared;
  const imageIndex=Number.isInteger(item?.visualIndex)?item.visualIndex:index,generated=jaiSceneImages[imageIndex];
  const generatedIsOriginal=!!(generated?.image&&generated.provider&&generated.sourceUrl&&["cc0","pdm","by"].includes(String(generated.license||"").toLowerCase()));
  const sourceImage=prepared?.source_type==="image"&&prepared.image?prepared.image:generatedIsOriginal?generated.image:null;
- if(vectorShot){
+ if(hasRenderableVectorShot){
   if(!paintVectorShot(ctx,w,h,vectorShot,p)){ctx.fillStyle="#071326";ctx.fillRect(0,0,w,h);ctx.fillStyle="#F4F8FF";ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="700 24px Arial";ctx.fillText("CAPAS VECTORIALES NO DISPONIBLES",w/2,h/2);return;}
  }else if(!sourceImage&&(!prepared||prepared.source_type==="image")){
   ctx.fillStyle="#071326";ctx.fillRect(0,0,w,h);
@@ -1596,11 +1596,11 @@ function drawVideoScene(item,index,progress,audioElapsed=0){
   ctx.fillText("IMAGEN ORIGINAL NO DISPONIBLE",w/2,h/2);
   return;
  }
- if(!vectorShot&&sourceImage){
+ if(!hasRenderableVectorShot&&sourceImage){
   const frame=getPortraitFrame(sourceImage),eased=p*p*(3-2*p),zoom=1.025+eased*.065,drawWidth=w*zoom,drawHeight=h*zoom;
   const direction=index%2===0?1:-1,driftX=direction*(eased-.5)*Math.min(34,w*.05),driftY=Math.sin(eased*Math.PI+index*.6)*Math.min(24,h*.02);
   ctx.drawImage(frame,(w-drawWidth)/2+driftX,(h-drawHeight)/2+driftY,drawWidth,drawHeight);
- }else if(!vectorShot&&prepared){
+ }else if(!hasRenderableVectorShot&&prepared){
   const rendered=window.JAIMediaRenderer.drawPreparedVisualNow(ctx,w,h,prepared,p,{fit:"cover",background:"#071326"});
   if(!rendered){
    ctx.fillStyle="#071326";ctx.fillRect(0,0,w,h);
