@@ -327,6 +327,83 @@ function alignSingleShotScenesToStoryboard(shots, story) {
     }
   }
 }
+function isDetailedVectorPath(path) {
+  const value = String(path || "").trim();
+  return value.length >= 180 && value.length <= 900 && (value.match(/[CcQq]/g) || []).length >= 3 && /[Zz]$/.test(value);
+}
+function buildGeometryRepairTargets(shots) {
+  const representatives = new Map();
+  for (const shot of Array.isArray(shots) ? shots : []) {
+    const sceneIndex = Number(shot?.scene_index);
+    if (!representatives.has(sceneIndex)) representatives.set(sceneIndex, shot);
+  }
+  const duplicateScenes = { detail: new Set(), prop: new Set() };
+  for (const id of ["detail", "prop"]) {
+    const groups = new Map();
+    for (const [sceneIndex, shot] of representatives) {
+      const layer = (shot.layers || []).find(item => String(item.id) === id);
+      const signature = String(layer?.path_d || "").replace(/\s+/g, " ").trim();
+      if (!groups.has(signature)) groups.set(signature, []);
+      groups.get(signature).push(sceneIndex);
+    }
+    for (const scenes of groups.values()) if (scenes.length > 1) scenes.forEach(sceneIndex => duplicateScenes[id].add(sceneIndex));
+  }
+  return (Array.isArray(shots) ? shots : []).map((shot, shotIndex) => {
+    const sceneIndex = Number(shot?.scene_index);
+    const required = new Set();
+    for (const layer of Array.isArray(shot?.layers) ? shot.layers : []) {
+      const id = String(layer.id);
+      if (["subject", "head", "arm", "detail", "prop"].includes(id) && !isDetailedVectorPath(layer.path_d)) required.add(id);
+      if (["detail", "prop"].includes(id) && duplicateScenes[id].has(sceneIndex)) required.add(id);
+    }
+    if (!required.size) return null;
+    return {
+      shot_index: shotIndex,
+      shot_id: String(shot.shot_id || shot.id || ""),
+      scene_index: sceneIndex,
+      action: String(shot.visual_action || shot.action || "").slice(0, 240),
+      state: String(shot.visual_state || "").slice(0, 180),
+      visual_prompt: String(shot.visual_prompt_en || "").slice(0, 320),
+      layers: (shot.layers || []).filter(layer => required.has(String(layer.id))).map(layer => ({
+        id: String(layer.id),
+        description: String(layer.description || "").slice(0, 180),
+        role: String(layer.role || "").slice(0, 80),
+        current_path_length: String(layer.path_d || "").length,
+        current_curve_count: (String(layer.path_d || "").match(/[CcQq]/g) || []).length
+      }))
+    };
+  }).filter(Boolean);
+}
+function parseGeometryRepairOutput(raw) {
+  const text = String(raw || "").trim().replace(/^\s*\x60\x60\x60(?:json)?\s*/i, "").replace(/\s*\x60\x60\x60\s*$/i, "");
+  try { return JSON.parse(text); } catch {}
+  const start = text.indexOf("{"), end = text.lastIndexOf("}");
+  if (start >= 0 && end > start) {
+    try { return JSON.parse(text.slice(start, end + 1)); } catch {}
+  }
+  return null;
+}
+function mergeGeometryRepairPaths(shots, repair) {
+  if (!Array.isArray(repair?.repairs)) return 0;
+  let updated = 0;
+  for (const item of repair.repairs) {
+    const shot = Number.isInteger(Number(item?.shot_index)) && shots[Number(item.shot_index)]
+      ? shots[Number(item.shot_index)]
+      : shots.find(candidate => String(candidate.shot_id || candidate.id || "") === String(item?.shot_id || "")) ||
+        shots.find(candidate => Number(candidate.scene_index) === Number(item?.scene_index));
+    if (!shot || !Array.isArray(item.layers)) continue;
+    for (const repairedLayer of item.layers) {
+      const id = String(repairedLayer?.id || "");
+      const path = String(repairedLayer?.path_d || "").trim();
+      if (!["subject", "head", "arm", "detail", "prop"].includes(id) || !path) continue;
+      const target = (shot.layers || []).find(layer => String(layer.id) === id);
+      if (!target) continue;
+      target.path_d = path;
+      updated++;
+    }
+  }
+  return updated;
+}
 function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) {
   if (!Array.isArray(shots) || shots.length < story.length || shots.length > story.length * 5) {
     return "El director debe entregar al menos una toma visual por cada escena conceptual; llegaron " + (Array.isArray(shots) ? shots.length : "un formato inválido") + ".";
