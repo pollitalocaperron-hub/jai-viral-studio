@@ -258,7 +258,13 @@ function normalizeDirectorVectorPath(value) {
   if (path && !/[zZ]\s*$/.test(path)) path += " Z";
   return path;
 }
+function canonicalDirectorLayerId(value) {
+  const raw = String(value ?? "").trim();
+  const match = raw.match(/^(subject|head|arm|context|detail|prop)(?:[_\\-\\s]?\\d+)?$/i);
+  return match ? match[1].toLowerCase() : raw;
+}
 function normalizeDirectorLayer(layer) {
+  layer.id = canonicalDirectorLayerId(layer.id);
   const raw = String(layer?.path_d ?? "");
   const palette = { subject:"#E7A65A", head:"#F0C49A", arm:"#E7A65A", context:"#D8E1E8", detail:"#E9D16C", prop:"#8FA9C4" };
   const validPaint = value => /^#[0-9a-fA-F]{6}$/.test(String(value || "")) || value === "none";
@@ -790,7 +796,7 @@ export default async function handler(req, res) {
         const sharedRigLayers = (Array.isArray(rawCharacterRig) ? rawCharacterRig : ["subject", "head", "arm"].map(id => ({
           id, ...(rawCharacterRig?.[id] && typeof rawCharacterRig[id] === "object" ? rawCharacterRig[id] : {})
         }))).map(layer => ({
-          id: layer.id ?? layer.i, description: layer.description ?? layer.d, role: layer.role ?? layer.r,
+          id: canonicalDirectorLayerId(layer.id ?? layer.i), description: layer.description ?? layer.d, role: layer.role ?? layer.r,
           path_d: layer.path_d ?? layer.p, fill: layer.fill ?? layer.f, stroke: layer.stroke ?? layer.s,
           stroke_width: layer.stroke_width ?? layer.w, pivot_x: layer.pivot_x ?? layer.x, pivot_y: layer.pivot_y ?? layer.y,
           character_id: layer.character_id ?? layer.c ?? null, part_id: layer.part_id ?? layer.b ?? null, parent_part_id: layer.parent_part_id ?? layer.q ?? null
@@ -827,7 +833,7 @@ export default async function handler(req, res) {
             }
             if ((!Array.isArray(normalized.layers) || normalized.layers.length === 0) && Array.isArray(normalized.l) && normalized.l.length) {
               normalized.layers = normalized.l.map(layer => ({
-                id: layer.id ?? layer.i, description: layer.description ?? layer.d, role: layer.role ?? layer.r,
+                id: canonicalDirectorLayerId(layer.id ?? layer.i), description: layer.description ?? layer.d, role: layer.role ?? layer.r,
                 path_d: layer.path_d ?? layer.p, fill: layer.fill ?? layer.f, stroke: layer.stroke ?? layer.s,
                 stroke_width: layer.stroke_width ?? layer.w, pivot_x: layer.pivot_x ?? layer.x, pivot_y: layer.pivot_y ?? layer.y,
                 character_id: layer.character_id ?? layer.c ?? null, part_id: layer.part_id ?? layer.b ?? null, parent_part_id: layer.parent_part_id ?? layer.q ?? null
@@ -835,7 +841,7 @@ export default async function handler(req, res) {
             }
             if ((!Array.isArray(normalized.layers) || normalized.layers.length === 0) && normalized.l && typeof normalized.l === "object" && !Array.isArray(normalized.l)) {
               normalized.layers = Object.entries(normalized.l).map(([id, layer]) => ({
-                id, description: layer.description ?? layer.d, role: layer.role ?? layer.r,
+                id: canonicalDirectorLayerId(id), description: layer.description ?? layer.d, role: layer.role ?? layer.r,
                 path_d: layer.path_d ?? layer.p, fill: layer.fill ?? layer.f, stroke: layer.stroke ?? layer.s,
                 stroke_width: layer.stroke_width ?? layer.w, pivot_x: layer.pivot_x ?? layer.x, pivot_y: layer.pivot_y ?? layer.y,
                 character_id: layer.character_id ?? layer.c ?? null, part_id: layer.part_id ?? layer.b ?? null, parent_part_id: layer.parent_part_id ?? layer.q ?? null
@@ -849,6 +855,7 @@ export default async function handler(req, res) {
                 character_id: layer.character_id ?? layer.c ?? null, part_id: layer.part_id ?? layer.b ?? null, parent_part_id: layer.parent_part_id ?? layer.q ?? null
               }));
             }
+            if (Array.isArray(normalized.layers)) normalized.layers = normalized.layers.map(layer => layer && typeof layer === "object" ? { ...layer, id: canonicalDirectorLayerId(layer.id ?? layer.i ?? layer.name) } : layer);
             if (sharedRigLayers.length) {
               const byId = new Map([...sharedRigLayers, ...(Array.isArray(normalized.layers) ? normalized.layers : [])].map(layer => [layer.id, layer]));
               normalized.layers = ["subject", "head", "arm", "context", "detail", "prop"].map(id => byId.get(id)).filter(Boolean);
@@ -912,7 +919,7 @@ export default async function handler(req, res) {
               to.opacity = Math.max(0.85, Number(to.opacity) || 0);
               return {
                 ...step,
-                target_id: clean(step?.target_id || step?.i || step?.target || step?.layer_id || (stepIndex === 0 ? "arm" : "prop"), 60),
+                target_id: clean(canonicalDirectorLayerId(step?.target_id || step?.i || step?.target || step?.layer_id || (stepIndex === 0 ? "arm" : "prop")), 60),
                 ...(validProgress ? {} : fallbackProgress),
                 from_transform: from,
                 to_transform: to
