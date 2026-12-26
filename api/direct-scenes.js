@@ -396,8 +396,8 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
     if (requireNarrativeCharacter && !sceneGeometryByIndex.has(sceneIndex)) {
       const geometryLayers = new Map(shot.layers.map(layer => [String(layer.id), layer]));
       sceneGeometryByIndex.set(sceneIndex, {
-        detail: String(geometryLayers.get("detail")?.path_d || "").replace(/\\s+/g, " ").trim(),
-        prop: String(geometryLayers.get("prop")?.path_d || "").replace(/\\s+/g, " ").trim()
+        detail: String(geometryLayers.get("detail")?.path_d || "").replace(/\s+/g, " ").trim(),
+        prop: String(geometryLayers.get("prop")?.path_d || "").replace(/\s+/g, " ").trim()
       });
     }
     if (!Array.isArray(shot.animation_steps) || shot.animation_steps.length < 2 || shot.animation_steps.length > 3) return "La toma " + (index + 1) + " necesita entre 2 y 3 acciones de animación.";
