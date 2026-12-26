@@ -536,6 +536,12 @@ export default async function handler(req, res) {
       const raw = await response.text();
       const data = parseProviderPayload(raw, response, "Groq");
       groqResponseMeta = { finishReason: data.choices?.[0]?.finish_reason || null, promptTokens: data.usage?.prompt_tokens ?? null, completionTokens: data.usage?.completion_tokens ?? null, totalTokens: data.usage?.total_tokens ?? null };
+      // A length-truncated completion is not a provider success: never parse or accept a partial scene plan.
+      if (groqResponseMeta.finishReason === "length") {
+        const error = new Error("Groq alcanzó el límite de tokens y truncó el plan; se activa Gemini como respaldo gratuito.");
+        error.status = 502;
+        throw error;
+      }
       output = data.choices?.[0]?.message?.content || "";
       if (!output) throw new Error("Groq respondió sin contenido.");
       provider = "Groq GPT-OSS 120B";
