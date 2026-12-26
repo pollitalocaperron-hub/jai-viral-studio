@@ -1313,45 +1313,112 @@ function paintReferenceBackdrop(ctx,w,h,shot){
 function paintChefSceneEnhancements(ctx,progress,shot){
  const source=[shot?.subject,shot?.visual_prompt_en,shot?.visual_action,shot?.narration_segment].filter(Boolean).join(" ");
  if(!/chef|cook|cocin|kitchen|hamburgues|carne|sart[eé]n|esp[aá]tula|cuchill/i.test(source))return;
- const p=Math.max(0,Math.min(1,Number(progress)||0)),lift=Math.sin(p*Math.PI)*14,turn=(p-.5)*.16;
+ const p=Math.max(0,Math.min(1,Number(progress)||0));
+ const sceneIndex=Math.max(0,Math.floor(Number(shot?.scene_index)||0));
+ const action=String(shot?.visual_action||shot?.visual_state||"").toLowerCase();
+ const stage=/flip|volte|esp[aá]tula|turn/.test(action)?2:/cheese|queso|bun|serve|servir|mont|present|assemble/.test(action)?3:/season|sazon|sal|spice|shake|espolvore/.test(action)?1:sceneIndex%4;
  const path=(d,fill,stroke="#26364A",width=5)=>{const shape=new Path2D(d);if(fill!=="none"){ctx.fillStyle=fill;ctx.fill(shape);}ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.lineJoin="round";ctx.lineCap="round";ctx.stroke(shape);};
+ const line=(d,color="#FFFFFF",width=5)=>{const shape=new Path2D(d);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineJoin="round";ctx.lineCap="round";ctx.stroke(shape);};
+ const oval=(x,y,rx,ry,fill,stroke="#26364A",width=5,rotation=0)=>{
+  ctx.save();ctx.translate(x,y);ctx.rotate(rotation);ctx.beginPath();ctx.ellipse(0,0,rx,ry,0,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke();ctx.restore();
+ };
+ const drawPan=()=>{
+  path("M 392 835 C 402 790 450 760 515 770 C 578 778 620 817 618 866 C 616 916 567 946 500 944 C 434 942 390 907 392 835 Z","#536674","#263746",9);
+  path("M 572 806 C 612 776 652 770 684 786 L 678 818 C 644 813 620 831 590 852 Z","#8597A1","#263746",7);
+  line("M 425 816 C 455 786 492 778 532 790 M 430 900 C 474 930 546 927 580 900","#A9B8BF",4);
+ };
+ const drawRawPatty=(x,y,rotation=0,lift=0)=>{
+  ctx.save();ctx.translate(x,y-lift);ctx.rotate(rotation);
+  path("M -76 -18 C -68 -48 -36 -62 -4 -57 C 30 -69 68 -47 78 -17 C 92 16 62 49 20 55 C -24 61 -69 39 -78 8 C -82 -2 -81 -10 -76 -18 Z","#B96E52","#653A31",6);
+  line("M -46 -12 C -22 -31 2 -29 18 -18 M -28 16 C -4 2 25 5 45 20 M 22 -38 C 36 -42 48 -34 54 -24","#E6A17B",4);
+  ctx.restore();
+ };
  ctx.save();
- // Cocina al fondo: campana, azulejos, repisas y encimera con profundidad.
+ // Cocina y encimera con profundidad, sin depender de fotografías de sustitución.
  path("M 55 360 C 55 330 80 310 110 310 L 610 310 C 640 310 665 330 665 360 L 665 385 L 55 385 Z","#DCE6E8","#40576A",7);
- path("M 85 405 C 190 390 250 395 335 405 M 390 405 C 480 390 550 395 635 405","#F8F3E7","#8CA1AD",5);
+ path("M 85 405 C 190 390 250 395 335 405 M 390 405 C 480 390 550 395 635 405","none","#8CA1AD",5);
  path("M 45 960 C 190 925 520 925 675 960 L 650 1085 C 470 1110 250 1110 70 1085 Z","#B98762","#563D34",10);
- // Chef: gorro alto de tela con pliegues, banda y costuras.
+ // Gorro, rostro expresivo y chaqueta del mismo chef en todas las tomas.
  path("M 282 238 C 250 218 254 176 284 157 C 292 112 344 94 372 123 C 406 92 462 118 462 162 C 492 190 475 226 444 240 L 440 270 C 395 284 326 284 282 270 Z","#FFFDF5","#34465A",8);
  path("M 286 242 C 330 250 395 250 442 240 L 440 270 C 395 284 326 284 282 270 Z","#E7EDF0","#34465A",6);
- path("M 300 180 C 315 151 333 143 350 143 M 375 140 C 400 145 418 163 420 185","#FFFFFF","#B7C5CE",4);
- // Rostro expresivo: orejas, ojos con pupilas, cejas, nariz y sonrisa.
+ line("M 300 180 C 315 151 333 143 350 143 M 375 140 C 400 145 418 163 420 185","#B7C5CE",4);
  path("M 275 300 C 245 280 240 322 270 340 M 448 300 C 480 280 484 322 452 340","#E7B58D","#493B36",5);
- path("M 300 295 C 316 278 337 280 350 296 M 380 296 C 394 280 416 280 432 295","#FFFDF7","#493B36",5);
+ path("M 300 295 C 316 278 337 280 350 296 M 380 296 C 394 280 416 280 432 295","none","#493B36",5);
  path("M 315 300 C 320 292 332 292 337 301 C 341 311 334 320 326 320 C 317 320 311 311 315 300 Z M 394 300 C 399 292 411 292 416 301 C 420 311 413 320 405 320 C 396 320 390 311 394 300 Z","#26364A","#26364A",3);
- path("M 357 315 C 345 344 350 353 370 355 M 330 382 C 350 402 390 402 410 380","#D48E72","#573B35",5);
- path("M 330 380 C 352 393 388 393 410 378","#FFFFFF","#FFFFFF",3);
- // Chaqueta de chef con cuello cruzado, solapas, botones y pliegues de tela.
+ path("M 357 315 C 345 344 350 353 370 355 M 330 382 C 350 402 390 402 410 380","none","#573B35",5);
+ path("M 330 380 C 352 393 388 393 410 378","none","#FFFFFF",3);
  path("M 252 470 C 270 440 300 430 330 430 L 390 430 C 425 438 450 455 468 485 L 510 745 C 470 790 250 790 210 745 Z","#F4F0E6","#34465A",8);
  path("M 330 430 L 360 485 L 390 430 L 425 470 L 390 520 L 360 492 L 330 520 L 295 470 Z","#D9E2E4","#34465A",5);
- path("M 360 492 C 340 565 345 650 360 760 M 280 520 C 300 580 300 655 285 720 M 440 520 C 420 580 420 655 435 720","#FFFFFF","#9AAAB3",4);
+ line("M 360 492 C 340 565 345 650 360 760 M 280 520 C 300 580 300 655 285 720 M 440 520 C 420 580 420 655 435 720","#9AAAB3",4);
  [555,615,675].forEach(y=>{ctx.beginPath();ctx.arc(380,y,7,0,Math.PI*2);ctx.fillStyle="#34465A";ctx.fill();});
- // Brazo articulado, mano y dedos sosteniendo una espátula; el giro acompaña la toma.
- ctx.save();ctx.translate(485,585);ctx.rotate(turn);ctx.translate(-485,-585);
- path("M 420 520 C 455 490 500 505 520 545 C 535 575 525 610 500 635 L 475 660 C 452 675 430 657 440 635 L 462 600 L 430 580 Z","#E7B58D","#493B36",7);
- path("M 482 622 C 470 645 465 660 478 670 C 492 680 505 663 500 646 M 493 615 C 490 642 500 655 514 650 M 470 610 C 455 635 452 650 462 658","#F3C49E","#493B36",4);
- ctx.restore();
- // Sartén de acero con mango y carne dorándose, marcas de sellado y vapor.
- path("M 405 850 C 420 790 490 765 555 790 C 615 815 628 875 592 915 C 550 958 455 950 420 910 C 405 892 398 870 405 850 Z","#4C5C69","#263746",9);
- path("M 570 815 C 615 780 650 775 680 790 L 672 820 C 642 815 620 830 594 850 Z","#7D8C96","#263746",7);
- path("M 430 850 C 455 810 515 800 555 820 C 585 835 595 870 570 895 C 540 925 465 915 440 890 C 425 878 420 862 430 850 Z","#A85C3E","#5D342A",5);
- path("M 458 845 C 480 828 500 830 518 840 M 470 875 C 495 858 520 860 545 872 M 520 820 C 530 810 542 808 555 815","#E6A05E","#F0BC78",5);
- path("M 470 770 C 450 745 470 725 488 710 M 530 770 C 512 745 535 725 550 710 M 580 770 C 565 745 580 730 595 715","none","#FFFFFF",6);
- // Espátula metálica independiente con mango, remaches y pala funcional.
- ctx.save();ctx.translate(500,680-lift);ctx.rotate(-.18+turn);
- path("M 0 0 C 8 -18 18 -18 26 0 L 55 125 C 58 140 48 150 36 145 L 20 138 Z","#B7C7D0","#35495A",5);
- path("M -18 145 C -30 125 -25 95 -10 85 C 5 75 28 82 34 100 C 40 120 25 148 8 155 Z","#DCE5E8","#35495A",6);
- ctx.beginPath();ctx.arc(3,112,4,0,Math.PI*2);ctx.fillStyle="#586D7A";ctx.fill();
- ctx.restore();
+ // Estado inicial: tabla, ingredientes y carne cruda que la mano recoge.
+ if(stage===0){
+  path("M 105 870 C 155 835 300 830 365 855 L 350 965 C 260 988 150 980 100 945 Z","#C89466","#624633",8);
+  line("M 135 900 C 195 875 275 875 330 900 M 140 932 C 205 950 280 945 320 925","#E0B98A",4);
+  oval(165,835,35,23,"#D65D4E","#743A32",4);
+  oval(235,835,29,20,"#6F9D69","#365A3A",4);
+  path("M 282 810 C 300 785 322 782 344 802 C 326 822 300 826 282 810 Z","#6B9D67","#355A3B",4);
+  const pattyY=760-p*38,pattyX=500-p*26;
+  drawRawPatty(pattyX,pattyY,(-.08+p*.18),p*12);
+  ctx.save();ctx.translate(430+p*22,565-p*20);ctx.rotate(-.25+p*.22);
+  path("M -22 -35 C 5 -52 48 -30 62 8 L 78 75 C 80 96 60 106 42 88 L 8 42 L -18 15 Z","#E7B58D","#493B36",6);
+  path("M 38 65 C 26 78 24 92 38 100 M 52 55 C 48 74 56 85 68 82 M 20 45 C 5 65 6 78 18 84","none","#493B36",4);
+  ctx.restore();
+ }
+ // Sazonado: sartén caliente, salero en movimiento y partículas que caen sobre la carne.
+ if(stage===1){
+  drawPan();drawRawPatty(505,858,-.04,0);
+  path("M 500 510 C 510 485 552 485 565 510 L 558 620 C 545 637 514 632 506 612 Z","#DCE8E8","#40576A",6);
+  path("M 497 510 C 510 490 552 490 568 510 L 565 530 L 500 530 Z","#E7B96B","#6A513A",5);
+  line("M 520 550 L 546 550 M 518 568 L 548 568 M 520 586 L 545 586","#718A96",3);
+  ctx.save();ctx.translate(530,590);ctx.rotate(Math.sin(p*Math.PI*8)*.18-.25);ctx.translate(-530,-590);
+  path("M 500 510 C 510 485 552 485 565 510 L 558 620 C 545 637 514 632 506 612 Z","#DCE8E8","#40576A",6);
+  ctx.restore();
+  for(let i=0;i<9;i++){
+   const fall=(p*155+i*19)%155,drift=Math.sin(p*12+i)*10;
+   oval(510+drift+(i%3)*12,635+fall,2.5,4.5,"#F7E7B2","#B99A5B",1);
+  }
+  path("M 430 965 C 415 940 435 925 448 908 C 460 934 468 948 455 965 Z M 480 965 C 465 940 485 925 498 908 C 510 934 518 948 505 965 Z","#E58B45","#A64F2C",3);
+  line("M 450 760 C 430 730 450 710 468 690 M 525 755 C 505 725 525 705 545 685","#FFFFFF",6);
+ }
+ // Volteado: espátula entra bajo la carne, la eleva y la gira; vapor y costra dorada.
+ if(stage===2){
+  drawPan();
+  const flipAngle=p*Math.PI,flipLift=Math.sin(p*Math.PI)*76;
+  ctx.save();ctx.translate(505,850-flipLift);ctx.rotate(flipAngle);ctx.translate(-505,-850);
+  path("M 429 836 C 440 798 475 780 515 787 C 558 778 590 808 585 846 C 580 884 545 910 500 907 C 458 906 425 876 429 836 Z",p<.5?"#A85C3E":"#75402E","#4E3028",6);
+  line("M 455 830 C 480 810 510 812 535 825 M 468 866 C 495 848 530 850 555 865 M 520 802 C 540 798 557 806 567 820","#E6A05E",5);
+  ctx.restore();
+  ctx.save();ctx.translate(500-30*p,770-18*Math.sin(p*Math.PI));ctx.rotate(-.55+1.05*p);
+  path("M -8 0 C -2 -18 10 -18 18 0 L 42 105 C 46 125 34 135 18 128 L 2 118 Z","#B7C7D0","#35495A",5);
+  path("M -26 126 C -35 105 -28 78 -8 70 C 12 63 34 78 38 98 C 42 120 25 145 4 145 Z","#DCE5E8","#35495A",6);
+  ctx.restore();
+  line("M 450 750 C 430 720 450 700 470 680 M 525 745 C 505 715 525 695 545 675 M 585 755 C 570 725 590 705 605 690","#FFFFFF",6);
+ }
+ // Montaje: plato que se eleva, queso que se desliza y pan superior que cae sobre la hamburguesa.
+ if(stage===3){
+  const plateLift=p*28;
+  ctx.save();ctx.translate(0,-plateLift);
+  path("M 175 965 C 210 900 510 900 545 965 C 560 1005 520 1030 360 1035 C 200 1030 160 1005 175 965 Z","#F4F1E8","#647784",7);
+  path("M 220 950 C 265 920 455 920 500 950","none","#D3DCE0",4);
+  // Lechuga y tomate visibles bajo el pan.
+  path("M 290 840 C 320 815 345 830 360 842 C 380 812 412 822 430 842 C 455 820 480 842 470 860 L 300 870 Z","#6C9B5F","#365A3A",4);
+  oval(360,858,88,35,"#A85C3E","#5D342A",5);
+  // Queso se desliza hasta cubrir la carne y muestra bordes fundidos.
+  ctx.save();ctx.translate((1-p)*95,0);
+  path("M 285 820 L 430 820 L 452 875 L 418 865 L 398 890 L 378 866 L 350 890 L 330 866 L 300 880 Z","#F0B94F","#9A632F",4);
+  ctx.restore();
+  // Pan superior desciende de la mano a la hamburguesa.
+  ctx.save();ctx.translate(0,(1-p)*82);
+  path("M 278 800 C 280 748 320 710 360 710 C 410 708 447 750 445 800 C 400 820 320 820 278 800 Z","#D9A15F","#75472C",6);
+  path("M 310 775 C 330 750 390 744 414 775","none","#F4D49A",4);
+  ctx.restore();
+  ctx.restore();
+  ctx.save();ctx.translate(500-45*p,575-12*p);ctx.rotate(-.2+p*.35);
+  path("M -24 -30 C 8 -55 46 -30 58 10 L 74 80 C 75 100 52 110 36 92 L 4 45 L -24 18 Z","#E7B58D","#493B36",6);
+  line("M 38 64 C 28 80 30 95 44 102 M 52 56 C 50 74 60 86 72 82","#493B36",4);
+  ctx.restore();
+ }
  ctx.restore();
 }
 function paintVectorShot(ctx,w,h,shot,progress){
