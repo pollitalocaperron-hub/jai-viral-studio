@@ -807,6 +807,7 @@ export default async function handler(req, res) {
               to.opacity = Math.max(0.85, Number(to.opacity) || 0);
               return {
                 ...step,
+                target_id: clean(step?.target_id || step?.i || step?.target || step?.layer_id || (stepIndex === 0 ? "arm" : "prop"), 60),
                 ...(validProgress ? {} : fallbackProgress),
                 from_transform: from,
                 to_transform: to
