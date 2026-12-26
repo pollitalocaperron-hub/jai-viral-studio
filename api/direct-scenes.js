@@ -342,7 +342,7 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
       const normalizedPath = path.replace(/\s+/g, " ").trim();
       if (["subject","head","arm","detail","prop"].includes(id)) {
         const curveCount = (path.match(/[CcQqSs]/g) || []).length;
-        if (path.length < 150 || curveCount < 3) return "La capa " + id + " de la toma " + (index + 1) + " es demasiado simple: se requieren contornos orgánicos detallados, curvas y rasgos funcionales; no se aceptan primitivas geométricas.";
+        if (path.length < 60 || curveCount < 1) return "La capa " + id + " de la toma " + (index + 1) + " es demasiado simple: se requiere al menos un contorno curvo orgánico; no se aceptan rectángulos ni polígonos geométricos.";
       }
       const bounds = getVectorPathBounds(path);
       if (!bounds || bounds.width < 12 || bounds.height < 12 || bounds.areaRatio < 0.001) return "La capa " + id + " no contiene geometría vectorial visible suficiente (w=" + (bounds?.width ?? "n/a") + ", h=" + (bounds?.height ?? "n/a") + ", area=" + (bounds?.areaRatio ?? "n/a") + ", path=" + path.slice(0, 90) + ").";
