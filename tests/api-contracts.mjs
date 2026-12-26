@@ -539,6 +539,23 @@ try {
     assert.equal(jumpingMotionResponse.statusCode, 400);
     assert.equal(jumpingMotionResponse.body.diagnosticCode, "SAVED_SHOT_PLAN_INVALID");
     assert.match(jumpingMotionResponse.body.error, /salto entre acciones/);
+
+    const opacityOnlyPlan = res.body.shots.map((shot, index) => index === 0 ? ({
+      ...shot,
+      animation_steps: shot.animation_steps.map((step, stepIndex) => stepIndex === 0 ? {
+        ...step,
+        from_transform: { x: 0, y: 0, rotation: 0, scale: 1, opacity: 0.1 },
+        to_transform: { x: 0, y: 0, rotation: 0, scale: 1, opacity: 1 }
+      } : step)
+    }) : shot);
+    const opacityOnlyResponse = mockResponse();
+    await directScenesHandler({ method: "POST", body: {
+      topic: "Movimiento solo por opacidad", script: "Narración de prueba.", story, shot_plan: opacityOnlyPlan
+    } }, opacityOnlyResponse);
+    assert.equal(opacityOnlyResponse.statusCode, 400,
+      "Opacity fades alone must never satisfy the physical movement requirement for the arm and prop.");
+    assert.equal(opacityOnlyResponse.body.diagnosticCode, "SAVED_SHOT_PLAN_INVALID");
+    assert.match(opacityOnlyResponse.body.error, /desplazamiento físico/);
     assert.equal(res.body.visual_engine_status, "vector_preview_only");
     assert.equal(res.body.cinematic_ready, false, "Vector-only scene direction must never claim cinematic readiness.");
     assert.equal(res.body.scene_contracts.length, res.body.shots.length);
