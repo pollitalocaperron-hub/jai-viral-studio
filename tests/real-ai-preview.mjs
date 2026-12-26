@@ -111,9 +111,20 @@ for (const [sceneIndex, shot] of data.shots.entries()) {
   characterIds.add(torso.character_id);
   const targets = new Set((shot.animation_steps || []).map(step => step.target_id));
   if (!targets.has("arm") || !targets.has("prop")) throw new Error("The shot does not animate the character arm and manipulated prop.");
+  for (const step of shot.animation_steps || []) {
+    const from = step.from_transform || {}, to = step.to_transform || {};
+    const delta = Math.max(Math.abs(Number(to.x) - Number(from.x)), Math.abs(Number(to.y) - Number(from.y)),
+      Math.abs(Number(to.rotation) - Number(from.rotation)) * 1.5, Math.abs(Number(to.scale) - Number(from.scale)) * 100,
+      Math.abs(Number(to.opacity) - Number(from.opacity)) * 100);
+    if (delta < 48) throw new Error("The provider animation is too subtle to read: each physical arm/prop action must move at least 48 px equivalents.");
+  }
   for (const layer of shot.layers) {
     if (typeof layer.path_d !== "string" || !/[zZ]$/.test(layer.path_d) || /<svg|<path/i.test(layer.path_d)) {
       throw new Error("Every exported scene layer must contain normalized, closed SVG path data.");
+    }
+    if (["subject", "head", "arm", "detail", "prop"].includes(layer.id) &&
+        (layer.path_d.length < 180 || layer.path_d.length > 900 || (layer.path_d.match(/[CcQq]/g) || []).length < 3)) {
+      throw new Error("The provider scene layer " + layer.id + " is not sufficiently detailed (180–900 SVG characters and at least three curves required).");
     }
     if (!/^#[0-9a-fA-F]{6}$/.test(layer.fill) || !/^#[0-9a-fA-F]{6}$/.test(layer.stroke)) {
       throw new Error("Every scene layer must retain a valid illustrated fill and stroke.");
@@ -122,6 +133,13 @@ for (const [sceneIndex, shot] of data.shots.entries()) {
   if (shot.layers.filter(layer => ["context", "detail", "prop"].includes(layer.id)).some(layer => layer.character_id || layer.part_id || layer.parent_part_id)) {
     throw new Error("Environment and props must remain separate from the protagonist's articulated rig.");
   }
+}
+for (const id of ["detail", "prop"]) {
+  const signatures = new Set(data.shots.map(shot => {
+    const layer = (shot.layers || []).find(item => item.id === id);
+    return String(layer?.path_d || "").replace(/\\s+/g, " ").trim();
+  }));
+  if (signatures.size !== data.shots.length) throw new Error("The director reused " + id + " geometry across scenes instead of drawing the specific action and physical state.");
 }
 if (characterIds.size !== 1) throw new Error("The protagonist identity changes between shots.");
 const characterId = [...characterIds][0];
