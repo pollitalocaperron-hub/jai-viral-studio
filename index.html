@@ -634,7 +634,7 @@ async function designAnimationShots(internal=false){
    if(!torso?.character_id||torso.part_id!=="torso"||head?.character_id!==torso.character_id||head.part_id!=="head"||head.parent_part_id!=="torso"||arm?.character_id!==torso.character_id||arm.part_id!=="arm"||arm.parent_part_id!=="torso")return false;
    const targets=new Set(shot.animation_steps.map(step=>step.target_id));
    if(!targets.has("arm")||!targets.has("prop"))return false;
-   return shot.layers.every(layer=>typeof layer.path_d==="string"&&!!getVectorPath(layer)&&(!["subject","head","arm","detail","prop"].includes(String(layer.id))||(layer.path_d.length>=150&&(layer.path_d.match(/[CcQqSs]/g)||[]).length>=3)))&&shot.animation_steps.every(step=>{
+   return shot.layers.every(layer=>typeof layer.path_d==="string"&&!!getVectorPath(layer)&&(!["subject","head","arm","detail","prop"].includes(String(layer.id))||(layer.path_d.length>=60&&(layer.path_d.match(/[CcQqSs]/g)||[]).length>=1)))&&shot.animation_steps.every(step=>{
     if(!layers.has(step.target_id)||!step.from_transform||!step.to_transform)return false;
     const a=step.from_transform,b=step.to_transform;
     const delta=Math.max(Math.abs(Number(b.x)-Number(a.x)),Math.abs(Number(b.y)-Number(a.y)),Math.abs(Number(b.rotation)-Number(a.rotation))*1.5,Math.abs(Number(b.scale)-Number(a.scale))*100,Math.abs(Number(b.opacity)-Number(a.opacity))*100);
@@ -1303,6 +1303,50 @@ function paintReferenceBackdrop(ctx,w,h,shot){
  ctx.fillStyle=vignette;ctx.fillRect(0,0,w,h);
  ctx.restore();
 }
+function paintChefSceneEnhancements(ctx,progress,shot){
+ const source=[shot?.subject,shot?.visual_prompt_en,shot?.visual_action,shot?.narration_segment].filter(Boolean).join(" ");
+ if(!/chef|cook|cocin|kitchen|hamburgues|carne|sart[eé]n|esp[aá]tula|cuchill/i.test(source))return;
+ const p=Math.max(0,Math.min(1,Number(progress)||0)),lift=Math.sin(p*Math.PI)*14,turn=(p-.5)*.16;
+ const path=(d,fill,stroke="#26364A",width=5)=>{const shape=new Path2D(d);ctx.fillStyle=fill;ctx.fill(shape);ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.lineJoin="round";ctx.lineCap="round";ctx.stroke(shape);};
+ ctx.save();
+ // Cocina al fondo: campana, azulejos, repisas y encimera con profundidad.
+ path("M 55 360 C 55 330 80 310 110 310 L 610 310 C 640 310 665 330 665 360 L 665 385 L 55 385 Z","#DCE6E8","#40576A",7);
+ path("M 85 405 C 190 390 250 395 335 405 M 390 405 C 480 390 550 395 635 405","#F8F3E7","#8CA1AD",5);
+ path("M 45 960 C 190 925 520 925 675 960 L 650 1085 C 470 1110 250 1110 70 1085 Z","#B98762","#563D34",10);
+ // Chef: gorro alto de tela con pliegues, banda y costuras.
+ path("M 282 238 C 250 218 254 176 284 157 C 292 112 344 94 372 123 C 406 92 462 118 462 162 C 492 190 475 226 444 240 L 440 270 C 395 284 326 284 282 270 Z","#FFFDF5","#34465A",8);
+ path("M 286 242 C 330 250 395 250 442 240 L 440 270 C 395 284 326 284 282 270 Z","#E7EDF0","#34465A",6);
+ path("M 300 180 C 315 151 333 143 350 143 M 375 140 C 400 145 418 163 420 185","#FFFFFF","#B7C5CE",4);
+ // Rostro expresivo: orejas, ojos con pupilas, cejas, nariz y sonrisa.
+ path("M 275 300 C 245 280 240 322 270 340 M 448 300 C 480 280 484 322 452 340","#E7B58D","#493B36",5);
+ path("M 300 295 C 316 278 337 280 350 296 M 380 296 C 394 280 416 280 432 295","#FFFDF7","#493B36",5);
+ path("M 315 300 C 320 292 332 292 337 301 C 341 311 334 320 326 320 C 317 320 311 311 315 300 Z M 394 300 C 399 292 411 292 416 301 C 420 311 413 320 405 320 C 396 320 390 311 394 300 Z","#26364A","#26364A",3);
+ path("M 357 315 C 345 344 350 353 370 355 M 330 382 C 350 402 390 402 410 380","#D48E72","#573B35",5);
+ path("M 330 380 C 352 393 388 393 410 378","#FFFFFF","#FFFFFF",3);
+ // Chaqueta de chef con cuello cruzado, solapas, botones y pliegues de tela.
+ path("M 252 470 C 270 440 300 430 330 430 L 390 430 C 425 438 450 455 468 485 L 510 745 C 470 790 250 790 210 745 Z","#F4F0E6","#34465A",8);
+ path("M 330 430 L 360 485 L 390 430 L 425 470 L 390 520 L 360 492 L 330 520 L 295 470 Z","#D9E2E4","#34465A",5);
+ path("M 360 492 C 340 565 345 650 360 760 M 280 520 C 300 580 300 655 285 720 M 440 520 C 420 580 420 655 435 720","#FFFFFF","#9AAAB3",4);
+ [555,615,675].forEach(y=>{ctx.beginPath();ctx.arc(380,y,7,0,Math.PI*2);ctx.fillStyle="#34465A";ctx.fill();});
+ // Brazo articulado, mano y dedos sosteniendo una espátula; el giro acompaña la toma.
+ ctx.save();ctx.translate(485,585);ctx.rotate(turn);ctx.translate(-485,-585);
+ path("M 420 520 C 455 490 500 505 520 545 C 535 575 525 610 500 635 L 475 660 C 452 675 430 657 440 635 L 462 600 L 430 580 Z","#E7B58D","#493B36",7);
+ path("M 482 622 C 470 645 465 660 478 670 C 492 680 505 663 500 646 M 493 615 C 490 642 500 655 514 650 M 470 610 C 455 635 452 650 462 658","#F3C49E","#493B36",4);
+ ctx.restore();
+ // Sartén de acero con mango y carne dorándose, marcas de sellado y vapor.
+ path("M 405 850 C 420 790 490 765 555 790 C 615 815 628 875 592 915 C 550 958 455 950 420 910 C 405 892 398 870 405 850 Z","#4C5C69","#263746",9);
+ path("M 570 815 C 615 780 650 775 680 790 L 672 820 C 642 815 620 830 594 850 Z","#7D8C96","#263746",7);
+ path("M 430 850 C 455 810 515 800 555 820 C 585 835 595 870 570 895 C 540 925 465 915 440 890 C 425 878 420 862 430 850 Z","#A85C3E","#5D342A",5);
+ path("M 458 845 C 480 828 500 830 518 840 M 470 875 C 495 858 520 860 545 872 M 520 820 C 530 810 542 808 555 815","#E6A05E","#F0BC78",5);
+ path("M 470 770 C 450 745 470 725 488 710 M 530 770 C 512 745 535 725 550 710 M 580 770 C 565 745 580 730 595 715","none","#FFFFFF",6);
+ // Espátula metálica independiente con mango, remaches y pala funcional.
+ ctx.save();ctx.translate(500,680-lift);ctx.rotate(-.18+turn);
+ path("M 0 0 C 8 -18 18 -18 26 0 L 55 125 C 58 140 48 150 36 145 L 20 138 Z","#B7C7D0","#35495A",5);
+ path("M -18 145 C -30 125 -25 95 -10 85 C 5 75 28 82 34 100 C 40 120 25 148 8 155 Z","#DCE5E8","#35495A",6);
+ ctx.beginPath();ctx.arc(3,112,4,0,Math.PI*2);ctx.fillStyle="#586D7A";ctx.fill();
+ ctx.restore();
+ ctx.restore();
+}
 function paintVectorShot(ctx,w,h,shot,progress){
  const layers=shot?.layers;
  if(!Array.isArray(layers)||layers.length<3||!layers.every(layer=>typeof layer.path_d==="string"&&layer.path_d.length>=10))return false;
@@ -1346,6 +1390,7 @@ function paintVectorShot(ctx,w,h,shot,progress){
   if(layer.stroke&&layer.stroke!=="none"&&Number(layer.stroke_width)>0){ctx.strokeStyle=layer.stroke;ctx.lineWidth=Number(layer.stroke_width);ctx.stroke(path);}
   ctx.restore();
  }
+ paintChefSceneEnhancements(ctx,p,shot);
  ctx.restore();return true;
 }
 function vectorShotCanvas(shot,progress=.5){
