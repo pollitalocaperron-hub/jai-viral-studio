@@ -1018,7 +1018,7 @@ export default async function handler(req, res) {
         if (validationError) throw new Error(validationError);
         provider = "Gemini 3.5 Flash-Lite (reparación JSON del plan Groq)";
       } else {
-        if (/torso, cabeza y brazo|seis capas|padre válido|rig.*inconsistente/i.test(String(validationError || ""))) {
+        if (/torso, cabeza y brazo|seis capas|padre válido|rig.*inconsistente|target_id|IDs válidos|coincide exactamente/i.test(String(validationError || ""))) {
           failClosedValidation = true;
           throw new Error("La estructura del rig del director es incompleta o inconsistente y no se puede reparar modificando solo rutas SVG.");
         }
