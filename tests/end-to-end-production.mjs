@@ -375,6 +375,16 @@ try {
   }
   const visualResult = await page.locator("#visualStatus").innerText();
   assert.match(visualResult, /Composición vectorial J\.A\.I\. lista/, "Visual generation failed: " + JSON.stringify({ visualStatus: visualResult, directorStatus: await page.locator("#directScenesStatus").innerText(), pageErrors: errors.slice(-20), consoleErrors: consoleErrors.slice(-20) }));
+  const repeatedPlaceholderPixels = await page.evaluate(() => {
+    const canvas=document.createElement("canvas");canvas.width=720;canvas.height=1280;
+    const ctx=canvas.getContext("2d");
+    drawReferenceTitle(ctx,"PALABRA PALABRA PALABRA",720,1280,"cinematic-cartoon-story");
+    drawReferenceSubtitle(ctx,"PALABRA PALABRA PALABRA",720,1280,"cinematic-cartoon-story");
+    const pixels=ctx.getImageData(0,0,720,1280).data;let visible=0;
+    for(let i=3;i<pixels.length;i+=4)if(pixels[i]>0)visible++;
+    return visible;
+  });
+  assert.equal(repeatedPlaceholderPixels,0,"Repeated PALABRA placeholders must never be painted as titles or subtitles.");
   assert.equal(counters.directScenes, 1, "Visual production must automatically request and validate the directed shot plan");
   // La producción visual debe usar las capas vectoriales validadas del director, no fotos externas.
   const directedVectorAudit = await page.evaluate(() => currentShotPlan.map(shot => ({
