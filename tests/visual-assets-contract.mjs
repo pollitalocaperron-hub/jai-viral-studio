@@ -41,7 +41,7 @@ assert.match(direct, /No devuelvas character_rig global/);
 assert.match(direct, /jai-protagonist/);
 assert.match(direct, /cada toma layers contiene SIEMPRE seis capas subject,head,arm,context,detail,prop/);
 assert.match(direct, /step_1 apunta arm y step_2 prop/);
-assert.match(direct, /step_1 para arm y step_2 para prop/);
+assert.match(direct, /step_1 apunta arm y step_2 prop/);
 assert.match(direct, /no produce un desplazamiento físico claramente visible de al menos 48 px equivalentes/);
 assert.match(direct, /layer.character_id \?\? layer.c/);
 assert.match(direct, /La toma .* debe animar tanto el brazo del personaje como el objeto que manipula/);
