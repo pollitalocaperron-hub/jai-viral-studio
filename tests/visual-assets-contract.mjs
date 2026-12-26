@@ -39,7 +39,7 @@ assert.doesNotMatch(direct, /torsoLayer\.part_id = "torso"/, "Missing part IDs m
 assert.match(direct, /fallbackProgress = stepIndex === 0/);
 assert.match(direct, /character_rig es un objeto global/);
 assert.match(direct, /jai-protagonist/);
-assert.match(direct, /Cada toma l contiene solo context\/detail\/prop/);
+assert.match(direct, /Cada toma l contiene SIEMPRE las seis capas subject,head,arm,context,detail,prop/);
 assert.match(direct, /step_1 apunta arm y step_2 prop/);
 assert.match(direct, /step_1 para arm y step_2 para prop/);
 assert.match(direct, /no produce un cambio visible/);
