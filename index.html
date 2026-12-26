@@ -627,18 +627,32 @@ async function designAnimationShots(internal=false){
   }
   if(data.vector_preview_ready!==true||!Array.isArray(data.shots)||data.shots.length<currentScenes.length)throw new Error("El motor activo no devolvió al menos una toma vectorial validada por cada escena conceptual.");
   const requiredNarrativeLayers=["subject","head","arm","context","detail","prop"];
-  const validShots=data.shots.every(shot=>{
+  const sceneGeometryByIndex=new Map();
+  for(const shot of data.shots){
+   const sceneIndex=Number(shot.scene_index);
+   if(!sceneGeometryByIndex.has(sceneIndex)){
+    const layersById=new Map((shot.layers||[]).map(layer=>[layer.id,layer]));
+    sceneGeometryByIndex.set(sceneIndex,{
+     detail:String(layersById.get("detail")?.path_d||"").replace(/\s+/g," ").trim(),
+     prop:String(layersById.get("prop")?.path_d||"").replace(/\s+/g," ").trim()
+    });
+   }
+  }
+  const distinctSceneGeometry=sceneGeometryByIndex.size===currentScenes.length&&
+   new Set([...sceneGeometryByIndex.values()].map(value=>value.detail)).size===currentScenes.length&&
+   new Set([...sceneGeometryByIndex.values()].map(value=>value.prop)).size===currentScenes.length;
+  const validShots=distinctSceneGeometry&&data.shots.every(shot=>{
    const layers=new Map((shot.layers||[]).map(layer=>[layer.id,layer]));
    if(requiredNarrativeLayers.some(id=>!layers.has(id))||!Array.isArray(shot.animation_steps)||shot.animation_steps.length<2||shot.animation_steps.length>3)return false;
    const torso=layers.get("subject"),head=layers.get("head"),arm=layers.get("arm");
    if(!torso?.character_id||torso.part_id!=="torso"||head?.character_id!==torso.character_id||head.part_id!=="head"||head.parent_part_id!=="torso"||arm?.character_id!==torso.character_id||arm.part_id!=="arm"||arm.parent_part_id!=="torso")return false;
    const targets=new Set(shot.animation_steps.map(step=>step.target_id));
    if(!targets.has("arm")||!targets.has("prop"))return false;
-   return shot.layers.every(layer=>typeof layer.path_d==="string"&&!!getVectorPath(layer)&&(!["subject","head","arm","detail","prop"].includes(String(layer.id))||(layer.path_d.length>=40)))&&shot.animation_steps.every(step=>{
+   return shot.layers.every(layer=>typeof layer.path_d==="string"&&!!getVectorPath(layer)&&(!["subject","head","arm","detail","prop"].includes(String(layer.id))||(layer.path_d.length>=180&&layer.path_d.length<=900&&(layer.path_d.match(/[CcQq]/g)||[]).length>=3)))&&shot.animation_steps.every(step=>{
     if(!layers.has(step.target_id)||!step.from_transform||!step.to_transform)return false;
     const a=step.from_transform,b=step.to_transform;
     const delta=Math.max(Math.abs(Number(b.x)-Number(a.x)),Math.abs(Number(b.y)-Number(a.y)),Math.abs(Number(b.rotation)-Number(a.rotation))*1.5,Math.abs(Number(b.scale)-Number(a.scale))*100,Math.abs(Number(b.opacity)-Number(a.opacity))*100);
-    return Number.isFinite(delta)&&delta>=24;
+    return Number.isFinite(delta)&&delta>=48;
    });
   });
   if(!validShots)throw new Error("Una o más rutas vectoriales no se pueden dibujar o sus acciones no apuntan a objetos reales. Rediseña el plan; no se exportará una escena incompleta.");
@@ -1525,8 +1539,11 @@ function vectorShotPreview(shot,progress=.5){
 }
 function animationRendererReady(){
  if(!Array.isArray(currentShotPlan)||!currentShotPlan.length)return currentScenes.length===0;
- const hasDirectedVector=shot=>Array.isArray(shot?.layers)&&shot.layers.length>=6&&shot.layers.every(layer=>typeof layer.path_d==="string"&&!!getVectorPath(layer))&&Array.isArray(shot.animation_steps)&&shot.animation_steps.length>=2;
- return currentShotPlan.every(hasDirectedVector)&&timelineState.items.length===currentShotPlan.length&&timelineState.items.every(item=>item.directedShot&&hasDirectedVector(item.directedShot));
+ const hasDirectedVector=shot=>Array.isArray(shot?.layers)&&shot.layers.length===6&&shot.layers.every(layer=>typeof layer.path_d==="string"&&layer.path_d.length>=10&&(!["subject","head","arm","detail","prop"].includes(String(layer.id))||(layer.path_d.length>=180&&layer.path_d.length<=900&&(layer.path_d.match(/[CcQq]/g)||[]).length>=3))&&!!getVectorPath(layer))&&Array.isArray(shot.animation_steps)&&shot.animation_steps.length>=2;
+ const sceneGeometryByIndex=new Map();
+ for(const shot of currentShotPlan){const sceneIndex=Number(shot.scene_index);if(!sceneGeometryByIndex.has(sceneIndex))sceneGeometryByIndex.set(sceneIndex,{detail:String(shot.layers?.find(layer=>layer.id==="detail")?.path_d||"").replace(/\s+/g," ").trim(),prop:String(shot.layers?.find(layer=>layer.id==="prop")?.path_d||"").replace(/\s+/g," ").trim()});}
+ const distinctSceneGeometry=sceneGeometryByIndex.size===currentScenes.length&&new Set([...sceneGeometryByIndex.values()].map(value=>value.detail)).size===currentScenes.length&&new Set([...sceneGeometryByIndex.values()].map(value=>value.prop)).size===currentScenes.length;
+ return distinctSceneGeometry&&currentShotPlan.every(hasDirectedVector)&&timelineState.items.length===currentShotPlan.length&&timelineState.items.every(item=>item.directedShot&&hasDirectedVector(item.directedShot));
 }
 const portraitFrameCache=new WeakMap();
 function getPortraitFrame(source){
