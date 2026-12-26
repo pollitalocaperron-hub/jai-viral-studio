@@ -463,6 +463,7 @@ try {
       assert.match(res.body.provider, /^Gemini/);
       assert.equal(res.body.fallback_mode, false);
       assert.equal(res.body.shot_count, 4);
+      assert.equal(res.body.geminiResponseMeta?.finishReason, "STOP", "Gemini repair completion metadata must be preserved.");
       assert.equal(calls.length, 2, "Repeated scene geometry must be repaired by Gemini rather than accepted or replaced locally.");
     }
 
