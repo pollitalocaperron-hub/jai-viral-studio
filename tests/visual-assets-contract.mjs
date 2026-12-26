@@ -26,7 +26,7 @@ assert.match(direct, /const characterBible = buildCharacterBible\(normalized\)/)
 assert.match(direct, /character_bible: characterBible/);
 assert.match(direct, /Dibuja el mismo protagonista cartoon detallado/);
 assert.match(direct, /Actúa como director cinematográfico/);
-assert.match(direct, /visual_prompt_en debe tener 35–60 palabras en inglés/);
+assert.match(direct, /visual_prompt_en debe tener 35–45 palabras en inglés/);
 assert.match(direct, /tipo de plano y encuadre/);
 assert.match(direct, /No generes tarjetas de título, diapositivas, palabras repetidas/);
 assert.match(direct, /48 px equivalentes/);
