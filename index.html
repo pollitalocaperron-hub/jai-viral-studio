@@ -1423,15 +1423,20 @@ function getPortraitFrame(source){
  portraitFrameCache.set(source,canvas);return canvas;
 }
 function drawReferenceTitle(ctx,title,w,h,profile){
- const cleaned=String(title||"").replace(/\bPALABRA\b/gi," ").replace(/\s+/g," ").trim();
- const words=cleaned.split(/\s+/).filter(Boolean);if(!words.length)return;
+ const cleaned=String(title||"").replace(/\\bPALABRA\\b/gi," ").replace(/\\s+/g," ").trim();
+ const words=cleaned.split(/\\s+/).filter(Boolean);if(!words.length)return;
  if(words.length>=3&&new Set(words.map(word=>word.toLowerCase())).size===1)return;
+ let fontSize=36;ctx.font="900 "+fontSize+"px Arial";const lines=[];let line="";
+ words.forEach(word=>{const candidate=line?line+" "+word:word;if(line&&ctx.measureText(candidate).width>w-112){lines.push(line);line=word;}else line=candidate;});
+ if(line)lines.push(line);
+ while(lines.some(value=>ctx.measureText(value).width>w-112)&&fontSize>25){fontSize-=2;ctx.font="900 "+fontSize+"px Arial";}
+ const visible=lines.slice(0,2),lineHeight=fontSize*1.15,maxWidth=Math.max(...visible.map(value=>ctx.measureText(value.toUpperCase()).width),0);
+ const boxWidth=Math.min(w-64,maxWidth+38),boxHeight=visible.length*lineHeight+22,boxX=(w-boxWidth)/2,boxY=h-178-boxHeight/2;
  ctx.save();ctx.textAlign="center";ctx.textBaseline="middle";
  if(profile==="paper-craft-explainer"){
   ctx.shadowColor="rgba(0,0,0,.28)";ctx.shadowBlur=10;ctx.shadowOffsetY=5;ctx.fillStyle="#F3E7CA";ctx.fillRect(boxX,boxY,boxWidth,boxHeight);
   ctx.shadowBlur=0;ctx.shadowOffsetY=0;ctx.strokeStyle="#8B6344";ctx.lineWidth=3;ctx.strokeRect(boxX,boxY,boxWidth,boxHeight);
-  ctx.fillStyle="#D98C78";ctx.fillRect(boxX+18,boxY-7,34,12);ctx.fillRect(boxX+boxWidth-52,boxY-7,34,12);
-  ctx.fillStyle="#29221D";
+  ctx.fillStyle="#D98C78";ctx.fillRect(boxX+18,boxY-7,34,12);ctx.fillRect(boxX+boxWidth-52,boxY-7,34,12);ctx.fillStyle="#29221D";
  }else if(profile==="retro-mascot-ui"){
   ctx.fillStyle="rgba(12,12,16,.94)";ctx.fillRect(boxX,boxY,boxWidth,boxHeight);ctx.strokeStyle="#D8A84E";ctx.lineWidth=3;ctx.strokeRect(boxX,boxY,boxWidth,boxHeight);ctx.fillStyle="#FFD36B";
  }else if(profile==="cinematic-desk-tech"){
@@ -1546,11 +1551,11 @@ function drawVideoScene(item,index,progress,audioElapsed=0){
   ctx.fillText("IMAGEN ORIGINAL NO DISPONIBLE",w/2,h/2);
   return;
  }
- if(sourceImage){
+ if(!vectorShot&&sourceImage){
   const frame=getPortraitFrame(sourceImage),eased=p*p*(3-2*p),zoom=1.025+eased*.065,drawWidth=w*zoom,drawHeight=h*zoom;
   const direction=index%2===0?1:-1,driftX=direction*(eased-.5)*Math.min(34,w*.05),driftY=Math.sin(eased*Math.PI+index*.6)*Math.min(24,h*.02);
   ctx.drawImage(frame,(w-drawWidth)/2+driftX,(h-drawHeight)/2+driftY,drawWidth,drawHeight);
- }else if(prepared){
+ }else if(!vectorShot&&prepared){
   const rendered=window.JAIMediaRenderer.drawPreparedVisualNow(ctx,w,h,prepared,p,{fit:"cover",background:"#071326"});
   if(!rendered){
    ctx.fillStyle="#071326";ctx.fillRect(0,0,w,h);
