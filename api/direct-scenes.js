@@ -260,7 +260,7 @@ function normalizeDirectorVectorPath(value) {
 }
 function canonicalDirectorLayerId(value) {
   const raw = String(value ?? "").trim();
-  const match = raw.match(/^(subject|head|arm|context|detail|prop)(?:[_\\-\\s]?\\d+)?$/i);
+  const match = raw.match(/^(subject|head|arm|context|detail|prop)(?:[_\-\s]?\d+)?$/i);
   return match ? match[1].toLowerCase() : raw;
 }
 function normalizeDirectorLayer(layer) {
