@@ -92,7 +92,7 @@ if (data.vector_preview_ready !== true || !Array.isArray(data.shots) || data.sho
   throw new Error("The real provider must return one or two complete animated shots per conceptual scene.");
 }
 const sceneRange = (time, index) => {
-  const matches = [...String(time || "").matchAll(/(\\d{2}):(\\d{2})/g)];
+  const matches = [...String(time || "").matchAll(/(\d{2}):(\d{2})/g)];
   if (matches.length < 2) return { start: index * 9, end: (index + 1) * 9 };
   const seconds = matches.map(match => Number(match[1]) * 60 + Number(match[2]));
   return { start: seconds[0], end: seconds[1] };
