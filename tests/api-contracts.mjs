@@ -524,7 +524,7 @@ try {
         shot.animation_steps[1],
         { ...shot.animation_steps[0], start_progress: 0.65, end_progress: 1,
           from_transform: { x: 0, y: 0, rotation: 0, scale: 1, opacity: 1 },
-          to_transform: { x: 30, y: 0, rotation: 0, scale: 1, opacity: 1 } }
+          to_transform: { x: 60, y: 0, rotation: 0, scale: 1, opacity: 1 } }
       ]
     }) : shot);
     const jumpingMotionResponse = mockResponse();
