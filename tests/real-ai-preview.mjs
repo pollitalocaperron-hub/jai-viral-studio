@@ -137,7 +137,7 @@ for (const [sceneIndex, shot] of data.shots.entries()) {
 for (const id of ["detail", "prop"]) {
   const signatures = new Set(data.shots.map(shot => {
     const layer = (shot.layers || []).find(item => item.id === id);
-    return String(layer?.path_d || "").replace(/\\s+/g, " ").trim();
+    return String(layer?.path_d || "").replace(/\s+/g, " ").trim();
   }));
   if (signatures.size !== data.shots.length) throw new Error("The director reused " + id + " geometry across scenes instead of drawing the specific action and physical state.");
 }
