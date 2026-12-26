@@ -390,6 +390,32 @@ try {
     assert.ok(oneShotResponse.body.shots[0].layers.find(layer => layer.id === "prop").path_d.includes("C"),
       "Ellipse artwork must be converted to a closed cubic SVG path.");
 
+    // A token-truncated Groq response must be rejected and routed to Gemini, never parsed as a partial plan.
+    {
+      const providerCalls = [];
+      globalThis.fetch = async (url) => {
+        const target = String(url);
+        providerCalls.push(target);
+        if (target.includes("api.groq.com")) {
+          return response({ choices: [{ message: { content: '{"shots":[{"scene_index":0' }, finish_reason: "length" }], usage: { completion_tokens: 6300 } });
+        }
+        if (target.includes("generativelanguage.googleapis.com")) {
+          return response({ candidates: [{ content: { parts: [{ text: JSON.stringify({ shots }) }] } }] });
+        }
+        throw new Error("Unexpected provider in truncated Groq fallback test: " + target);
+      };
+      const recovered = mockResponse();
+      await directScenesHandler({ method: "POST", body: { topic: "Proceso de prueba", script: "Una narración breve.", story, retention_map: [] } }, recovered);
+      assert.equal(recovered.statusCode, 200, "A truncated Groq completion must recover through Gemini");
+      assert.equal(recovered.body.provider, "Gemini 3.5 Flash-Lite");
+      assert.equal(recovered.body.fallback_mode, false);
+      assert.deepEqual(providerCalls, [
+        "https://api.groq.com/openai/v1/chat/completions",
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"
+      ]);
+      assert.ok(recovered.body.groqResponseMeta?.finishReason === "length" || recovered.body.groq_response_meta?.finishReason === "length");
+    }
+
     // A non-quota Groq outage must route to Gemini and accept a complete, validated real-format shot payload.
     {
       const providerCalls = [];
