@@ -1307,7 +1307,7 @@ function paintChefSceneEnhancements(ctx,progress,shot){
  const source=[shot?.subject,shot?.visual_prompt_en,shot?.visual_action,shot?.narration_segment].filter(Boolean).join(" ");
  if(!/chef|cook|cocin|kitchen|hamburgues|carne|sart[eé]n|esp[aá]tula|cuchill/i.test(source))return;
  const p=Math.max(0,Math.min(1,Number(progress)||0)),lift=Math.sin(p*Math.PI)*14,turn=(p-.5)*.16;
- const path=(d,fill,stroke="#26364A",width=5)=>{const shape=new Path2D(d);ctx.fillStyle=fill;ctx.fill(shape);ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.lineJoin="round";ctx.lineCap="round";ctx.stroke(shape);};
+ const path=(d,fill,stroke="#26364A",width=5)=>{const shape=new Path2D(d);if(fill!=="none"){ctx.fillStyle=fill;ctx.fill(shape);}ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.lineJoin="round";ctx.lineCap="round";ctx.stroke(shape);};
  ctx.save();
  // Cocina al fondo: campana, azulejos, repisas y encimera con profundidad.
  path("M 55 360 C 55 330 80 310 110 310 L 610 310 C 640 310 665 330 665 360 L 665 385 L 55 385 Z","#DCE6E8","#40576A",7);
