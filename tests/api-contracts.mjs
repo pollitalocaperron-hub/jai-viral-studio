@@ -97,6 +97,11 @@ function makeValidDirectorShots(story) {
           { target_id: "prop", action: "Mover la herramienta hacia el componente", from_state: "Herramienta alejada", to_state: "Herramienta junto al componente", start_progress: 0.5, end_progress: 1, from_transform: { x: 0, y: 12, rotation: 0, scale: 1, opacity: 1 }, to_transform: { x: -28, y: -20, rotation: 18, scale: 1, opacity: 1 } }
         ]
       });
+      const createdShot = shots[shots.length - 1];
+      const geometryOffset = sceneIndex * 3;
+      for (const layer of createdShot.layers) if (["detail", "prop"].includes(layer.id) && geometryOffset) {
+        layer.path_d = layer.path_d.replace(/-?\\d+(?:\\.\\d+)?/g, value => String(Number(value) + geometryOffset));
+      }
     }
   });
   return shots;
@@ -321,6 +326,12 @@ try {
         });
       }
     });
+    for (const shot of shots) {
+      const geometryOffset = Number(shot.scene_index) * 3;
+      for (const layer of shot.layers) if (["detail", "prop"].includes(layer.id) && geometryOffset) {
+        layer.path_d = layer.path_d.replace(/-?\\d+(?:\\.\\d+)?/g, value => String(Number(value) + geometryOffset));
+      }
+    }
     const providerShots = shots.map((shot, index) => index === 2 ? { ...shot, animation_steps: shot.animation_steps.map((step, stepIndex) => stepIndex === 1 ? {
       ...step,
       from_transform: { x: 96, y: -96, rotation: 360, scale: 1, opacity: 1 },
