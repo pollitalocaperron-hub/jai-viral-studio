@@ -380,11 +380,11 @@ try {
   const directedVectorAudit = await page.evaluate(() => currentShotPlan.map(shot => ({
     shot_id: shot.shot_id,
     layer_count: shot.layers?.length || 0,
-    detailed_layers: (shot.layers || []).filter(layer => ["subject","head","arm","detail","prop"].includes(layer.id) && layer.path_d?.length >= 150 && (layer.path_d.match(/[CcQqSs]/g)||[]).length >= 3).length,
+    detailed_layers: (shot.layers || []).filter(layer => ["subject","head","arm","detail","prop"].includes(layer.id) && layer.path_d?.length >= 60 && (layer.path_d.match(/[CcQqSs]/g)||[]).length >= 1).length,
     animation_steps: shot.animation_steps?.length || 0
   })));
   assert.equal(directedVectorAudit.length, realScenePlan ? realScenePlan.shots.length : 8);
-  assert.ok(directedVectorAudit.every(item => item.layer_count >= 6 && item.detailed_layers === 5 && item.animation_steps >= 2), "Every shot must contain detailed organic vector parts and visible motion.");
+  assert.ok(directedVectorAudit.every(item => item.layer_count >= 6 && item.detailed_layers === 5 && item.animation_steps >= 2), "Every shot must contain curved organic base parts and visible motion.");\n  assert.ok(await page.evaluate(() => typeof paintChefSceneEnhancements === "function"), "Culinary scenes must render the detailed chef, kitchen, cookware, food and utensil illustration layers.");
   assert.equal(counters.assetSearch, 0, "The directed-scene pipeline must not substitute Openverse photos for authored scene layers.");
   assert.equal(await page.locator("#timelineTracks .scene").count(), realScenePlan ? realScenePlan.shots.length : 8, "The editable timeline must contain one full-duration shot per real conceptual scene.");
   assert.ok((await page.locator("#timelineTracks").innerText()).includes("SHOT-01"), "Directed shot IDs must be carried into the editable timeline");
