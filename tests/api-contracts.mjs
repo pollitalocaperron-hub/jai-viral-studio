@@ -535,7 +535,7 @@ try {
     assert.equal(tinySubjectResponse.body.diagnosticCode, "SAVED_SHOT_PLAN_INVALID");
 
     // A geometrically valid subject positioned outside the 9:16 canvas must fail closed.
-    const offCanvasPlan = shots.map(shot => ({ ...shot, layers: shot.layers.map((layer, index) => index === 0 ? { ...layer, path_d: "M 920 420 L 1120 420 L 1120 760 L 920 760 Z" } : layer) }));
+    const offCanvasPlan = shots.map(shot => ({ ...shot, layers: shot.layers.map((layer, index) => index === 0 ? { ...layer, path_d: "M 920 420 C 930 365 970 335 1040 330 C 1110 335 1150 365 1160 420 C 1180 520 1155 650 1142 760 C 1135 820 945 820 938 760 C 925 650 900 520 920 420 Z" } : layer) }));
     const offCanvasResponse = mockResponse();
     await directScenesHandler({ method: "POST", body: { topic: "Proceso fuera del lienzo", script: "Narración de prueba.", story, shot_plan: offCanvasPlan } }, offCanvasResponse);
     assert.equal(offCanvasResponse.statusCode, 400);
