@@ -189,15 +189,15 @@ function applyMinimumVisibleActionMotion(shots) {
     const delta = Math.max(Math.abs(Number(originalTo.x)-Number(from.x)), Math.abs(Number(originalTo.y)-Number(from.y)),
       Math.abs(Number(originalTo.rotation)-Number(from.rotation))*1.5, Math.abs(Number(originalTo.scale)-Number(from.scale))*100,
       Math.abs(Number(originalTo.opacity)-Number(from.opacity))*100);
-    if (delta >= 24 || !meaningfulAction.test(String(step.action || ""))) continue;
+    if (delta >= 48 || !meaningfulAction.test(String(step.action || ""))) continue;
     const shift = value => {
       const current = Number(value) || 0;
-      const direction = current >= 68 ? -1 : current <= -68 ? 1 : current >= 0 ? 1 : -1;
-      return clamp(current + direction * 28);
+      const direction = current >= 48 ? -1 : current <= -48 ? 1 : current >= 0 ? 1 : -1;
+      return clamp(current + direction * 48);
     };
     const rotate = value => {
       const current = Number(value) || 0;
-      return Math.max(-360, Math.min(360, current + (current >= 342 ? -18 : current <= -342 ? 18 : current >= 0 ? 18 : -18)));
+      return Math.max(-360, Math.min(360, current + (current >= 328 ? -32 : current <= -328 ? 32 : current >= 0 ? 32 : -32)));
     };
     const candidates = step.target_id === "arm"
       ? [{ y: shift(from.y) }, { rotation: rotate(from.rotation) }, { x: shift(from.x) }]
@@ -208,13 +208,13 @@ function applyMinimumVisibleActionMotion(shots) {
       const delta = Math.max(Math.abs(candidate.x - Number(from.x)), Math.abs(candidate.y - Number(from.y)),
         Math.abs(candidate.rotation - Number(from.rotation)) * 1.5, Math.abs(candidate.scale - Number(from.scale)) * 100,
         Math.abs(candidate.opacity - Number(from.opacity)) * 100);
-      return delta >= 24;
+      return delta >= 48;
     });
     if (!visibleCandidate) continue;
     Object.assign(to, visibleCandidate);
     step.to_transform = to;
     step.motion_autocorrected = true;
-    step.motion_correction_reason = "minimum_visible_physical_layer_displacement";
+    step.motion_correction_reason = "minimum_visible_physical_layer_displacement_48px";
   }
 }
 function readDirectorSvgAttribute(markup, name) {
@@ -332,6 +332,7 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
     return "El director debe entregar al menos una toma visual por cada escena conceptual; llegaron " + (Array.isArray(shots) ? shots.length : "un formato inválido") + ".";
   }
   const byScene = new Map();
+  const sceneGeometryByIndex = new Map();
   for (const [index, shot] of shots.entries()) {
     const sceneIndex = Number(shot?.scene_index);
     if (!Number.isInteger(sceneIndex) || sceneIndex < 0 || sceneIndex >= story.length) return "La toma " + (index + 1) + " no está vinculada a una escena válida.";
@@ -358,8 +359,9 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
       if (!/^#[0-9a-fA-F]{6}$/.test(stroke) && stroke !== "none") return "La capa " + id + " tiene un contorno no válido.";
       if (!Number.isFinite(strokeWidth) || strokeWidth < 0 || strokeWidth > 24 || !Number.isFinite(pivotX) || pivotX < 0 || pivotX > 720 || !Number.isFinite(pivotY) || pivotY < 0 || pivotY > 1280) return "La capa " + id + " tiene grosor o punto de pivote fuera del lienzo.";
       const normalizedPath = path.replace(/\s+/g, " ").trim();
-      if (requireNarrativeCharacter && ["subject","head","arm","detail","prop"].includes(id) && path.length < 40) {
-        return "La capa " + id + " de la toma " + (index + 1) + " no contiene suficiente geometría para renderizarse.";
+      if (requireNarrativeCharacter && ["subject","head","arm","detail","prop"].includes(id) &&
+          (path.length < 180 || path.length > 900 || (path.match(/[CcQq]/g) || []).length < 3)) {
+        return "La capa " + id + " de la toma " + (index + 1) + " necesita una ruta elaborada de 180–900 caracteres y al menos tres curvas C/Q; una silueta básica no demuestra detalle suficiente.";
       }
       const bounds = getVectorPathBounds(path);
       if (!bounds || bounds.width < 12 || bounds.height < 12 || bounds.areaRatio < 0.001) return "La capa " + id + " no contiene geometría vectorial visible suficiente (w=" + (bounds?.width ?? "n/a") + ", h=" + (bounds?.height ?? "n/a") + ", area=" + (bounds?.areaRatio ?? "n/a") + ", path=" + path.slice(0, 90) + ").";
@@ -391,6 +393,13 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
         return "La toma " + (index + 1) + " necesita torso, cabeza y brazo en un mismo rig, con cada parte vinculada a un padre válido; una pieza sin padre no aparece junto al personaje en esa toma.";
       }
     }
+    if (requireNarrativeCharacter && !sceneGeometryByIndex.has(sceneIndex)) {
+      const geometryLayers = new Map(shot.layers.map(layer => [String(layer.id), layer]));
+      sceneGeometryByIndex.set(sceneIndex, {
+        detail: String(geometryLayers.get("detail")?.path_d || "").replace(/\\s+/g, " ").trim(),
+        prop: String(geometryLayers.get("prop")?.path_d || "").replace(/\\s+/g, " ").trim()
+      });
+    }
     if (!Array.isArray(shot.animation_steps) || shot.animation_steps.length < 2 || shot.animation_steps.length > 3) return "La toma " + (index + 1) + " necesita entre 2 y 3 acciones de animación.";
     const validTransform = value => value && ["x", "y", "rotation", "scale", "opacity"].every(key => Number.isFinite(Number(value[key]))) &&
       Number(value.x) >= -96 && Number(value.x) <= 96 && Number(value.y) >= -96 && Number(value.y) <= 96 &&
@@ -408,7 +417,7 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
         const delta = Math.max(Math.abs(Number(to.x)-Number(from.x)), Math.abs(Number(to.y)-Number(from.y)),
           Math.abs(Number(to.rotation)-Number(from.rotation))*1.5, Math.abs(Number(to.scale)-Number(from.scale))*100,
           Math.abs(Number(to.opacity)-Number(from.opacity))*100);
-        if (delta < 24) return "La acción " + (stepIndex + 1) + " de la toma " + (index + 1) + " no produce un cambio visible: una etiqueta de acción sin movimiento real no es suficiente.";
+        if (delta < 48) return "La acción " + (stepIndex + 1) + " de la toma " + (index + 1) + " no produce un desplazamiento físico claramente visible de al menos 48 px equivalentes.";
       }
     }
     if (requireNarrativeCharacter) {
@@ -419,6 +428,13 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
     if (motionContinuityError) return motionContinuityError;
     const list = byScene.get(sceneIndex) || [];
     list.push({ start, end }); byScene.set(sceneIndex, list);
+  }
+  if (requireNarrativeCharacter) {
+    if (sceneGeometryByIndex.size !== story.length) return "El director no entregó geometría visual independiente para todas las escenas conceptuales.";
+    const detailPaths = new Set([...sceneGeometryByIndex.values()].map(value => value.detail));
+    const propPaths = new Set([...sceneGeometryByIndex.values()].map(value => value.prop));
+    if (detailPaths.size !== story.length) return "La capa detail reutiliza la misma geometría entre escenas; cada escena necesita un utensilio o detalle funcional con silueta propia.";
+    if (propPaths.size !== story.length) return "La capa prop reutiliza la misma geometría entre escenas; cada escena necesita un objeto y estado físico con silueta propia.";
   }
   for (let sceneIndex = 0; sceneIndex < story.length; sceneIndex++) {
     const range = parseRange(story[sceneIndex]?.time), list = (byScene.get(sceneIndex) || []).sort((a, b) => a.start - b.start);
@@ -524,6 +540,7 @@ export default async function handler(req, res) {
     "Dibuja el mismo protagonista cartoon detallado: cabeza completa con gorro de chef, rostro expresivo y cuello; torso con chaqueta crema, cuello, solapas, botones y pliegues; brazo articulado con manga, mano y dedos. En cocina, añade cocina equipada, sartén, ingredientes y espátula reconocibles, cada uno con silueta funcional y detalles internos. En otros temas adapta guía y entorno al contenido. Conserva rostro, ropa, proporciones y colores en todas las tomas.",
     "subject es torso legible, centrado y sin recorte; su silueta debe ocupar al menos 6% del lienzo 720x1280 y preferentemente 20–30%, con ancho visible mínimo 180 px y alto mínimo 260 px. Si es pequeño, redibújalo grande; head y arm separados. El entorno y los detalles no cubren al personaje.",
     "Cada toma avanza el proceso con un estado o acción diferente; conserva personaje, utilería, materiales, dirección de luz y paleta. La composición debe tener sujeto dominante, contexto secundario y detalles funcionales; nunca una pantalla casi vacía.",
+    "GEOMETRÍA ÚNICA POR ESCENA: subject/head/arm conservan el mismo rig del personaje, pero detail y prop deben redibujarse para la acción concreta de cada escena. Sus rutas path_d no pueden repetirse ni reutilizarse entre escenas. Para cocina: escena 1 carne cruda y tabla; escena 2 salero/especias y sartén; escena 3 espátula funcional y carne dorada en giro; escena 4 queso fundido, pan y plato. Cada detail/prop debe tener una silueta reconocible distinta, con al menos 180 caracteres y tres curvas C/Q. El contexto puede conservar la misma cocina; los objetos y estados físicos no.",
     "m es un objeto con step_1 y step_2. Cada paso usa i,a,f,t,s,e,from,to; step_1 apunta arm y step_2 prop. s y e: step_1 0–0.45; step_2 0.55–1. Describe dos acciones físicas distintas y coordinadas. from/to son [x,y,rotation,scale,opacity]. Cambia al menos 24 px o 12 grados; nunca uses hold ni solo cámara.",
     "Lienzo 720x1280. No incrustes títulos, texto repetido, marcas de agua ni logos. Reserva espacio limpio solo para los subtítulos añadidos por el editor.",
     "ESTILO FIJO J.A.I.: " + styleProfile.label + ". " + styleProfile.prompt + " Paleta: " + styleProfile.palette + ". Movimiento: " + styleProfile.motion,
@@ -542,7 +559,7 @@ export default async function handler(req, res) {
       const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
         headers: { Authorization: "Bearer " + process.env.GROQ_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "openai/gpt-oss-120b", messages: [{ role: "system", content: "Eres director de arte senior de animación 2D. Devuelve JSON válido con character_rig global y cuatro escenas. PROHIBIDO usar rectángulos, rombos, triángulos, polígonos simples o formas geométricas como piezas finales. Cada ruta p de subject, head, arm, detail y prop debe medir 180–900 caracteres e incluir al menos tres comandos C/Q para siluetas orgánicas elaboradas. La cabeza debe dibujar gorro de chef, cara, ojos, nariz y boca; torso con chaqueta, cuello, solapas, botones y pliegues; brazo articulado con mano y dedos; utensilios con mango y cabeza funcional; alimento con textura y bordes cocinados. Contexto puede usar líneas de entorno. No uses iconos ni placeholders. Mantén character_id jai-protagonist, partes torso/head/arm y jerarquía torso. Cada toma anima brazo y objeto con acciones físicas visibles." }, { role: "user", content: prompt }], response_format: { type: "json_object" }, temperature: 0.25, reasoning_effort: "low", max_completion_tokens: 10000 }),
+        body: JSON.stringify({ model: "openai/gpt-oss-120b", messages: [{ role: "system", content: "Eres director de arte senior de animación 2D. Devuelve JSON válido con character_rig global y cuatro escenas. PROHIBIDO usar rectángulos, rombos, triángulos, polígonos simples o formas geométricas como piezas finales. Cada ruta p de subject, head, arm, detail y prop debe medir 180–900 caracteres e incluir al menos tres comandos C/Q para siluetas orgánicas elaboradas. Las rutas de detail y prop deben ser geométricamente distintas en cada escena; no reutilices la misma forma entre tomas. La cabeza debe dibujar gorro de chef, cara, ojos, nariz y boca; torso con chaqueta, cuello, solapas, botones y pliegues; brazo articulado con mano y dedos; utensilios con mango y cabeza funcional; alimento con textura y bordes cocinados. Contexto puede usar líneas de entorno. No uses iconos ni placeholders. Mantén character_id jai-protagonist, partes torso/head/arm y jerarquía torso. Cada toma anima brazo y objeto con acciones físicas visibles." }, { role: "user", content: prompt }], response_format: { type: "json_object" }, temperature: 0.25, reasoning_effort: "low", max_completion_tokens: 10000 }),
         signal: AbortSignal.timeout(24000)
       });
       const raw = await response.text();
@@ -871,7 +888,7 @@ export default async function handler(req, res) {
       const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
         method: "POST",
         headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt + "\\n\\nREPARACIÓN OBLIGATORIA: el plan anterior incumplió esta validación: " + validationError + ". Repara el JSON anterior, no empieces de cero. Debes devolver scenes con las claves scene_0 hasta scene_" + (story.length - 1) + "; cada escena contiene solo shot_1. Incluye character_rig global con subject/head/arm; cada toma l debe contener seis capas completas. En subject usa character_id=jai-protagonist,part_id=torso,parent_part_id=null; head usa character_id=jai-protagonist,part_id=head,parent_part_id=torso; arm usa character_id=jai-protagonist,part_id=arm,parent_part_id=torso. Usa claves completas character_id,part_id,parent_part_id y no las omitas. El rig usa character_id jai-protagonist y part_id torso/head/arm, con head y arm parent_part_id torso. m contiene step_1 para arm y step_2 para prop, ambos con movimiento visible. Conserva tiempos y narración; repara el JSON anterior sin añadir tomas. No uses rectángulos, rombos ni polígonos simples. Cada ruta de subject/head/arm/detail/prop debe tener 180–900 caracteres y al menos tres curvas C/Q; incluye rostro y gorro en head, chaqueta detallada en subject, mano en arm, y utensilio/alimento reconocibles en detail/prop. JSON anterior a reparar: " + String(output).slice(0, 18000) }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 7500 } }),
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt + "\\n\\nREPARACIÓN OBLIGATORIA: el plan anterior incumplió esta validación: " + validationError + ". Repara el JSON anterior, no empieces de cero. Debes devolver scenes con las claves scene_0 hasta scene_" + (story.length - 1) + "; cada escena contiene solo shot_1. Incluye character_rig global con subject/head/arm; cada toma l debe contener seis capas completas. En subject usa character_id=jai-protagonist,part_id=torso,parent_part_id=null; head usa character_id=jai-protagonist,part_id=head,parent_part_id=torso; arm usa character_id=jai-protagonist,part_id=arm,parent_part_id=torso. Usa claves completas character_id,part_id,parent_part_id y no las omitas. El rig usa character_id jai-protagonist y part_id torso/head/arm, con head y arm parent_part_id torso. m contiene step_1 para arm y step_2 para prop, ambos con movimiento visible. Conserva tiempos y narración; repara el JSON anterior sin añadir tomas. No uses rectángulos, rombos ni polígonos simples. Cada ruta de subject/head/arm/detail/prop debe tener 180–900 caracteres y al menos tres curvas C/Q; incluye rostro y gorro en head, chaqueta detallada en subject, mano en arm, y utensilio/alimento reconocibles en detail/prop. Las rutas de detail y prop deben ser distintas en cada escena; no reutilices la misma geometría. Conserva la continuidad del chef, pero dibuja objetos y estados físicos propios para sazonar, voltear y montar. JSON anterior a reparar: " + JSON.stringify(parsed?.shots || parsed || {}).slice(0, 26000) }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 7500 } }),
         signal: AbortSignal.timeout(45000)
       });
       const raw = await response.text();
