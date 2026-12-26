@@ -354,9 +354,9 @@ try {
         const pathMarkup = layer.id === "context"
           ? `<svg><rect x="100" y="900" width="520" height="100" fill="#D8E1E8" stroke="#25364A" stroke-width="6"/></svg>`
           : layer.id === "detail"
-            ? `<svg><rect x="250" y="500" width="100" height="100" fill="#E9D16C" stroke="#25364A" stroke-width="5"/></svg>`
+            ? `<svg><path d="M 250 500 C 270 470 300 465 325 485 C 350 505 350 545 335 575 C 320 605 280 610 255 590 C 230 570 230 530 250 500 Z M 270 540 C 285 525 305 525 318 540 C 330 555 315 570 300 570 C 285 570 265 555 270 540 Z" fill="#E9D16C" stroke="#25364A" stroke-width="5"/></svg>`
             : layer.id === "prop"
-              ? `<svg><ellipse cx="520" cy="600" rx="40" ry="60" fill="#8FA9C4" stroke="#25364A" stroke-width="7"/></svg>`
+              ? `<svg><path d="M 485 560 C 495 525 520 500 550 495 C 585 490 615 515 620 550 C 625 585 600 615 570 625 C 545 635 520 625 505 605 C 490 590 480 575 485 560 Z M 525 560 C 540 540 560 540 575 555 C 590 570 575 590 555 590 C 540 590 520 575 525 560 Z" fill="#8FA9C4" stroke="#25364A" stroke-width="7"/></svg>`
               : `<svg><path d="${layer.path_d}" fill="${layer.fill}" stroke="${layer.stroke}" stroke-width="${layer.stroke_width}"/></svg>`;
         return {
           ...layer, path_d: pathMarkup, fill: undefined, stroke: undefined, stroke_width: undefined,
