@@ -798,6 +798,7 @@ try {
       return shot;
     });
     const toCompactShot = shot => ({
+      layers: [], // Algunos proveedores envían layers vacío junto con la carga compacta l.
       id: shot.shot_id, a: shot.start_seconds, b: shot.end_seconds, n: shot.narration_segment,
       sub: shot.subtitle, u: shot.subject, v: shot.visual_state, x: shot.visual_action,
       p: shot.visual_prompt_en, c: shot.continuity_anchor, bg: shot.background_color,
