@@ -988,6 +988,7 @@ export default async function handler(req, res) {
   }
   let validationError = parsed ? validateShots(parsed?.shots, story) : "El director no devolvió JSON válido. Metadatos Gemini: " + JSON.stringify(geminiResponseMeta);
   let providerValidationError = validationError;
+  let failClosedValidation = false;
   // Strict structured output fixes the cross-layer target contract before application validation.
   if ((!parsed || validationError) && provider.startsWith("Groq") && process.env.GEMINI_API_KEY && !isolatedGroqPreviewTest) {
     try {
@@ -1017,8 +1018,15 @@ export default async function handler(req, res) {
         if (validationError) throw new Error(validationError);
         provider = "Gemini 3.5 Flash-Lite (reparación JSON del plan Groq)";
       } else {
+        if (/torso, cabeza y brazo|seis capas|padre válido|rig.*inconsistente/i.test(String(validationError || ""))) {
+          failClosedValidation = true;
+          throw new Error("La estructura del rig del director es incompleta o inconsistente y no se puede reparar modificando solo rutas SVG.");
+        }
         const repairTargets = buildGeometryRepairTargets(parsed.shots);
-        if (!repairTargets.length) throw new Error("El plan requiere validación, pero no hay capas geométricas identificables para reparar.");
+        if (!repairTargets.length) {
+          failClosedValidation = true;
+          throw new Error("El plan requiere validación, pero no hay capas geométricas identificables para reparar.");
+        }
         const repairPrompt = [
           "Eres un especialista en ilustración vectorial SVG para animación 2D. Repara SOLO las rutas de las capas indicadas; conserva shot_id, acción y continuidad del mismo chef.",
           "Devuelve ÚNICAMENTE JSON válido con esta forma: {\"repairs\":[{\"shot_index\":0,\"shot_id\":\"shot_0_1\",\"scene_index\":0,\"layers\":[{\"id\":\"arm\",\"path_d\":\"M ... Z\"}]}]}. No devuelvas el plan completo, animaciones, captions ni metadatos.",
@@ -1065,6 +1073,17 @@ export default async function handler(req, res) {
       const fallbackStatus = Number(error?.status || 0);
       const fallbackMessage = String(error?.message || "Error del respaldo Gemini").slice(0, 240);
       console.warn("[JAI][Scene Director] Groq produjo un plan inválido y Gemini no pudo repararlo:", fallbackMessage, "validación Groq:", providerValidationError, "metadatos Gemini:", JSON.stringify(geminiResponseMeta));
+      if (failClosedValidation) {
+        return res.status(502).json({
+          error: "El plan de IA no supera la validación estructural: " + String(providerValidationError || fallbackMessage),
+          diagnosticCode: "SCENE_DIRECTOR_INVALID_SHOTS",
+          provider,
+          fallback_mode: false,
+          checkpointPreserved: true,
+          providerFailures: [groqFailure, { status: fallbackStatus || 502, message: fallbackMessage }].filter(Boolean),
+          groqResponseMeta, geminiResponseMeta, directorOutputSummary, validationError: providerValidationError
+        });
+      }
       if (fallbackStatus === 429) {
         return res.status(429).json({
           error: "El plan de Groq necesitaba reparación y el motor gratuito Gemini alcanzó su cuota temporal. No se realizará ningún cobro; conserva tu proyecto y vuelve a intentarlo cuando se renueve la cuota.",
