@@ -554,9 +554,9 @@ try {
     assert.deepEqual(rigChain.map(item => item.bone.id), [characterTorso.id, characterArm.id],
       "A director-generated head layer must inherit its matching character torso before rendering");
     assert.equal(rigChain[0].transform.y, 0, "The character torso must remain the stable parent while its arm moves independently.");
-    assert.equal(rigChain[1].transform.y, -9, "The articulated arm must interpolate its visible movement keyframe.");
+    assert.equal(rigChain[1].transform.y, 24, "The articulated arm must interpolate half of its 48-pixel visible movement keyframe.");
     assert.deepEqual(resolveMotionTransform(directedShot.animation_steps.filter(step => step.target_id === characterArm.id), 0.25),
-      { x: 9, y: -9, rotation: -12, scale: 1, opacity: 1 },
+      { x: 9, y: 24, rotation: -12, scale: 1, opacity: 1 },
       "The director's reveal keyframe must resolve to the renderer's interpolated numeric transform contract");
     assert.equal(res.body.reusable_rigs.length, 1, "Repeated character parts must be consolidated into one reusable rig");
     assert.equal(res.body.character_bible.length, 1, "The character bible must only contain characters present in actual shot layers");
