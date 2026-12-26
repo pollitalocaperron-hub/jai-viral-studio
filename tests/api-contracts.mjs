@@ -320,8 +320,8 @@ try {
             {"id":"prop","description":"Herramienta que manipula el personaje","role":"prop","path_d":"M 485 560 C 495 525 520 500 550 495 C 585 490 615 515 620 550 C 625 585 600 615 570 625 C 545 635 520 625 505 605 C 490 590 480 575 485 560 Z M 525 560 C 540 540 560 540 575 555 C 590 570 575 590 555 590 C 540 590 520 575 525 560 Z","fill":"#8FA9C4","stroke":"#25364A","stroke_width":7,"pivot_x":520,"pivot_y":600}
           ],
           animation_steps: [
-            {"target_id":"arm","action":"Levantar brazo para señalar el cambio","from_state":"brazo abajo","to_state":"brazo elevado","start_progress":0,"end_progress":0.5,"from_transform":{"x":0,"y":0,"rotation":0,"scale":1,"opacity":1},"to_transform":{"x":18,"y":-18,"rotation":-24,"scale":1,"opacity":1}},
-            {"target_id":"prop","action":"Mover herramienta hacia el componente","from_state":"herramienta alejada","to_state":"herramienta junto al componente","start_progress":0.5,"end_progress":1,"from_transform":{"x":0,"y":12,"rotation":0,"scale":1,"opacity":1},"to_transform":{"x":-28,"y":-20,"rotation":18,"scale":1,"opacity":1}}
+            {"target_id":"arm","action":"Levantar brazo para señalar el cambio","from_state":"brazo abajo","to_state":"brazo elevado","start_progress":0,"end_progress":0.5,"from_transform":{"x":0,"y":0,"rotation":0,"scale":1,"opacity":1},"to_transform":{"x":18,"y":48,"rotation":-24,"scale":1,"opacity":1}},
+            {"target_id":"prop","action":"Mover herramienta hacia el componente","from_state":"herramienta alejada","to_state":"herramienta junto al componente","start_progress":0.5,"end_progress":1,"from_transform":{"x":0,"y":12,"rotation":0,"scale":1,"opacity":1},"to_transform":{"x":-48,"y":-36,"rotation":32,"scale":1,"opacity":1}}
           ]
         });
       }
