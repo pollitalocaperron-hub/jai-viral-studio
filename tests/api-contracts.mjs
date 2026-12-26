@@ -321,7 +321,11 @@ try {
         });
       }
     });
-    const providerShots = shots.map((shot, index) => index === 2 ? { ...shot, animation_steps: shot.animation_steps.map((step, stepIndex) => stepIndex === 1 ? { ...step, to_transform: { ...step.from_transform } } : step) } : shot);
+    const providerShots = shots.map((shot, index) => index === 2 ? { ...shot, animation_steps: shot.animation_steps.map((step, stepIndex) => stepIndex === 1 ? {
+      ...step,
+      from_transform: { x: 96, y: -96, rotation: 360, scale: 1, opacity: 1 },
+      to_transform: { x: 96, y: -96, rotation: 360, scale: 1, opacity: 1 }
+    } : step) } : shot);
     globalThis.fetch = async (url, options = {}) => {
       const target=String(url), payload=JSON.parse(options.body||"{}");
       if(target.includes("api.groq.com")){
