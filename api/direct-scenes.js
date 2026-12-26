@@ -992,8 +992,16 @@ export default async function handler(req, res) {
   // Strict structured output fixes the cross-layer target contract before application validation.
   if ((!parsed || validationError) && provider.startsWith("Groq") && process.env.GEMINI_API_KEY && !isolatedGroqPreviewTest) {
     try {
-      if (!parsed) {
-        const legacyRepairPrompt = prompt + "\n\nREPARACIÓN OBLIGATORIA: el plan anterior no pudo analizarse como JSON. Devuelve un arreglo shots JSON completo válido, con una o dos tomas por cada escena conceptual y seis capas por toma. No incluyas character_rig global; el servidor añadirá metadatos de rig. Cada path_d de subject/head/arm/detail/prop debe tener 180–500 caracteres y al menos tres curvas C/Q; detail y prop deben tener geometría distinta por escena. Conserva las acciones, tiempos y narración. Responde solo JSON.";
+      const structuralError = /torso, cabeza y brazo|seis capas|padre válido|rig.*inconsistente|target_id|IDs válidos|coincide exactamente/i.test(String(validationError || ""));
+      if (structuralError) {
+        failClosedValidation = true;
+        throw new Error("La estructura del rig o los destinos de animación del director son incompletos o inconsistentes.");
+      }
+      const repairTargets = parsed ? buildGeometryRepairTargets(parsed.shots) : [];
+      const geometryError = /path_d|ruta|curva|geometría|geometry|detail|prop|vector/i.test(String(validationError || ""));
+      const useFullPlanRepair = !parsed || !repairTargets.length || !geometryError;
+      if (useFullPlanRepair) {
+        const legacyRepairPrompt = prompt + "\n\nREPARACIÓN OBLIGATORIA: el plan anterior no superó la validación. Devuelve un arreglo shots JSON completo válido, con una o dos tomas por cada escena conceptual y seis capas por toma. No incluyas character_rig global; el servidor añadirá metadatos de rig. Cada path_d de subject/head/arm/detail/prop debe tener 180–500 caracteres y al menos tres curvas C/Q; detail y prop deben tener geometría distinta por escena. Conserva las acciones, tiempos y narración. Responde solo JSON.";
         const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
           method: "POST",
           headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
@@ -1016,17 +1024,8 @@ export default async function handler(req, res) {
         }
         validationError = parsed ? validateShots(parsed.shots, story) : "Gemini no devolvió JSON válido.";
         if (validationError) throw new Error(validationError);
-        provider = "Gemini 3.5 Flash-Lite (reparación JSON del plan Groq)";
+        provider = "Gemini 3.5 Flash-Lite (reparación completa del plan Groq)";
       } else {
-        if (/torso, cabeza y brazo|seis capas|padre válido|rig.*inconsistente|target_id|IDs válidos|coincide exactamente/i.test(String(validationError || ""))) {
-          failClosedValidation = true;
-          throw new Error("La estructura del rig del director es incompleta o inconsistente y no se puede reparar modificando solo rutas SVG.");
-        }
-        const repairTargets = buildGeometryRepairTargets(parsed.shots);
-        if (!repairTargets.length) {
-          failClosedValidation = true;
-          throw new Error("El plan requiere validación, pero no hay capas geométricas identificables para reparar.");
-        }
         const repairPrompt = [
           "Eres un especialista en ilustración vectorial SVG para animación 2D. Repara SOLO las rutas de las capas indicadas; conserva shot_id, acción y continuidad del mismo chef.",
           "Devuelve ÚNICAMENTE JSON válido con esta forma: {\"repairs\":[{\"shot_index\":0,\"shot_id\":\"shot_0_1\",\"scene_index\":0,\"layers\":[{\"id\":\"arm\",\"path_d\":\"M ... Z\"}]}]}. No devuelvas el plan completo, animaciones, captions ni metadatos.",
@@ -1056,7 +1055,10 @@ export default async function handler(req, res) {
           throw new Error("Gemini no devolvió todas las rutas SVG solicitadas para la reparación geométrica.");
         }
         validationError = validateShots(parsed.shots, story);
-        if (validationError) throw new Error(validationError);
+        if (validationError) {
+          if (/torso, cabeza y brazo|seis capas|padre válido|rig.*inconsistente|target_id|IDs válidos|coincide exactamente/i.test(String(validationError))) failClosedValidation = true;
+          throw new Error(validationError);
+        }
         directorOutputSummary = (Array.isArray(parsed.shots) ? parsed.shots : []).slice(0, 2).map(shot => ({
           shot_id: clean(shot?.shot_id, 80), scene_index: shot?.scene_index, start_seconds: shot?.start_seconds, end_seconds: shot?.end_seconds,
           layer_ids: (Array.isArray(shot?.layers) ? shot.layers : []).map(layer => clean(layer?.id, 40)),
