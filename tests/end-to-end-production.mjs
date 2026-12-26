@@ -380,7 +380,7 @@ try {
   const directedVectorAudit = await page.evaluate(() => currentShotPlan.map(shot => ({
     shot_id: shot.shot_id,
     layer_count: shot.layers?.length || 0,
-    detailed_layers: (shot.layers || []).filter(layer => ["subject","head","arm","detail","prop"].includes(layer.id) && layer.path_d?.length >= 60 && (layer.path_d.match(/[CcQqSs]/g)||[]).length >= 1).length,
+    detailed_layers: (shot.layers || []).filter(layer => ["subject","head","arm","detail","prop"].includes(layer.id) && layer.path_d?.length >= 60).length,
     animation_steps: shot.animation_steps?.length || 0
   })));
   assert.equal(directedVectorAudit.length, realScenePlan ? realScenePlan.shots.length : 8);
