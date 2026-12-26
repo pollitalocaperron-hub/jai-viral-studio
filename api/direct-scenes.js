@@ -713,7 +713,7 @@ export default async function handler(req, res) {
             for (const [field, compact] of Object.entries(aliases)) {
               if (normalized[field] == null && normalized[compact] != null) normalized[field] = normalized[compact];
             }
-            if (!Array.isArray(normalized.layers) && Array.isArray(normalized.l)) {
+            if ((!Array.isArray(normalized.layers) || normalized.layers.length === 0) && Array.isArray(normalized.l) && normalized.l.length) {
               normalized.layers = normalized.l.map(layer => ({
                 id: layer.id ?? layer.i, description: layer.description ?? layer.d, role: layer.role ?? layer.r,
                 path_d: layer.path_d ?? layer.p, fill: layer.fill ?? layer.f, stroke: layer.stroke ?? layer.s,
@@ -721,7 +721,7 @@ export default async function handler(req, res) {
                 character_id: layer.character_id ?? layer.c ?? null, part_id: layer.part_id ?? layer.b ?? null, parent_part_id: layer.parent_part_id ?? layer.q ?? null
               }));
             }
-            if (!Array.isArray(normalized.layers) && normalized.l && typeof normalized.l === "object") {
+            if ((!Array.isArray(normalized.layers) || normalized.layers.length === 0) && normalized.l && typeof normalized.l === "object" && !Array.isArray(normalized.l)) {
               normalized.layers = Object.entries(normalized.l).map(([id, layer]) => ({
                 id, description: layer.description ?? layer.d, role: layer.role ?? layer.r,
                 path_d: layer.path_d ?? layer.p, fill: layer.fill ?? layer.f, stroke: layer.stroke ?? layer.s,
