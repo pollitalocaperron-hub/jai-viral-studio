@@ -48,7 +48,7 @@ assert.match(direct, /La toma .* debe animar tanto el brazo del personaje como e
 assert.match(renderer, /requiredNarrativeLayers=\["subject","head","arm","context","detail","prop"\]/);
 assert.match(renderer, /delta>=24/, "The browser must reject motion that does not visibly change the character or prop.");
 assert.match(direct, /Está prohibido resolver una pieza con rectángulos/);
-assert.match(direct, /path.length < 60/);
+assert.match(direct, /path.length < 40/);
 assert.match(direct, /shot\.layers\.length > 6/, "The director contract must reject more than six vector layers");
 assert.match(direct, /shot\.animation_steps\.length > 3/, "The director contract must reject more than three animation steps");
 assert.match(direct, /entre 2 y 3 acciones de animación/);
