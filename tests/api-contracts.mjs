@@ -661,6 +661,10 @@ try {
     assert.equal(res.body.fallback_reason, "free_provider_quota");
     assert.equal(res.body.provider, "Director vectorial local (sin IA)");
     assert.equal(res.body.shot_count, 8);
+    assert.deepEqual(res.body.shots[0].layers.map(layer => layer.id), ["subject", "head", "arm", "context", "detail", "prop"],
+      "Numbered provider layer IDs must normalize to the six canonical scene-layer IDs.");
+    assert.deepEqual(res.body.shots[0].animation_steps.map(step => step.target_id), ["arm", "prop"],
+      "Numbered provider animation targets must normalize to the articulated arm and manipulated prop.");
     assert.equal(res.body.animation_plan_validated, true);
     assert.equal(res.body.vector_preview_ready, true);
     assert.equal(res.body.animation_ready, false);
@@ -891,9 +895,9 @@ try {
       id: shot.shot_id, a: shot.start_seconds, b: shot.end_seconds, n: shot.narration_segment,
       sub: shot.subtitle, u: shot.subject, v: shot.visual_state, x: shot.visual_action,
       p: shot.visual_prompt_en, c: shot.continuity_anchor, bg: shot.background_color,
-      l: shot.layers.map(layer => ({ i: layer.id, d: layer.description, r: layer.role, p: layer.path_d, f: layer.fill, s: layer.stroke, w: layer.stroke_width, x: layer.pivot_x, y: layer.pivot_y, c: layer.character_id, b: layer.part_id, q: layer.parent_part_id })),
+      l: shot.layers.map(layer => ({ i: layer.id + shot.scene_index, d: layer.description, r: layer.role, p: layer.path_d, f: layer.fill, s: layer.stroke, w: layer.stroke_width, x: layer.pivot_x, y: layer.pivot_y, c: layer.character_id, b: layer.part_id, q: layer.parent_part_id })),
       m: shot.animation_steps.map(step => ({
-        i: step.target_id, a: step.action, f: step.from_state, t: step.to_state, s: step.start_progress, e: step.end_progress,
+        i: step.target_id + shot.scene_index, a: step.action, f: step.from_state, t: step.to_state, s: step.start_progress, e: step.end_progress,
         from: [step.from_transform.x, step.from_transform.y, step.from_transform.rotation, step.from_transform.scale, step.from_transform.opacity],
         to: [step.to_transform.x, step.to_transform.y, step.to_transform.rotation, step.to_transform.scale, step.to_transform.opacity]
       }))
