@@ -617,7 +617,7 @@ try {
     assert.equal(tinySubjectResponse.body.diagnosticCode, "SAVED_SHOT_PLAN_INVALID");
 
     // A geometrically valid subject positioned outside the 9:16 canvas must fail closed.
-    const offCanvasPlan = shots.map(shot => ({ ...shot, layers: shot.layers.map((layer, index) => index === 0 ? { ...layer, path_d: "M 920 420 C 930 365 970 335 1040 330 C 1110 335 1150 365 1160 420 C 1180 520 1155 650 1142 760 C 1135 820 945 820 938 760 C 925 650 900 520 920 420 Z" } : layer) }));
+    const offCanvasPlan = shots.map(shot => ({ ...shot, layers: shot.layers.map((layer, index) => index === 0 ? { ...layer, path_d: "M 920 420 C 930 365 970 335 1040 330 C 1110 335 1150 365 1160 420 C 1180 520 1155 650 1142 760 C 1135 820 945 820 938 760 C 925 650 900 520 920 420 Z M 920 500 C 940 480 970 480 990 500 C 1010 520 1000 545 980 550 C 960 555 940 535 920 500 Z M 1050 500 C 1070 480 1100 480 1120 500 C 1140 520 1130 545 1110 550 C 1090 555 1070 535 1050 500 Z" } : layer) }));
     const offCanvasResponse = mockResponse();
     await directScenesHandler({ method: "POST", body: { topic: "Proceso fuera del lienzo", script: "Narración de prueba.", story, shot_plan: offCanvasPlan } }, offCanvasResponse);
     assert.equal(offCanvasResponse.statusCode, 400);
@@ -867,8 +867,8 @@ try {
   {
     const story = makeValidPlan().story;
     const rawShots = makeValidDirectorShots(story).map((shot, shotIndex) => {
-      if (shotIndex === 0) shot.layers[0].path_d = "M 350 620 C 340 600 380 600 370 620 C 390 650 330 650 350 620 Z";
-      if (shotIndex === 0) shot.layers[2].path_d = "M 500 420 L 505 420 L 505 425 L 500 425";
+      if (shotIndex === 0) shot.layers[0].path_d = "M 350 620 C 340 600 380 600 370 620 C 390 650 330 650 350 620 Z M 350 620 C 360 600 380 600 390 620 C 400 640 380 660 360 655 C 340 650 330 635 350 620 Z M 355 625 C 365 615 375 615 385 625 C 395 635 385 645 375 645 C 365 645 355 635 355 625 Z";
+      if (shotIndex === 0) shot.layers[2].path_d = "M 500 420 C 510 400 530 400 540 420 C 550 440 540 460 520 460 C 500 460 490 440 500 420 C 505 425 515 425 520 420 C 530 415 540 425 545 438 C 550 450 540 462 528 465";
       if (shotIndex === 0) { shot.animation_steps[0].from_transform.x = 500; shot.animation_steps[0].to_transform.scale = 5; }
       if (shotIndex === 1) shot.visual_prompt_en = "A short visual prompt.";
       return shot;
