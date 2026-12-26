@@ -227,11 +227,25 @@ const server = http.createServer((req, res) => {
               {"id":"prop","description":"Espátula que manipula la carne","role":"prop","path_d":"M 485 560 L 570 480 L 600 510 L 520 590 L 540 740 L 500 745 Z","fill":"#8FA9C4","stroke":"#25364A","stroke_width":7,"pivot_x":520,"pivot_y":600}
             ],
             animation_steps: [
-              {"target_id":"arm","action":"Levantar el brazo para señalar","from_state":"brazo abajo","to_state":"brazo elevado","start_progress":0,"end_progress":0.5,"from_transform":{"x":0,"y":0,"rotation":0,"scale":1,"opacity":1},"to_transform":{"x":18,"y":-18,"rotation":-24,"scale":1,"opacity":1}},
-              {"target_id":"prop","action":"Mover la espátula hacia la carne","from_state":"espátula alejada","to_state":"espátula junto a carne","start_progress":0.5,"end_progress":1,"from_transform":{"x":0,"y":12,"rotation":0,"scale":1,"opacity":1},"to_transform":{"x":-28,"y":-20,"rotation":18,"scale":1,"opacity":1}}
+              {"target_id":"arm","action":"Levantar el brazo para señalar","from_state":"brazo abajo","to_state":"brazo elevado","start_progress":0,"end_progress":0.5,"from_transform":{"x":0,"y":0,"rotation":0,"scale":1,"opacity":1},"to_transform":{"x":24,"y":-48,"rotation":-32,"scale":1,"opacity":1}},
+              {"target_id":"prop","action":"Mover la espátula hacia la carne","from_state":"espátula alejada","to_state":"espátula junto a carne","start_progress":0.5,"end_progress":1,"from_transform":{"x":0,"y":12,"rotation":0,"scale":1,"opacity":1},"to_transform":{"x":-48,"y":-48,"rotation":32,"scale":1,"opacity":1}}
             ],
             narration_sync:[{event_id:"sync-"+shots.length,target_id:"main-object",narration_segment:"El objeto cambia en este instante.",subtitle:"Cambio visible",action:"move",start_seconds:shotStart+1,end_seconds:shotStart+1.4,sound_cue:"movement_whoosh",camera_change:"shot_entry"}]
           });
+          const createdShot = shots[shots.length - 1];
+          const pathDetails = {
+            subject: " M 250 520 C 275 500 305 500 325 520 C 345 540 335 565 315 570 C 295 575 270 555 250 520 Z M 400 520 C 425 500 455 500 475 520 C 495 540 485 565 465 570 C 445 575 420 555 400 520 Z",
+            head: " M 300 300 C 315 285 335 285 350 300 C 365 315 355 335 340 340 C 325 345 305 330 300 300 Z M 370 300 C 385 285 405 285 420 300 C 435 315 425 335 410 340 C 395 345 375 330 370 300 Z",
+            arm: " M 420 570 C 440 550 460 550 480 570 C 500 590 490 615 470 620 C 450 625 430 605 420 570 Z M 470 620 C 485 600 505 600 520 620 C 535 640 525 660 505 665 C 485 670 465 650 470 620 Z",
+            detail: " M 300 760 C 320 735 345 735 360 755 C 375 775 365 800 345 805 C 325 810 300 790 300 760 Z M 370 760 C 390 735 415 735 430 755 C 445 775 435 800 415 805 C 395 810 370 790 370 760 Z",
+            prop: " M 490 560 C 510 535 535 535 550 555 C 565 575 555 600 535 605 C 515 610 490 590 490 560 Z M 550 620 C 570 595 595 595 610 615 C 625 635 615 660 595 665 C 575 670 550 650 550 620 Z"
+          };
+          for (const layer of createdShot.layers) {
+            layer.path_d += pathDetails[layer.id] || "";
+            if (["detail", "prop"].includes(layer.id) && sceneIndex) {
+              layer.path_d = layer.path_d.replace(/-?\\d+(?:\\.\\d+)?/g, value => String(Number(value) + sceneIndex * 3));
+            }
+          }
         }
       });
       res.end(JSON.stringify({ shots, shot_count: shots.length, conceptual_scene_count: requestedStory.length, provider: "Mock free-tier", style_profile_id: "jai-reference-motion-01", vector_preview_ready: true, animation_ready: false, cinematic_ready: false }));
@@ -390,7 +404,7 @@ try {
   const directedVectorAudit = await page.evaluate(() => currentShotPlan.map(shot => ({
     shot_id: shot.shot_id,
     layer_count: shot.layers?.length || 0,
-    detailed_layers: (shot.layers || []).filter(layer => ["subject","head","arm","detail","prop"].includes(layer.id) && layer.path_d?.length >= 40).length,
+    detailed_layers: (shot.layers || []).filter(layer => ["subject","head","arm","detail","prop"].includes(layer.id) && layer.path_d?.length >= 180).length,
     animation_steps: shot.animation_steps?.length || 0
   })));
   assert.equal(directedVectorAudit.length, realScenePlan ? realScenePlan.shots.length : 8);
