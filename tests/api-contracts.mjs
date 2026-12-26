@@ -100,7 +100,7 @@ function makeValidDirectorShots(story) {
       const createdShot = shots[shots.length - 1];
       const geometryOffset = sceneIndex * 3;
       for (const layer of createdShot.layers) if (["detail", "prop"].includes(layer.id) && geometryOffset) {
-        layer.path_d = layer.path_d.replace(/-?\\d+(?:\\.\\d+)?/g, value => String(Number(value) + geometryOffset));
+        layer.path_d = layer.path_d.replace(/-?\d+(?:\.\d+)?/g, value => String(Number(value) + geometryOffset));
       }
     }
   });
@@ -329,7 +329,7 @@ try {
     for (const shot of shots) {
       const geometryOffset = Number(shot.scene_index) * 3;
       for (const layer of shot.layers) if (["detail", "prop"].includes(layer.id) && geometryOffset) {
-        layer.path_d = layer.path_d.replace(/-?\\d+(?:\\.\\d+)?/g, value => String(Number(value) + geometryOffset));
+        layer.path_d = layer.path_d.replace(/-?\d+(?:\.\d+)?/g, value => String(Number(value) + geometryOffset));
       }
     }
     const providerShots = shots.map((shot, index) => index === 2 ? { ...shot, animation_steps: shot.animation_steps.map((step, stepIndex) => stepIndex === 1 ? {
