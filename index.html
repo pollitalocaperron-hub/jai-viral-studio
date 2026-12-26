@@ -677,7 +677,14 @@ async function generateAIVisuals(internal=false){
  const productionCheck=validateStoryboardForProduction();if(!productionCheck.ok){$("visualStatus").textContent="Producción visual bloqueada: "+productionCheck.reason;return;}
  if((jaiProductionRunning&&!internal)||projectRecoveryInProgress||planningInProgress||shotPlanningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){$("visualStatus").textContent="Espera a que termine la tarea actual antes de generar escenas.";return;}
  if(!Array.isArray(currentScenes)||!currentScenes.length){$("visualStatus").textContent="Primero genera el guion y storyboard.";return;}
- if(!Array.isArray(currentShotPlan)||!currentShotPlan.length){$("visualStatus").textContent="Producción detenida: no existe un plan de tomas vectoriales válido.";return;}
+ if(!Array.isArray(currentShotPlan)||!currentShotPlan.length){
+  $("visualStatus").textContent="El director está preparando las tomas antes de ilustrarlas…";
+  const directed=await designAnimationShots(true);
+  if(!directed||!Array.isArray(currentShotPlan)||!currentShotPlan.length){
+   $("visualStatus").textContent="Producción detenida: el director no entregó un plan de tomas vectoriales válido. "+($("directScenesStatus").textContent||"");
+   return;
+  }
+ }
  buildTimeline();
  const scenes=currentScenes,button=$("makeVisuals");
  visualGenerationRunning=true;setPipelineStage("visual",0,"Construyendo escenas ilustradas desde las capas del director…","running");
