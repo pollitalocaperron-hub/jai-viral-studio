@@ -634,7 +634,7 @@ async function designAnimationShots(internal=false){
    if(!torso?.character_id||torso.part_id!=="torso"||head?.character_id!==torso.character_id||head.part_id!=="head"||head.parent_part_id!=="torso"||arm?.character_id!==torso.character_id||arm.part_id!=="arm"||arm.parent_part_id!=="torso")return false;
    const targets=new Set(shot.animation_steps.map(step=>step.target_id));
    if(!targets.has("arm")||!targets.has("prop"))return false;
-   return shot.layers.every(layer=>typeof layer.path_d==="string"&&!!getVectorPath(layer))&&shot.animation_steps.every(step=>{
+   return shot.layers.every(layer=>typeof layer.path_d==="string"&&!!getVectorPath(layer)&&(!["subject","head","arm","detail","prop"].includes(String(layer.id))||(layer.path_d.length>=150&&(layer.path_d.match(/[CcQqSs]/g)||[]).length>=3)))&&shot.animation_steps.every(step=>{
     if(!layers.has(step.target_id)||!step.from_transform||!step.to_transform)return false;
     const a=step.from_transform,b=step.to_transform;
     const delta=Math.max(Math.abs(Number(b.x)-Number(a.x)),Math.abs(Number(b.y)-Number(a.y)),Math.abs(Number(b.rotation)-Number(a.rotation))*1.5,Math.abs(Number(b.scale)-Number(a.scale))*100,Math.abs(Number(b.opacity)-Number(a.opacity))*100);
