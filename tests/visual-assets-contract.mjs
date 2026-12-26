@@ -57,7 +57,7 @@ assert.match(renderer, /fall=\\(p\\*155\\+i\\*19\\)%155/, "Seasoning particles m
 assert.match(renderer, /translate\\(\\(1-p\\)\\*95,0\\)/, "Cheese must slide onto the burger during assembly.");
 assert.match(direct, /path.length < 180/);
 assert.match(direct, /path.length > 900/);
-assert.match(direct, /path.match(\/[CcQq]\/g/);
+assert.ok(direct.includes("path.match(/[CcQq]/g)"));
 assert.match(direct, /shot\.layers\.length > 6/, "The director contract must reject more than six vector layers");
 assert.match(direct, /shot\.animation_steps\.length > 3/, "The director contract must reject more than three animation steps");
 assert.match(direct, /entre 2 y 3 acciones de animación/);
