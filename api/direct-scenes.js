@@ -190,16 +190,28 @@ function applyMinimumVisibleActionMotion(shots) {
       Math.abs(Number(originalTo.rotation)-Number(from.rotation))*1.5, Math.abs(Number(originalTo.scale)-Number(from.scale))*100,
       Math.abs(Number(originalTo.opacity)-Number(from.opacity))*100);
     if (delta >= 24 || !meaningfulAction.test(String(step.action || ""))) continue;
+    const shift = value => {
+      const current = Number(value) || 0;
+      const direction = current >= 68 ? -1 : current <= -68 ? 1 : current >= 0 ? 1 : -1;
+      return clamp(current + direction * 28);
+    };
+    const rotate = value => {
+      const current = Number(value) || 0;
+      return Math.max(-360, Math.min(360, current + (current >= 342 ? -18 : current <= -342 ? 18 : current >= 0 ? 18 : -18)));
+    };
+    const candidates = step.target_id === "arm"
+      ? [{ y: shift(from.y) }, { rotation: rotate(from.rotation) }, { x: shift(from.x) }]
+      : [{ x: shift(from.x) }, { y: shift(from.y) }, { rotation: rotate(from.rotation) }];
     const to = { ...originalTo };
-    if (step.target_id === "arm") {
-      to.y = clamp(Number(from.y) - 28);
-      if (Math.abs(to.y - Number(from.y)) < 20) to.rotation = clamp(Number(from.rotation) + 18);
-      if (Math.max(Math.abs(to.y-Number(from.y)),Math.abs(to.rotation-Number(from.rotation))*1.5) < 24) to.x = clamp(Number(from.x) + 28);
-    } else {
-      to.x = clamp(Number(from.x) + 28);
-      if (Math.abs(to.x - Number(from.x)) < 20) to.y = clamp(Number(from.y) - 28);
-      if (Math.max(Math.abs(to.x-Number(from.x)),Math.abs(to.y-Number(from.y))) < 24) to.rotation = clamp(Number(from.rotation) + 18);
-    }
+    const visibleCandidate = candidates.find(change => {
+      const candidate = { ...to, ...change };
+      const delta = Math.max(Math.abs(candidate.x - Number(from.x)), Math.abs(candidate.y - Number(from.y)),
+        Math.abs(candidate.rotation - Number(from.rotation)) * 1.5, Math.abs(candidate.scale - Number(from.scale)) * 100,
+        Math.abs(candidate.opacity - Number(from.opacity)) * 100);
+      return delta >= 24;
+    });
+    if (!visibleCandidate) continue;
+    Object.assign(to, visibleCandidate);
     step.to_transform = to;
     step.motion_autocorrected = true;
     step.motion_correction_reason = "minimum_visible_physical_layer_displacement";
@@ -864,6 +876,12 @@ export default async function handler(req, res) {
       });
       const raw = await response.text();
       const data = parseProviderPayload(raw, response, "Gemini");
+      geminiResponseMeta = {
+        finishReason: data.candidates?.[0]?.finishReason || null,
+        promptTokenCount: data.usageMetadata?.promptTokenCount ?? null,
+        candidatesTokenCount: data.usageMetadata?.candidatesTokenCount ?? null,
+        totalTokenCount: data.usageMetadata?.totalTokenCount ?? null
+      };
       output = data.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "";
       parsed = parseDirectorOutput(output, story);
       if (parsed) {
