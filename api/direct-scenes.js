@@ -963,25 +963,67 @@ export default async function handler(req, res) {
   // Strict structured output fixes the cross-layer target contract before application validation.
   if ((!parsed || validationError) && provider.startsWith("Groq") && process.env.GEMINI_API_KEY && !isolatedGroqPreviewTest) {
     try {
-      const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
-        method: "POST",
-        headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt + "\\n\\nREPARACIÓN OBLIGATORIA: el plan anterior incumplió esta validación: " + validationError + ". Repara el JSON anterior, no empieces de cero. Debes devolver scenes con las claves scene_0 hasta scene_" + (story.length - 1) + "; cada escena contiene solo shot_1. Incluye character_rig global con subject/head/arm; cada toma l debe contener seis capas completas. En subject usa character_id=jai-protagonist,part_id=torso,parent_part_id=null; head usa character_id=jai-protagonist,part_id=head,parent_part_id=torso; arm usa character_id=jai-protagonist,part_id=arm,parent_part_id=torso. Usa claves completas character_id,part_id,parent_part_id y no las omitas. El rig usa character_id jai-protagonist y part_id torso/head/arm, con head y arm parent_part_id torso. m contiene step_1 para arm y step_2 para prop, ambos con movimiento visible. Conserva tiempos y narración; repara el JSON anterior sin añadir tomas. No uses rectángulos, rombos ni polígonos simples. Cada ruta de subject/head/arm/detail/prop debe tener 180–900 caracteres y al menos tres curvas C/Q; incluye rostro y gorro en head, chaqueta detallada en subject, mano en arm, y utensilio/alimento reconocibles en detail/prop. Las rutas de detail y prop deben ser distintas en cada escena; no reutilices la misma geometría. Conserva la continuidad del chef, pero dibuja objetos y estados físicos propios para sazonar, voltear y montar. JSON anterior a reparar: " + JSON.stringify(parsed?.shots || parsed || {}).slice(0, 26000) }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 7500 } }),
-        signal: AbortSignal.timeout(45000)
-      });
-      const raw = await response.text();
-      const data = parseProviderPayload(raw, response, "Gemini");
-      geminiResponseMeta = {
-        finishReason: data.candidates?.[0]?.finishReason || null,
-        promptTokenCount: data.usageMetadata?.promptTokenCount ?? null,
-        candidatesTokenCount: data.usageMetadata?.candidatesTokenCount ?? null,
-        totalTokenCount: data.usageMetadata?.totalTokenCount ?? null
-      };
-      output = data.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "";
-      parsed = parseDirectorOutput(output, story);
-      if (parsed) {
+      if (!parsed) {
+        const legacyRepairPrompt = prompt + "\n\nREPARACIÓN OBLIGATORIA: el plan anterior no pudo analizarse como JSON. Devuelve un plan JSON completo válido con scenes scene_0 hasta scene_" + (story.length - 1) + ", character_rig global y seis capas completas por toma. Cada path_d de subject/head/arm/detail/prop debe tener 180–900 caracteres y al menos tres curvas C/Q; detail y prop deben tener geometría distinta por escena. Conserva las acciones, tiempos y narración. Responde solo JSON.";
+        const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
+          method: "POST",
+          headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
+          body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: legacyRepairPrompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 7500 } }),
+          signal: AbortSignal.timeout(45000)
+        });
+        const raw = await response.text();
+        const data = parseProviderPayload(raw, response, "Gemini");
+        geminiResponseMeta = {
+          finishReason: data.candidates?.[0]?.finishReason || null,
+          promptTokenCount: data.usageMetadata?.promptTokenCount ?? null,
+          candidatesTokenCount: data.usageMetadata?.candidatesTokenCount ?? null,
+          totalTokenCount: data.usageMetadata?.totalTokenCount ?? null
+        };
+        output = data.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "";
+        parsed = parseDirectorOutput(output, story);
+        if (parsed) {
+          alignSingleShotScenesToStoryboard(parsed.shots, story);
+          applyMinimumVisibleActionMotion(parsed.shots);
+        }
+        validationError = parsed ? validateShots(parsed.shots, story) : "Gemini no devolvió JSON válido.";
+        if (validationError) throw new Error(validationError);
+        provider = "Gemini 3.5 Flash-Lite (reparación JSON del plan Groq)";
+      } else {
+        const repairTargets = buildGeometryRepairTargets(parsed.shots);
+        if (!repairTargets.length) throw new Error("El plan requiere validación, pero no hay capas geométricas identificables para reparar.");
+        const repairPrompt = [
+          "Eres un especialista en ilustración vectorial SVG para animación 2D. Repara SOLO las rutas de las capas indicadas; conserva shot_id, acción y continuidad del mismo chef.",
+          "Devuelve ÚNICAMENTE JSON válido con esta forma: {\"repairs\":[{\"shot_index\":0,\"shot_id\":\"shot_0_1\",\"scene_index\":0,\"layers\":[{\"id\":\"arm\",\"path_d\":\"M ... Z\"}]}]}. No devuelvas el plan completo, animaciones, captions ni metadatos.",
+          "Cada path_d debe ser SVG cerrado, de 180 a 900 caracteres, con al menos tres curvas C/Q, coordenadas dentro de 0..720 por 0..1280, y una silueta orgánica detallada; no uses rectángulos ni polígonos básicos.",
+          "Las rutas detail y prop deben ser geométricamente distintas entre escenas y representar el objeto/estado físico descrito en la acción. Para cocina: carne cruda/tabla, salero/sartén, espátula/carne dorada en giro, queso fundido/pan/plato. No reutilices rutas entre escenas.",
+          "Objetivos que necesitan reparación: " + JSON.stringify(repairTargets)
+        ].join("\n");
+        const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
+          method: "POST",
+          headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
+          body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: repairPrompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 7500 } }),
+          signal: AbortSignal.timeout(45000)
+        });
+        const raw = await response.text();
+        const data = parseProviderPayload(raw, response, "Gemini");
+        geminiResponseMeta = {
+          finishReason: data.candidates?.[0]?.finishReason || null,
+          promptTokenCount: data.usageMetadata?.promptTokenCount ?? null,
+          candidatesTokenCount: data.usageMetadata?.candidatesTokenCount ?? null,
+          totalTokenCount: data.usageMetadata?.totalTokenCount ?? null
+        };
+        output = data.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "";
+        const repair = parseGeometryRepairOutput(output);
+        const repairedLayerCount = mergeGeometryRepairPaths(parsed.shots, repair);
+        const requiredLayerCount = repairTargets.reduce((sum, target) => sum + target.layers.length, 0);
+        if (!repair || repairedLayerCount < requiredLayerCount) {
+          throw new Error("Gemini no devolvió todas las rutas SVG solicitadas para la reparación geométrica.");
+        }
+        validationError = validateShots(parsed.shots, story);
+        if (validationError) throw new Error(validationError);
         directorOutputSummary = (Array.isArray(parsed.shots) ? parsed.shots : []).slice(0, 2).map(shot => ({
-          shot_id: clean(shot?.shot_id, 80), scene_index: shot?.scene_index, start_seconds: shot?.start_seconds, end_seconds: shot?.end_seconds, layer_ids: (Array.isArray(shot?.layers) ? shot.layers : []).map(layer => clean(layer?.id, 40)),
+          shot_id: clean(shot?.shot_id, 80), scene_index: shot?.scene_index, start_seconds: shot?.start_seconds, end_seconds: shot?.end_seconds,
+          layer_ids: (Array.isArray(shot?.layers) ? shot.layers : []).map(layer => clean(layer?.id, 40)),
           character_parts: (Array.isArray(shot?.layers) ? shot.layers : []).map(layer => ({
             id: clean(layer?.id, 40), role: clean(layer?.role, 40), character_id: clean(layer?.character_id, 80),
             part_id: clean(layer?.part_id, 40), parent_part_id: clean(layer?.parent_part_id, 40),
@@ -989,12 +1031,8 @@ export default async function handler(req, res) {
           })),
           animation_targets: (Array.isArray(shot?.animation_steps) ? shot.animation_steps : []).map(step => clean(step?.target_id, 40))
         }));
-        alignSingleShotScenesToStoryboard(parsed.shots, story);
-        applyMinimumVisibleActionMotion(parsed.shots);
+        provider = "Gemini 3.5 Flash-Lite (reparación geométrica del plan Groq)";
       }
-      validationError = parsed ? validateShots(parsed?.shots, story) : "Gemini no devolvió JSON válido.";
-      if (!providerValidationError) providerValidationError = validationError;
-      provider = "Gemini 3.5 Flash-Lite (respaldo por validación)";
     } catch (error) {
       const fallbackStatus = Number(error?.status || 0);
       const fallbackMessage = String(error?.message || "Error del respaldo Gemini").slice(0, 240);
