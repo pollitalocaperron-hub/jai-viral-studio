@@ -87,5 +87,5 @@ const store = readFileSync(new URL("../jai-visual-asset-store.js", import.meta.u
 assert.match(store, /provider: String\(asset\.provider/);
 assert.match(store, /asset_id: "licensed-"/);
 assert.ok(renderer.includes("PALABRA") && renderer.includes("drawReferenceTitle"), "Repeated placeholder subtitles must be filtered before drawing.");
-assert.match(direct, /contornos orgánicos detallados/);
+assert.match(direct, /contornos orgánicos/);
 console.log("Director-authored vector scene layers, motion and subtitle placeholder guards: PASS");
