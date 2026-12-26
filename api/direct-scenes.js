@@ -678,7 +678,7 @@ export default async function handler(req, res) {
           character_id: layer.character_id ?? layer.c ?? null, part_id: layer.part_id ?? layer.b ?? null, parent_part_id: layer.parent_part_id ?? layer.q ?? null
         })).filter(layer => ["subject", "head", "arm"].includes(layer.id) && typeof layer.path_d === "string" && layer.path_d.length >= 10);
         const normalizeTransform = value => {
-          if (!value || (typeof value !== "object")) return value;
+          if (!value || (typeof value !== "object")) return { x: 0, y: 0, rotation: 0, scale: 1, opacity: 1 };
           const read = (key, index, fallback) => {
             const raw = Array.isArray(value) ? value[index] : value[key];
             const numeric = Number(raw);
@@ -740,7 +740,7 @@ export default async function handler(req, res) {
                 ...step, target_id: step.target_id ?? step.i, action: step.action ?? step.a,
                 from_state: step.from_state ?? step.f, to_state: step.to_state ?? step.t,
                 start_progress: step.start_progress ?? step.s, end_progress: step.end_progress ?? step.e,
-                from_transform: normalizeTransform(step.from_transform ?? step.from), to_transform: normalizeTransform(step.to_transform ?? step.to)
+                from_transform: normalizeTransform(step.from_transform ?? step.from ?? (Array.isArray(step.s) ? step.s : undefined)), to_transform: normalizeTransform(step.to_transform ?? step.to ?? (Array.isArray(step.e) ? step.e : undefined))
               }));
             }
             if (!Array.isArray(normalized.animation_steps) && Array.isArray(normalized.m)) {
@@ -748,8 +748,8 @@ export default async function handler(req, res) {
                 target_id: step.target_id ?? step.i, action: step.action ?? step.a,
                 from_state: step.from_state ?? step.f, to_state: step.to_state ?? step.t,
                 start_progress: step.start_progress ?? step.s, end_progress: step.end_progress ?? step.e,
-                from_transform: normalizeTransform(step.from ?? step.from_transform),
-                to_transform: normalizeTransform(step.to ?? step.to_transform)
+                from_transform: normalizeTransform(step.from ?? step.from_transform ?? (Array.isArray(step.s) ? step.s : undefined)),
+                to_transform: normalizeTransform(step.to ?? step.to_transform ?? (Array.isArray(step.e) ? step.e : undefined))
               }));
             }
             if (!Array.isArray(normalized.animation_steps) && normalized.animation_steps && typeof normalized.animation_steps === "object") {
