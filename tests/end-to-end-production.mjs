@@ -356,7 +356,7 @@ try {
   try {
     await page.waitForFunction(() => {
       const status = document.querySelector("#visualStatus")?.textContent || "";
-      return status.includes("Material visual real listo") || /Producción detenida|Producción vectorial parcial|No se pudo completar|No hay escenas listas|Producción visual bloqueada|Espera a que termine/.test(status);
+      return status.includes("Composición vectorial J.A.I. lista") || /Producción detenida|Producción vectorial parcial|No se pudo completar|No hay escenas listas|Producción visual bloqueada|Espera a que termine/.test(status);
     }, null, { timeout: 240000 });
   } catch (error) {
     const diagnostic = await page.evaluate(() => ({
@@ -374,22 +374,22 @@ try {
     throw new Error("Visual generation did not reach a terminal state: " + JSON.stringify({diagnostic,counters}) + ". Original: " + error.message);
   }
   const visualResult = await page.locator("#visualStatus").innerText();
-  assert.match(visualResult, /Material visual real listo/, "Visual generation failed: " + JSON.stringify({ visualStatus: visualResult, directorStatus: await page.locator("#directScenesStatus").innerText(), pageErrors: errors.slice(-20), consoleErrors: consoleErrors.slice(-20) }));
+  assert.match(visualResult, /Composición vectorial J\\.A\\.I\\. lista/, "Visual generation failed: " + JSON.stringify({ visualStatus: visualResult, directorStatus: await page.locator("#directScenesStatus").innerText(), pageErrors: errors.slice(-20), consoleErrors: consoleErrors.slice(-20) }));
   assert.equal(counters.directScenes, 1, "Visual production must automatically request and validate the directed shot plan");
-  // El puente de recursos se prueba después de que existe el plan real de tomas;
-  // la acción inicial #create solo genera el guion y no debe iniciar búsquedas visuales.
-  const realAssetAssignments = await page.evaluate(() => currentShotPlan.map(shot => {
-    const assignment = window.jaiVisualAssignments?.[shot.shot_id];
-    return { shot_id: shot.shot_id, asset_id: assignment?.asset?.asset_id, title: assignment?.asset?.title, provider: assignment?.asset?.provider, license: assignment?.asset?.license, source_url: assignment?.asset?.source_url };
-  }));
-  assert.equal(realAssetAssignments.length, realScenePlan ? realScenePlan.shots.length : 8);
-  assert.ok(realAssetAssignments.every(item => item.asset_id && item.title && item.source_url?.startsWith("https://") && ["cc0","pdm","by"].includes(item.license)), "Every shot must use an original image with a compatible license and verifiable source.");
-  assert.equal(new Set(realAssetAssignments.map(item => item.asset_id)).size, realAssetAssignments.length, "Every shot must receive a distinct source image.");
-  assert.ok(counters.assetSearch >= realAssetAssignments.length, "The production visual engine must query real Openverse/Wikimedia sources for each shot.");
+  // La producción visual debe usar las capas vectoriales validadas del director, no fotos externas.
+  const directedVectorAudit = await page.evaluate(() => currentShotPlan.map(shot => ({
+    shot_id: shot.shot_id,
+    layer_count: shot.layers?.length || 0,
+    detailed_layers: (shot.layers || []).filter(layer => ["subject","head","arm","detail","prop"].includes(layer.id) && layer.path_d?.length >= 150 && (layer.path_d.match(/[CcQqSs]/g)||[]).length >= 3).length,
+    animation_steps: shot.animation_steps?.length || 0
+  })));
+  assert.equal(directedVectorAudit.length, realScenePlan ? realScenePlan.shots.length : 8);
+  assert.ok(directedVectorAudit.every(item => item.layer_count >= 6 && item.detailed_layers === 5 && item.animation_steps >= 2), "Every shot must contain detailed organic vector parts and visible motion.");
+  assert.equal(counters.assetSearch, 0, "The directed-scene pipeline must not substitute Openverse photos for authored scene layers.");
   assert.equal(await page.locator("#timelineTracks .scene").count(), realScenePlan ? realScenePlan.shots.length : 8, "The editable timeline must contain one full-duration shot per real conceptual scene.");
   assert.ok((await page.locator("#timelineTracks").innerText()).includes("SHOT-01"), "Directed shot IDs must be carried into the editable timeline");
   assert.equal(counters.images, 0, "The original-image pipeline must not call paid image-generation APIs or consume image credits");
-  assert.equal(await page.locator("#visualScenes img").count(), realScenePlan ? realScenePlan.shots.length : 8, "Every directed shot must display its own decoded original image preview.");
+  assert.equal(await page.locator("#visualScenes img").count(), realScenePlan ? realScenePlan.shots.length : 8, "Every directed scene must display its own vector-composition preview.");
   const localPreflightCallsBefore = counters.inspect;
   const localPreflight = await page.evaluate(() => runLocalVisualPreflight(currentShotPlan.map((shot, shotIndex) => ({ shot, sceneIndex: Number(shot.scene_index), auditIndex: shotIndex }))));
   assert.equal(localPreflight.length, realScenePlan ? realScenePlan.shots.length : 8, "Local visual preflight must inspect every directed shot.");
