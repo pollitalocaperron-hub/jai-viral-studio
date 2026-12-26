@@ -182,14 +182,12 @@ function buildNarrationSync(shot) {
 }
 function applyMinimumVisibleActionMotion(shots) {
   const clamp = value => Math.max(-96, Math.min(96, Number(value) || 0));
-  const meaningfulAction = /(señal|apunt|tom|cog|agarr|cort|mezcl|vert|levant|gir|abr|compar|demostr|mover|mov|coloc|present|volte|añad|espolvore|serv|sazon|sazona|desliz|acerc|baj|eleva|sujet|sosten|lleva|retir|sacud|sac|pon|deposit|mont|arm|ensambl|untar|presion|aplast|cocin|calent|fund|derrit|transfer|empuj|tir|recog|introduc|point|pick|grab|cut|stir|pour|lift|turn|open|compare|demonstr|move|place|flip|serve|sprinkl|add|gesture|wave|season|slide|approach|lower|raise|hold|set|put|take|bring|remove|assemble|spread|press|cook|heat|melt|transfer|push|pull|pick up|reach|reveal|show|present|shake|shak)/i;
   for (const shot of Array.isArray(shots) ? shots : []) for (const step of Array.isArray(shot?.animation_steps) ? shot.animation_steps : []) {
     const from = step?.from_transform, originalTo = step?.to_transform;
     if (!from || !originalTo || !["arm", "prop"].includes(String(step.target_id))) continue;
     const delta = Math.max(Math.abs(Number(originalTo.x)-Number(from.x)), Math.abs(Number(originalTo.y)-Number(from.y)),
-      Math.abs(Number(originalTo.rotation)-Number(from.rotation))*1.5, Math.abs(Number(originalTo.scale)-Number(from.scale))*100,
-      Math.abs(Number(originalTo.opacity)-Number(from.opacity))*100);
-    if (delta >= 48 || !meaningfulAction.test(String(step.action || ""))) continue;
+      Math.abs(Number(originalTo.rotation)-Number(from.rotation))*1.5, Math.abs(Number(originalTo.scale)-Number(from.scale))*100);
+    if (delta >= 48) continue;
     const shift = value => {
       const current = Number(value) || 0;
       const direction = current >= 48 ? -1 : current <= -48 ? 1 : current >= 0 ? 1 : -1;
@@ -206,8 +204,7 @@ function applyMinimumVisibleActionMotion(shots) {
     const visibleCandidate = candidates.find(change => {
       const candidate = { ...to, ...change };
       const delta = Math.max(Math.abs(candidate.x - Number(from.x)), Math.abs(candidate.y - Number(from.y)),
-        Math.abs(candidate.rotation - Number(from.rotation)) * 1.5, Math.abs(candidate.scale - Number(from.scale)) * 100,
-        Math.abs(candidate.opacity - Number(from.opacity)) * 100);
+        Math.abs(candidate.rotation - Number(from.rotation)) * 1.5, Math.abs(candidate.scale - Number(from.scale)) * 100);
       return delta >= 48;
     });
     if (!visibleCandidate) continue;
@@ -498,8 +495,7 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
       if (requireNarrativeCharacter) {
         const from = step.from_transform, to = step.to_transform;
         const delta = Math.max(Math.abs(Number(to.x)-Number(from.x)), Math.abs(Number(to.y)-Number(from.y)),
-          Math.abs(Number(to.rotation)-Number(from.rotation))*1.5, Math.abs(Number(to.scale)-Number(from.scale))*100,
-          Math.abs(Number(to.opacity)-Number(from.opacity))*100);
+          Math.abs(Number(to.rotation)-Number(from.rotation))*1.5, Math.abs(Number(to.scale)-Number(from.scale))*100);
         if (delta < 48) return "La acción " + (stepIndex + 1) + " de la toma " + (index + 1) + " no produce un desplazamiento físico claramente visible de al menos 48 px equivalentes.";
       }
     }
