@@ -1368,11 +1368,10 @@ function paintChefSceneEnhancements(ctx,progress,shot){
  // Sazonado: sartén caliente, salero en movimiento y partículas que caen sobre la carne.
  if(stage===1){
   drawPan();drawRawPatty(505,858,-.04,0);
+  ctx.save();ctx.translate(530,590);ctx.rotate(Math.sin(p*Math.PI*8)*.18-.25);ctx.translate(-530,-590);
   path("M 500 510 C 510 485 552 485 565 510 L 558 620 C 545 637 514 632 506 612 Z","#DCE8E8","#40576A",6);
   path("M 497 510 C 510 490 552 490 568 510 L 565 530 L 500 530 Z","#E7B96B","#6A513A",5);
   line("M 520 550 L 546 550 M 518 568 L 548 568 M 520 586 L 545 586","#718A96",3);
-  ctx.save();ctx.translate(530,590);ctx.rotate(Math.sin(p*Math.PI*8)*.18-.25);ctx.translate(-530,-590);
-  path("M 500 510 C 510 485 552 485 565 510 L 558 620 C 545 637 514 632 506 612 Z","#DCE8E8","#40576A",6);
   ctx.restore();
   for(let i=0;i<9;i++){
    const fall=(p*155+i*19)%155,drift=Math.sin(p*12+i)*10;
@@ -1409,7 +1408,7 @@ function paintChefSceneEnhancements(ctx,progress,shot){
   path("M 285 820 L 430 820 L 452 875 L 418 865 L 398 890 L 378 866 L 350 890 L 330 866 L 300 880 Z","#F0B94F","#9A632F",4);
   ctx.restore();
   // Pan superior desciende de la mano a la hamburguesa.
-  ctx.save();ctx.translate(0,(1-p)*82);
+  ctx.save();ctx.translate(0,-(1-p)*82);
   path("M 278 800 C 280 748 320 710 360 710 C 410 708 447 750 445 800 C 400 820 320 820 278 800 Z","#D9A15F","#75472C",6);
   path("M 310 775 C 330 750 390 744 414 775","none","#F4D49A",4);
   ctx.restore();
