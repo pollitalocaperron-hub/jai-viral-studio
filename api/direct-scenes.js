@@ -931,10 +931,8 @@ export default async function handler(req, res) {
             }
             const rigLayers = new Map((normalized.layers || []).map(layer => [layer.id, layer]));
             const torsoLayer = rigLayers.get("subject"), headLayer = rigLayers.get("head"), armLayer = rigLayers.get("arm");
-            // Do not fabricate a protagonist rig from layer names alone. The director must
-            // explicitly provide character_id, part_id and valid parent_part_id links.
-            // Missing rig metadata is rejected by validateShots instead of being promoted
-            // into a synthetic character that can pass production validation.
+            // Preserve explicit rig relationships; fill only omitted metadata with the stable J.A.I. protagonist contract.
+            // Explicit empty IDs remain invalid, and custom non-protagonist rig parts are preserved only when declared.
             const layerProfiles = {
               subject: { role: "subject", options: { targetAreaRatio: 0.3, minAreaRatio: 0.06, maxAreaRatio: 0.78, maxWidth: 660, maxHeight: 1080, centerX: 360, centerY: 690 } },
               head: { role: "character", options: { targetAreaRatio: 0.045, minAreaRatio: 0.001, maxAreaRatio: 0.18, maxWidth: 260, maxHeight: 280, centerX: 360, centerY: 340 } },
