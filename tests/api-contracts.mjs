@@ -440,18 +440,21 @@ try {
       assert.equal(recovered.body.groqResponseMeta?.finishReason, "length");
     }
 
-    // Repeated prop/detail paths across conceptual scenes must trigger a Gemini geometry repair.
+    // Repeated prop/detail paths within a shot and across conceptual scenes must trigger a Gemini geometry repair.
     {
       const story = makeValidPlan().story;
       const validShots = makeValidDirectorShots(story).filter((shot, index) => index % 2 === 0).map(shot => ({
         ...shot, end_seconds: (Number(shot.scene_index) + 1) * 9
       }));
-      const duplicateShots = validShots.map(shot => ({
-        ...shot,
-        layers: shot.layers.map(layer => ["detail", "prop"].includes(layer.id)
-          ? { ...layer, path_d: validShots[0].layers.find(item => item.id === layer.id).path_d }
-          : layer)
-      }));
+      const duplicateShots = validShots.map(shot => {
+        const repeatedPath = validShots[0].layers.find(item => item.id === "detail").path_d;
+        return {
+          ...shot,
+          layers: shot.layers.map(layer => ["detail", "prop"].includes(layer.id)
+            ? { ...layer, path_d: repeatedPath }
+            : layer)
+        };
+      });
       const calls = [];
       globalThis.fetch = async (url, options = {}) => {
         const target = String(url);
