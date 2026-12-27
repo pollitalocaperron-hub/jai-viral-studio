@@ -1099,7 +1099,6 @@ export default async function handler(req, res) {
           return groups;
         });
         if (!repairBatches.length) throw new Error("No existen objetivos geométricos reparables.");
-        const repairedKeys = new Set();
         const summarizeRepairTargets = targets => targets.map(target => ({
           shot_index: target.shot_index,
           shot_id: target.shot_id,
@@ -1136,14 +1135,12 @@ export default async function handler(req, res) {
           const expected = targets.flatMap(target => target.layers.map(layer => target.shot_index + ":" + layer.id));
           const returned = (repair?.repairs || []).flatMap(item => (item.layers || []).map(layer => Number(item.shot_index) + ":" + String(layer.id || "")));
           const updated = mergeGeometryRepairPaths(parsed.shots, repair);
-          const missing = expected.filter(key => !returned.includes(key) || !repairedKeys.has(key) && !repair?.repairs?.some(item =>
-            Number(item.shot_index) === Number(key.split(":")[0]) && (item.layers || []).some(layer => String(layer.id) === key.slice(key.indexOf(":") + 1) && String(layer.path_d || "").trim())));
-          if (missing.length) {
-            throw new Error("Reparación geométrica incompleta: repaired=" + (expected.length - missing.length) + "/" + expected.length +
+          const missing = expected.filter(key => !returned.includes(key));
+          if (missing.length || updated !== expected.length) {
+            throw new Error("Reparación geométrica incompleta: merged=" + updated + "/" + expected.length +
               ", missing=" + JSON.stringify(missing) + ", finishReason=" + String(geminiResponseMeta.finishReason || "unknown") +
               ", response=" + responseText.slice(0, 900));
           }
-          for (const key of expected) repairedKeys.add(key);
           return updated;
         };
         for (const batch of repairBatches) {
