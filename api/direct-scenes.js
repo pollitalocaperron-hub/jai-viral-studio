@@ -790,7 +790,8 @@ export default async function handler(req, res) {
         repair_instruction: String(layer.repair_instruction || "").slice(0, 320)
       }))
     }));
-    const previousShots = previous_shots.map(shot => ({
+    const requestedShotIds = new Set(feedback.map(item => item.shot_id));
+    const previousShots = previous_shots.filter(shot => requestedShotIds.has(String(shot.shot_id))).map(shot => ({
       shot_id: shot.shot_id, scene_index: shot.scene_index, start_seconds: shot.start_seconds, end_seconds: shot.end_seconds,
       narration_segment: shot.narration_segment, subtitle: shot.subtitle, subject: shot.subject, visual_state: shot.visual_state,
       visual_action: shot.visual_action, visual_prompt_en: shot.visual_prompt_en, continuity_anchor: shot.continuity_anchor,
@@ -798,7 +799,7 @@ export default async function handler(req, res) {
       layers: shot.layers.map(layer => ({ id: layer.id, description: layer.description, role: layer.role, character_id: layer.character_id, part_id: layer.part_id, parent_part_id: layer.parent_part_id, path_d: layer.path_d, fill: layer.fill, stroke: layer.stroke, stroke_width: layer.stroke_width, pivot_x: layer.pivot_x, pivot_y: layer.pivot_y })),
       animation_steps: shot.animation_steps
     }));
-    prompt += "\n\nREPARACIÓN VISUAL DIRIGIDA POR GEMINI VISION. No hagas un plan nuevo ni cambies la historia. Conserva exactamente shot_id, scene_index, start_seconds, end_seconds, narración, subtítulo y continuidad de todas las tomas. Devuelve el plan completo con todas las tomas y seis capas por toma para que el cliente pueda verificar la integridad; modifica únicamente la geometría/composición de las tomas marcadas. Conserva intactas las rutas y animaciones de las tomas no marcadas. En una toma marcada, corrige los defectos observables, no los ocultes con decoración. Si se señala una capa concreta, conserva su ID, rol, descripción y función, pero redibuja su path_d con silueta reconocible, tamaño proporcional, detalle interno y relación espacial correcta. Si layer_id es null, corrige la composición de la toma y las capas que causan el defecto. Personajes: cabeza, torso, brazos/manos en capas independientes, rasgos faciales limpios y proporciones constantes; ningún objeto invade la cara. Utensilios, ingredientes y escenario permanecen separados. La acción física debe leerse claramente en el fotograma y coincidir con animation_steps.\nTOMAS ANTERIORES: " + JSON.stringify(previousShots) + "\nDEFECTOS CONFIRMADOS POR GEMINI VISION: " + JSON.stringify(feedback) + "\nDevuelve solo JSON válido con shots completos.";
+    prompt += "\n\nREPARACIÓN VISUAL DIRIGIDA POR GEMINI VISION. No hagas un plan nuevo ni cambies la historia. Conserva exactamente shot_id, scene_index, start_seconds, end_seconds, narración, subtítulo y continuidad de todas las tomas. Devuelve únicamente las tomas marcadas por shot_id, con seis capas completas cada una. No devuelvas tomas no solicitadas: el servidor las conservará sin modificarlas. Conserva exactamente los shot_id, scene_index, tiempos, narración, subtítulos y continuidad de cada toma solicitada. En una toma marcada, corrige los defectos observables, no los ocultes con decoración. Si se señala una capa concreta, conserva su ID, rol, descripción y función, pero redibuja su path_d con silueta reconocible, tamaño proporcional, detalle interno y relación espacial correcta. Si layer_id es null, corrige la composición de la toma y las capas que causan el defecto. Personajes: cabeza, torso, brazos/manos en capas independientes, rasgos faciales limpios y proporciones constantes; ningún objeto invade la cara. Utensilios, ingredientes y escenario permanecen separados. La acción física debe leerse claramente en el fotograma y coincidir con animation_steps.\nTOMAS ANTERIORES: " + JSON.stringify(previousShots) + "\nDEFECTOS CONFIRMADOS POR GEMINI VISION: " + JSON.stringify(feedback) + "\nDevuelve solo JSON válido con shots completos.";
   }
 
   let output = reusableShotPlan ? JSON.stringify({ shots: reusableShotPlan }) : "", provider = reusableShotPlan ? "Plan recuperado (sin IA)" : "", groqFailure = null, geminiFailure = null, fallbackMode = false, fallbackReason = null;
@@ -1199,6 +1200,21 @@ export default async function handler(req, res) {
     return null;
   };
   let parsed = parseDirectorOutput(output, story);
+  if (visualRepairMode) {
+    const requestedIds = new Set(repair_feedback.map(item => String(item.shot_id)));
+    const returnedShots = Array.isArray(parsed?.shots) ? parsed.shots : [];
+    const returnedIds = returnedShots.map(shot => String(shot.shot_id || ""));
+    if (returnedIds.length !== requestedIds.size || new Set(returnedIds).size !== requestedIds.size ||
+        returnedIds.some(id => !requestedIds.has(id)) || [...requestedIds].some(id => !returnedIds.includes(id))) {
+      return res.status(502).json({
+        error: "Gemini no devolvió exactamente las tomas solicitadas para reparación. El plan anterior permanece intacto.",
+        diagnosticCode: "VISUAL_REPAIR_SHOT_SCOPE_MISMATCH", checkpointPreserved: true, repair_mode: true,
+        requestedShotIds: [...requestedIds], returnedShotIds: returnedIds
+      });
+    }
+    const repairedById = new Map(returnedShots.map(shot => [String(shot.shot_id), shot]));
+    parsed.shots = previous_shots.map(shot => repairedById.get(String(shot.shot_id)) || shot);
+  }
   let directorOutputSummary = (Array.isArray(parsed?.shots) ? parsed.shots : []).slice(0, 2).map(shot => ({
     shot_id: clean(shot?.shot_id, 80), scene_index: shot?.scene_index, start_seconds: shot?.start_seconds, end_seconds: shot?.end_seconds,
     layer_ids: (Array.isArray(shot?.layers) ? shot.layers : []).map(layer => clean(layer?.id, 40)),
