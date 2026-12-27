@@ -6,10 +6,10 @@ const locked = resolveVisualStyleProfile("paper-craft-explainer", "un tema cualq
 assert.equal(locked.id, "cinematic-cartoon-story");
 assert.deepEqual(getVisualStyleProfileIds(), ["cinematic-cartoon-story"]);
 assert.match(locked.prompt, /Premium cinematic 2D narrative animation/i);
-assert.match(locked.prompt, /identical protagonist in every shot/i);
+assert.match(locked.prompt, /never force a human protagonist/i);
 assert.match(locked.prompt, /complete illustrated film scene rather than a slide/i);
 assert.match(locked.prompt, /abstract geometric placeholders/i);
-assert.match(locked.prompt, /same friendly chef/i);
+assert.match(locked.prompt, /chef only when human interaction is essential/i);
 assert.match(locked.prompt, /abstract geometric placeholders/i);
 
 const renderer = readFileSync(new URL("../index.html", import.meta.url), "utf8");
@@ -36,6 +36,8 @@ assert.match(direct, /visual_prompt_en debe tener 35–45 palabras en inglés/);
 assert.match(direct, /tipo de plano y encuadre/);
 assert.match(direct, /No generes tarjetas de título, diapositivas, palabras repetidas/);
 assert.match(direct, /48 px equivalentes/);
+assert.match(locked.motion, /coordinate interacting layers/i);
+assert.doesNotMatch(locked.audit, /arm-plus-prop/i);
 assert.match(direct, /SEGURIDAD DE COMPOSICIÓN Y ANATOMÍA/);
 assert.match(direct, /ningún utensilio, sartén, encimera, mango, brazo, vapor, texto ni objeto de primer plano puede cruzar ojos, nariz, boca o gorro/);
 assert.match(direct, /SEPARACIÓN DE CAPAS/);
