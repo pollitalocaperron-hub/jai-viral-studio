@@ -319,13 +319,30 @@ function buildGeometryRepairTargets(shots) {
     const sceneIndex = Number(shot?.scene_index);
     if (!representatives.has(sceneIndex)) representatives.set(sceneIndex, shot);
   }
+  const duplicateScenes = new Map();
+  for (const [sceneIndex, shot] of representatives) {
+    for (const layer of Array.isArray(shot?.layers) ? shot.layers : []) {
+      const id = String(layer.id), signature = String(layer.path_d || "").replace(/\s+/g, " ").trim();
+      if (!duplicateScenes.has(id)) duplicateScenes.set(id, new Map());
+      const groups = duplicateScenes.get(id);
+      if (!groups.has(signature)) groups.set(signature, []);
+      groups.get(signature).push(sceneIndex);
+    }
+  }
+  for (const groups of duplicateScenes.values()) for (const scenes of groups.values()) {
+    if (scenes.length > 1) for (const sceneIndex of scenes) {
+      // Store duplicated scene membership on the per-layer map without restricting semantic IDs.
+      if (!groups.duplicateSceneIndexes) groups.duplicateSceneIndexes = new Set();
+      groups.duplicateSceneIndexes.add(sceneIndex);
+    }
+  }
 
   return (Array.isArray(shots) ? shots : []).map((shot, shotIndex) => {
     const sceneIndex = Number(shot?.scene_index);
     const required = new Set();
     for (const layer of Array.isArray(shot?.layers) ? shot.layers : []) {
       const id = String(layer.id);
-      if (!isDetailedVectorPath(layer.path_d)) required.add(id);
+      if (!isDetailedVectorPath(layer.path_d) || duplicateScenes.get(id)?.duplicateSceneIndexes?.has(sceneIndex)) required.add(id);
     }
     if (!required.size) return null;
     return {
