@@ -694,7 +694,7 @@ try {
     process.env.GEMINI_API_KEY = "test-gemini-key";
     const story = makeValidPlan().story;
     const objectShots = makeValidDirectorShots(story).map(shot => {
-      const ids = ["subject", "blender_jar", "blender_base", "countertop", "liquid", "ingredients"];
+      const ids = ["subject_blender", "blender_jar", "blender_base", "countertop", "liquid", "ingredients"];
       const roles = ["subject", "appliance", "appliance_component", "environment", "ingredient", "ingredient"];
       const descriptions = ["Vaso transparente de licuadora", "Tapa superior de la licuadora", "Base motorizada del electrodoméstico", "Encimera de preparación", "Líquido que gira dentro del vaso", "Fruta e ingredientes que se mezclan"];
       const layers = shot.layers.map((layer, index) => ({
