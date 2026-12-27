@@ -400,7 +400,7 @@ try {
       const revisedShots = structuredClone(previousShots);
       const oldPath = revisedShots[0].layers.find(layer => layer.id === "prop").path_d;
       revisedShots[0].layers.find(layer => layer.id === "prop").path_d =
-        oldPath.replace(/-?\\d+(?:\\.\\d+)?/g, value => String(Number(value) + 8));
+        oldPath.replace(/-?\d+(?:\.\d+)?/g, value => String(Number(value) + 8));
       const calls = [];
       globalThis.fetch = async (url, options = {}) => {
         calls.push(String(url));
