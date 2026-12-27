@@ -644,7 +644,7 @@ async function designAnimationShots(internal=false){
     const role=String(layer.role||"").trim().toLowerCase().replace(/[\s-]+/g,"_");
     if(typeof layer.path_d!=="string"||!getVectorPath(layer))return false;
     if(["environment","context","background"].includes(role))return true;
-    return layer.path_d.length>=120&&((layer.path_d.match(/[CcQq]/g)||[]).length>=2||(layer.path_d.match(/[LlHhVv]/g)||[]).length>=6);
+    return layer.path_d.length>=80&&((layer.path_d.match(/[CcQq]/g)||[]).length>=2||(layer.path_d.match(/[LlHhVv]/g)||[]).length>=6);
    }))return false;
    const targets=new Set(shot.animation_steps.map(step=>String(step.target_id)));
    if(targets.size<2)return false;
@@ -1549,7 +1549,7 @@ function animationRendererReady(){
    const role=String(layer.role||"").trim().toLowerCase().replace(/[\s-]+/g,"_");
    if(typeof layer.path_d!=="string"||!getVectorPath(layer))return false;
    return ["environment","context","background"].includes(role)||(
-    layer.path_d.length>=120&&((layer.path_d.match(/[CcQq]/g)||[]).length>=2||(layer.path_d.match(/[LlHhVv]/g)||[]).length>=6)
+    layer.path_d.length>=80&&((layer.path_d.match(/[CcQq]/g)||[]).length>=2||(layer.path_d.match(/[LlHhVv]/g)||[]).length>=6)
    );
   }))return false;
   if(!Array.isArray(shot.animation_steps)||shot.animation_steps.length<2||shot.animation_steps.length>3||new Set(shot.animation_steps.map(step=>String(step.target_id))).size<2)return false;
