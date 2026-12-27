@@ -10,6 +10,9 @@ import { resolveVisualStyleProfile } from "../api/visual-style-profiles.js";
 // Guard the worst-case provider + retry + repair path against Vercel's 60s function limit.
 const generationSource = readFileSync(new URL("../api/generate.js", import.meta.url), "utf8");
 const frontendSource = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const directScenesSource = readFileSync(new URL("../api/direct-scenes.js", import.meta.url), "utf8");
+assert.match(directScenesSource, /REGLA DE RIG CONDICIONAL/, "A complete human character must receive explicit articulated rig metadata.");
+assert.match(directScenesSource, /character_id estable y part_id exacto/, "Gemini instructions must align with strict character anatomy validation.");
 assert.match(frontendSource, /motionEngine\?\.resolveLayerMotionChain/, "Character rendering must delegate hierarchical bone transforms to the shared 2D motion engine.");
 assert.match(frontendSource, /Number\.isFinite\(rawX\)\?rawX:360,py=Number\.isFinite\(rawY\)\?rawY:640/, "A valid zero-valued bone pivot must be preserved instead of being replaced by the canvas center.");
 assert.match(frontendSource, /motionEngine\.resolveLayerMotionChain\(layer,layers,shot\.animation_steps,p,rigParentsForCharacter\)/, "Each character layer must resolve the matching reusable rig for its own character ID.");
