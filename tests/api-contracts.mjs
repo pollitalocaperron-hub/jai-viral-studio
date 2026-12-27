@@ -1332,7 +1332,7 @@ try {
         id: "spice_particles",
         role: "detail",
         description: "Fine spice particles floating above the hot pan",
-        path_d: "M 300 240 L 320 165 L 360 185 L 340 225 Z"
+        path_d: "M 300 240 C 280 210 295 180 320 165 L 360 185 L 340 225 Z"
       } : { ...layer })
     }));
     globalThis.fetch = async url => String(url).includes("api.groq.com")
