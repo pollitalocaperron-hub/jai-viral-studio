@@ -462,7 +462,7 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
     }
     {
       const motionTargets = new Set(shot.animation_steps.map(step => String(step.target_id)));
-      if (!motionTargets.has("arm") || !motionTargets.has("prop")) return "La toma " + (index + 1) + " debe animar tanto el brazo del personaje como el objeto que manipula.";
+      if (motionTargets.size < 2) return "La toma " + (index + 1) + " debe animar físicamente al menos dos capas funcionales distintas de la escena.";
     }
     const motionContinuityError = validateMotionStepContinuity([shot]);
     if (motionContinuityError) return motionContinuityError;
@@ -857,7 +857,7 @@ export default async function handler(req, res) {
               to.opacity = Math.max(0.85, Number(to.opacity) || 0);
               return {
                 ...step,
-                target_id: clean(canonicalDirectorLayerId(step?.target_id || step?.i || step?.target || step?.layer_id || normalized.layers?.[stepIndex]?.id || normalized.layers?.[0]?.id), 60),
+                target_id: clean(canonicalDirectorLayerId(step?.target_id || step?.i || step?.target || step?.layer_id || normalized.layers?.find(layer => layer.id === (stepIndex === 0 ? "arm" : "prop"))?.id || normalized.layers?.[stepIndex]?.id || normalized.layers?.[0]?.id), 60),
                 ...(validProgress ? {} : fallbackProgress),
                 from_transform: from,
                 to_transform: to
