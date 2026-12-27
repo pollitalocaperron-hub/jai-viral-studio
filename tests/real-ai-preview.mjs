@@ -106,7 +106,7 @@ for (const shot of data.shots) {
   if (!shotsByScene.has(sceneIndex)) shotsByScene.set(sceneIndex, []);
   shotsByScene.get(sceneIndex).push(shot);
 }
-const sceneSpecificRoles = new Set(["detail", "prop", "object", "tool", "ingredient", "appliance", "appliance_component", "effect", "evidence"]);
+const sceneSpecificRoles = new Set(["subject", "main_subject", "primary_subject", "detail", "prop", "object", "tool", "ingredient", "appliance", "appliance_component", "effect", "evidence"]);
 const characterIds = new Set();
 const geometryByScene = new Map();
 for (let sceneIndex = 0; sceneIndex < story.length; sceneIndex++) {
