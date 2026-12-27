@@ -626,7 +626,7 @@ async function designAnimationShots(internal=false){
    throw Object.assign(new Error((transient?"El proveedor está temporalmente indisponible (HTTP "+status+"). ":"")+"No se pudo diseñar la secuencia de tomas. "+(retryAfterSeconds?"Próximo intento recomendado en "+retryAfterSeconds+" segundos.":"El checkpoint se conserva.")),{status,retryAfterSeconds});
   }
   if(data.vector_preview_ready!==true||!Array.isArray(data.shots)||data.shots.length<currentScenes.length)throw new Error("El motor activo no devolvió al menos una toma vectorial validada por cada escena conceptual.");
-  const sceneSpecificRoles=new Set(["detail","prop","object","tool","ingredient","appliance","appliance_component","effect","evidence"]);
+  const sceneSpecificRoles=new Set(["subject","main_subject","primary_subject","detail","prop","object","tool","ingredient","appliance","appliance_component","effect","evidence"]);
   const sceneGeometryByIndex=new Map();
   for(const shot of data.shots){
    const sceneIndex=Number(shot.scene_index);
