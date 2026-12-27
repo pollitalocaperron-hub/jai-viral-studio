@@ -781,6 +781,8 @@ try {
     assert.equal(res.body.provider, "Director vectorial local (sin IA)");
     assert.equal(res.body.fallback_reason, "invalid_provider_json");
     assert.equal(res.body.animation_plan_validated, true);
+    assert.ok(res.body.shots.every(shot => shot.layers.length === 6), "Local fallback must also retain six visual layers.");
+    assert.ok(res.body.shots.every(shot => shot.animation_steps.every(step => Math.max(Math.abs(step.to_transform.x-step.from_transform.x), Math.abs(step.to_transform.y-step.from_transform.y), Math.abs(step.to_transform.rotation-step.from_transform.rotation)*1.5, Math.abs(step.to_transform.scale-step.from_transform.scale)*100) >= 48)), "Every local fallback action must have visible physical motion.");
     if (originalVercelEnv === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = originalVercelEnv;
   }
 
