@@ -631,17 +631,17 @@ async function designAnimationShots(internal=false){
   for(const shot of data.shots){
    const sceneIndex=Number(shot.scene_index);
    if(!sceneGeometryByIndex.has(sceneIndex)){
-    const sceneLayers=(shot.layers||[]).filter(layer=>sceneSpecificRoles.has(String(layer.role||"").trim().toLowerCase().replace(/[\\s-]+/g,"_")));
-    sceneGeometryByIndex.set(sceneIndex,sceneLayers.map(layer=>String(layer.path_d||"").replace(/\\s+/g," ").trim()).sort().join("|"));
+    const sceneLayers=(shot.layers||[]).filter(layer=>sceneSpecificRoles.has(String(layer.role||"").trim().toLowerCase().replace(/[\s-]+/g,"_")));
+    sceneGeometryByIndex.set(sceneIndex,sceneLayers.map(layer=>String(layer.path_d||"").replace(/\s+/g," ").trim()).sort().join("|"));
    }
   }
   const distinctSceneGeometry=sceneGeometryByIndex.size===currentScenes.length&&new Set([...sceneGeometryByIndex.values()]).size===currentScenes.length;
   const validShots=distinctSceneGeometry&&data.shots.every(shot=>{
    const layers=Array.isArray(shot.layers)?shot.layers:[];
    const layerIds=new Set(layers.map(layer=>String(layer.id)));
-   if(layers.length!==6||layerIds.size!==6||!layers.some(layer=>["subject","main_subject","primary_subject"].includes(String(layer.role||"").trim().toLowerCase().replace(/[\\s-]+/g,"_")))||!Array.isArray(shot.animation_steps)||shot.animation_steps.length<2||shot.animation_steps.length>3)return false;
+   if(layers.length!==6||layerIds.size!==6||!layers.some(layer=>["subject","main_subject","primary_subject"].includes(String(layer.role||"").trim().toLowerCase().replace(/[\s-]+/g,"_")))||!Array.isArray(shot.animation_steps)||shot.animation_steps.length<2||shot.animation_steps.length>3)return false;
    if(!layers.every(layer=>{
-    const role=String(layer.role||"").trim().toLowerCase().replace(/[\\s-]+/g,"_");
+    const role=String(layer.role||"").trim().toLowerCase().replace(/[\s-]+/g,"_");
     if(typeof layer.path_d!=="string"||!getVectorPath(layer))return false;
     if(["environment","context","background"].includes(role))return true;
     return layer.path_d.length>=120&&((layer.path_d.match(/[CcQq]/g)||[]).length>=2||(layer.path_d.match(/[LlHhVv]/g)||[]).length>=6);
@@ -1544,9 +1544,9 @@ function animationRendererReady(){
  const hasDirectedVector=shot=>{
   const layers=Array.isArray(shot?.layers)?shot.layers:[];
   const ids=new Set(layers.map(layer=>String(layer.id)));
-  if(layers.length!==6||ids.size!==6||!layers.some(layer=>["subject","main_subject","primary_subject"].includes(String(layer.role||"").trim().toLowerCase().replace(/[\\s-]+/g,"_"))))return false;
+  if(layers.length!==6||ids.size!==6||!layers.some(layer=>["subject","main_subject","primary_subject"].includes(String(layer.role||"").trim().toLowerCase().replace(/[\s-]+/g,"_"))))return false;
   if(!layers.every(layer=>{
-   const role=String(layer.role||"").trim().toLowerCase().replace(/[\\s-]+/g,"_");
+   const role=String(layer.role||"").trim().toLowerCase().replace(/[\s-]+/g,"_");
    if(typeof layer.path_d!=="string"||!getVectorPath(layer))return false;
    return ["environment","context","background"].includes(role)||(
     layer.path_d.length>=120&&((layer.path_d.match(/[CcQq]/g)||[]).length>=2||(layer.path_d.match(/[LlHhVv]/g)||[]).length>=6)
@@ -1561,7 +1561,7 @@ function animationRendererReady(){
   });
  };
  const sceneGeometryByIndex=new Map();
- for(const shot of currentShotPlan){const sceneIndex=Number(shot.scene_index);if(!sceneGeometryByIndex.has(sceneIndex)){const sceneLayers=(shot.layers||[]).filter(layer=>sceneSpecificRoles.has(String(layer.role||"").trim().toLowerCase().replace(/[\\s-]+/g,"_")));sceneGeometryByIndex.set(sceneIndex,sceneLayers.map(layer=>String(layer.path_d||"").replace(/\\s+/g," ").trim()).sort().join("|"));}}
+ for(const shot of currentShotPlan){const sceneIndex=Number(shot.scene_index);if(!sceneGeometryByIndex.has(sceneIndex)){const sceneLayers=(shot.layers||[]).filter(layer=>sceneSpecificRoles.has(String(layer.role||"").trim().toLowerCase().replace(/[\s-]+/g,"_")));sceneGeometryByIndex.set(sceneIndex,sceneLayers.map(layer=>String(layer.path_d||"").replace(/\s+/g," ").trim()).sort().join("|"));}}
  const distinctSceneGeometry=sceneGeometryByIndex.size===currentScenes.length&&new Set([...sceneGeometryByIndex.values()]).size===currentScenes.length;
  return distinctSceneGeometry&&currentShotPlan.every(hasDirectedVector)&&timelineState.items.length===currentShotPlan.length&&timelineState.items.every(item=>item.directedShot&&hasDirectedVector(item.directedShot));
 }
