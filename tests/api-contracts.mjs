@@ -776,7 +776,7 @@ try {
       headers: { "x-vercel-protection-bypass": "test-bypass" },
       body: { topic: "Proceso de prueba", script: "Una explicación breve del proceso.", story, preview_provider_test: "gemini" }
     }, res);
-    assert.equal(res.statusCode, 200);
+    assert.equal(res.statusCode, 200, JSON.stringify(res.body));
     assert.equal(res.body.fallback_mode, true);
     assert.equal(res.body.provider, "Director vectorial local (sin IA)");
     assert.equal(res.body.fallback_reason, "invalid_provider_json");
