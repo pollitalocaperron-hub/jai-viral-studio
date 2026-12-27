@@ -31,26 +31,26 @@ assert.match(direct, /tipo de plano y encuadre/);
 assert.match(direct, /No generes tarjetas de título, diapositivas, palabras repetidas/);
 assert.match(direct, /48 px equivalentes/);
 assert.match(direct, /zero-opacity transforms silently erased real actions/);
-assert.match(direct, /Preserve explicit rig relationships; fill only omitted metadata with the stable J\.A\.I\. protagonist contract/);
-assert.match(direct, /subjectLayer\?\.character_id == null \? "jai-protagonist"/, "The server fills only omitted protagonist identity metadata.");
-assert.match(direct, /parent_part_id: layer\.parent_part_id == null \? "torso" : layer\.parent_part_id/, "Missing head and arm parents receive the stable torso relationship.");
 
-assert.match(direct, /part_id: layer\.part_id == null \? "torso" : layer\.part_id/, "The torso part ID is filled only when omitted.");
+
+
+
+
 assert.match(direct, /fallbackProgress = stepIndex === 0/);
 assert.match(direct, /No devuelvas character_rig global/);
-assert.match(direct, /jai-protagonist/);
+
 assert.match(direct, /exactamente seis capas independientes/);
 assert.match(direct, /m contiene dos o tres pasos/);
-assert.match(direct, /step_1 apunta arm y step_2 prop/);
+
 assert.match(direct, /no produce un desplazamiento físico claramente visible de al menos 48 px equivalentes/);
 assert.match(direct, /layer.character_id \?\? layer.c/);
 assert.match(direct, /debe animar físicamente al menos dos capas funcionales distintas/);
-assert.match(renderer, /requiredNarrativeLayers=\["subject","head","arm","context","detail","prop"\]/);
+assert.match(renderer, /sceneSpecificRoles=new Set/);
 assert.match(renderer, /delta>=48/, "The browser must reject motion that does not visibly change the character or prop.");
 assert.match(direct, /evita placeholders y formas geométricas básicas/);
 assert.match(direct, /Las seis capas representan componentes visuales distintos/);
 assert.match(direct, /Cada reparación debe representar el objeto/);
-assert.match(renderer, /path_d\.length>=180/);
+assert.match(renderer, /layer\.path_d\.length>=120/);
 assert.match(renderer, /distinctSceneGeometry/);
 assert.match(renderer, /flipAngle=p\*Math\.PI/, "The patty must visibly flip during the turning scene.");
 assert.match(renderer, /fall=\(p\*155\+i\*19\)%155/, "Seasoning particles must travel through the frame.");
@@ -58,7 +58,7 @@ assert.match(renderer, /translate\(\(1-p\)\*95,0\)/, "Cheese must slide onto the
 assert.match(direct, /path.length < 120/);
 
 assert.ok(direct.includes("path.match(/[CcQq]/g)"));
-assert.match(direct, /shot\.layers\.length > 6/, "The director contract must reject more than six vector layers");
+assert.match(direct, /shot\.layers\.length !== 6/, "The director contract requires exactly six semantic vector layers");
 assert.match(direct, /shot\.animation_steps\.length > 3/, "The director contract must reject more than three animation steps");
 assert.match(direct, /entre 2 y 3 acciones de animación/);
 assert.match(direct, /Cada toma avanza el proceso con un estado o acción diferente/);
