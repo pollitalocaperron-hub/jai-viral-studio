@@ -690,6 +690,8 @@ try {
 
   // Object-led six-layer scenes must pass without synthetic human anatomy or a character rig.
   {
+    process.env.GROQ_API_KEY = "test-groq-key";
+    process.env.GEMINI_API_KEY = "test-gemini-key";
     const story = makeValidPlan().story;
     const objectShots = makeValidDirectorShots(story).map(shot => {
       const ids = ["subject", "blender_jar", "blender_base", "countertop", "liquid", "ingredients"];
