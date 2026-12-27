@@ -712,7 +712,23 @@ export default async function handler(req, res) {
   if (!applyApiCors(req, res)) return res.status(403).json({ error: "Origen no autorizado." });
   if (req.method === "OPTIONS") return res.status(204).end();
   if (req.method !== "POST") { res.setHeader("Allow", "POST"); return res.status(405).json({ error: "Método no permitido." }); }
-  const { topic, script, story, retention_map = [], style_profile_id = "", shot_plan = null } = req.body || {};
+  const { topic, script, story, retention_map = [], style_profile_id = "", shot_plan = null, previous_shots = null, repair_feedback = [] } = req.body || {};
+  const visualRepairMode = Array.isArray(repair_feedback) && repair_feedback.length > 0;
+  if (visualRepairMode) {
+    if (!Array.isArray(previous_shots) || previous_shots.length < 4 || previous_shots.length > 8) {
+      return res.status(400).json({ error: "La reparación visual requiere el plan anterior completo (4–8 tomas).", diagnosticCode: "VISUAL_REPAIR_PLAN_REQUIRED" });
+    }
+    if (!Array.isArray(repair_feedback) || repair_feedback.length > 8) {
+      return res.status(400).json({ error: "La retroalimentación visual debe incluir entre 1 y 8 tomas.", diagnosticCode: "VISUAL_REPAIR_FEEDBACK_INVALID" });
+    }
+    const previousPlanError = validateShots(previous_shots, story);
+    if (previousPlanError) return res.status(400).json({ error: "El plan anterior no es válido para una reparación: " + previousPlanError, diagnosticCode: "VISUAL_REPAIR_SOURCE_INVALID" });
+    const previousShotIds = new Set(previous_shots.map(shot => String(shot.shot_id || "")));
+    if (repair_feedback.some(item => !item || !previousShotIds.has(String(item.shot_id || "")) ||
+      !Number.isInteger(Number(item.scene_index)) || !Array.isArray(item.issues) || !item.issues.length)) {
+      return res.status(400).json({ error: "Cada defecto debe referirse a una toma existente e incluir problemas observados.", diagnosticCode: "VISUAL_REPAIR_FEEDBACK_INVALID" });
+    }
+  }
   // Isolated Gemini validation is available only on a Vercel Preview deployment
   // reached through Vercel's deployment-protection bypass. Normal requests keep
   // Groq-first behavior and the existing hard stop on Groq HTTP 429.
@@ -734,7 +750,7 @@ export default async function handler(req, res) {
   if (savedPlanValidationError) return res.status(400).json({ error: "El plan de tomas guardado no supera la validación: " + savedPlanValidationError + " No se volverá a generar automáticamente.", diagnosticCode: "SAVED_SHOT_PLAN_INVALID" });
   const directorStoryboard = story.map((scene, index) => ({ scene_index: index, time: scene.time, objective: clean(scene.objective, 70), teaching_point: clean(scene.teaching_point, 80), visual_subject: clean(scene.visual_subject || scene.visual, 70), visual_state: clean(scene.visual_state, 70), visual_action: clean(scene.visual_action || scene.animation, 80), continuity_anchor: clean(scene.continuity_anchor, 60) }));
 
-  const prompt = [
+  let prompt = [
     "Actúa como director cinematográfico, director de fotografía y supervisor de continuidad de J.A.I. Convierte el storyboard aprobado en un video narrativo vertical 9:16, no en una presentación.",
     "Devuelve solo JSON válido con 4 escenas conceptuales y una o dos tomas visuales por escena. No cambies el tema, el sentido, los hechos ni el orden del guion. Cada toma debe mostrar un momento distinto de la historia y hacer avanzar la acción.",
     "Devuelve un arreglo shots con una o dos tomas por cada escena del storyboard (4–8 tomas en total). Cada toma lleva scene_index de su escena conceptual; las tomas de una escena deben cubrir su intervalo completo en orden, sin huecos ni solapamientos, con 3–9 segundos por toma.",
@@ -762,13 +778,35 @@ export default async function handler(req, res) {
     "Guion literal: " + script.slice(0, 300),
     "Tema: " + topic.trim()
   ].join("\n\n");
+  if (visualRepairMode) {
+    const feedback = repair_feedback.map(item => ({
+      shot_id: String(item.shot_id).slice(0, 80),
+      scene_index: Number(item.scene_index),
+      reason: String(item.reason || "").slice(0, 400),
+      issues: item.issues.slice(0, 5).map(issue => String(issue).slice(0, 240)),
+      layer_feedback: (Array.isArray(item.layer_feedback) ? item.layer_feedback : []).slice(0, 6).map(layer => ({
+        layer_id: typeof layer.layer_id === "string" ? layer.layer_id.slice(0, 60) : null,
+        reason: String(layer.reason || "").slice(0, 240),
+        repair_instruction: String(layer.repair_instruction || "").slice(0, 320)
+      }))
+    }));
+    const previousShots = previous_shots.map(shot => ({
+      shot_id: shot.shot_id, scene_index: shot.scene_index, start_seconds: shot.start_seconds, end_seconds: shot.end_seconds,
+      narration_segment: shot.narration_segment, subtitle: shot.subtitle, subject: shot.subject, visual_state: shot.visual_state,
+      visual_action: shot.visual_action, visual_prompt_en: shot.visual_prompt_en, continuity_anchor: shot.continuity_anchor,
+      background_color: shot.background_color,
+      layers: shot.layers.map(layer => ({ id: layer.id, description: layer.description, role: layer.role, character_id: layer.character_id, part_id: layer.part_id, parent_part_id: layer.parent_part_id, path_d: layer.path_d, fill: layer.fill, stroke: layer.stroke, stroke_width: layer.stroke_width, pivot_x: layer.pivot_x, pivot_y: layer.pivot_y })),
+      animation_steps: shot.animation_steps
+    }));
+    prompt += "\n\nREPARACIÓN VISUAL DIRIGIDA POR GEMINI VISION. No hagas un plan nuevo ni cambies la historia. Conserva exactamente shot_id, scene_index, start_seconds, end_seconds, narración, subtítulo y continuidad de todas las tomas. Devuelve el plan completo con todas las tomas y seis capas por toma para que el cliente pueda verificar la integridad; modifica únicamente la geometría/composición de las tomas marcadas. Conserva intactas las rutas y animaciones de las tomas no marcadas. En una toma marcada, corrige los defectos observables, no los ocultes con decoración. Si se señala una capa concreta, conserva su ID, rol, descripción y función, pero redibuja su path_d con silueta reconocible, tamaño proporcional, detalle interno y relación espacial correcta. Si layer_id es null, corrige la composición de la toma y las capas que causan el defecto. Personajes: cabeza, torso, brazos/manos en capas independientes, rasgos faciales limpios y proporciones constantes; ningún objeto invade la cara. Utensilios, ingredientes y escenario permanecen separados. La acción física debe leerse claramente en el fotograma y coincidir con animation_steps.\nTOMAS ANTERIORES: " + JSON.stringify(previousShots) + "\nDEFECTOS CONFIRMADOS POR GEMINI VISION: " + JSON.stringify(feedback) + "\nDevuelve solo JSON válido con shots completos.";
+  }
 
   let output = reusableShotPlan ? JSON.stringify({ shots: reusableShotPlan }) : "", provider = reusableShotPlan ? "Plan recuperado (sin IA)" : "", groqFailure = null, geminiFailure = null, fallbackMode = false, fallbackReason = null;
   let groqResponseMeta = null;
   let geminiResponseMeta = null;
   // Groq es el motor primario; Gemini es respaldo solo ante fallos que no sean de cuota.
   // Ante HTTP 429 se pausa para no gastar una segunda cuota gratuita.
-  if (!output && process.env.GROQ_API_KEY && !isolatedGeminiPreviewTest) {
+  if (!output && process.env.GROQ_API_KEY && !isolatedGeminiPreviewTest && !visualRepairMode) {
     try {
       const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
@@ -793,7 +831,7 @@ export default async function handler(req, res) {
       console.warn(groqFailure.status === 429 ? "[JAI][Scene Director] Cuota de Groq limitada; se pausa sin activar otro proveedor:" : "[JAI][Scene Director] Groq no disponible; se evalúa el respaldo gratuito:", groqFailure.message);
     }
   }
-  if (!output && groqFailure?.status !== 429 && process.env.GEMINI_API_KEY && !isolatedGroqPreviewTest) {
+  if (!output && (groqFailure?.status !== 429 || visualRepairMode) && process.env.GEMINI_API_KEY && !isolatedGroqPreviewTest) {
     try {
       const requestGemini = timeoutMs => fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
         method: "POST",
@@ -815,6 +853,16 @@ export default async function handler(req, res) {
       geminiFailure = { status: Number(error?.status || 0), message: String(error?.message || "Error de Gemini").slice(0, 260), retryAfterSeconds: Number(error?.retryAfterSeconds) || null };
       console.error("[JAI][Scene Director] El respaldo gratuito tampoco está disponible:", geminiFailure.message);
     }
+  }
+  if (!output && visualRepairMode) {
+    const providerStatus = Number(geminiFailure?.status || groqFailure?.status || 0);
+    return res.status(providerStatus === 429 ? 429 : 503).json({
+      error: providerStatus === 429 ? "Gemini alcanzó su cuota gratuita durante la reparación visual. No se aplicó ningún cambio; el plan anterior se conserva." : "Gemini no pudo completar la reparación visual. No se aplicó ningún cambio; el plan anterior se conserva.",
+      diagnosticCode: providerStatus === 429 ? "VISUAL_REPAIR_QUOTA_EXHAUSTED" : "VISUAL_REPAIR_PROVIDER_UNAVAILABLE",
+      retryAfterSeconds: Number(geminiFailure?.retryAfterSeconds) || null,
+      checkpointPreserved: true, repair_mode: true,
+      providerFailures: [groqFailure, geminiFailure].filter(Boolean)
+    });
   }
   if (!output) {
     fallbackReason = [groqFailure, geminiFailure].some(item => item?.status === 429)
