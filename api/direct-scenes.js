@@ -323,7 +323,7 @@ function buildGeometryRepairTargets(shots) {
   for (const [sceneIndex, shot] of representatives) {
     for (const layer of Array.isArray(shot?.layers) ? shot.layers : []) {
       const role = String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
-      if (["environment", "context", "background"].includes(role)) continue;
+      if (["environment", "context", "background", "subject", "main_subject", "primary_subject", "character", "character_part"].includes(role)) continue;
       const id = String(layer.id), signature = String(layer.path_d || "").replace(/\s+/g, " ").trim();
       if (!duplicateScenes.has(id)) duplicateScenes.set(id, new Map());
       const groups = duplicateScenes.get(id);
@@ -345,7 +345,7 @@ function buildGeometryRepairTargets(shots) {
     for (const layer of Array.isArray(shot?.layers) ? shot.layers : []) {
       const id = String(layer.id);
       const role = String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
-      if (!["environment", "context", "background"].includes(role) && (!isDetailedVectorPath(layer.path_d) || duplicateScenes.get(id)?.duplicateSceneIndexes?.has(sceneIndex))) required.add(id);
+      if (!["environment", "context", "background", "subject", "main_subject", "primary_subject", "character", "character_part"].includes(role) && (!isDetailedVectorPath(layer.path_d) || duplicateScenes.get(id)?.duplicateSceneIndexes?.has(sceneIndex))) required.add(id);
     }
     if (!required.size) return null;
     return {
@@ -464,7 +464,11 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
       }
     }
     if (requireNarrativeCharacter && !sceneGeometryByIndex.has(sceneIndex)) {
-      sceneGeometryByIndex.set(sceneIndex, shot.layers.map(layer => String(layer.path_d || "").replace(/\s+/g, " ").trim()).sort().join("|"));
+      const sceneSpecificLayers = shot.layers.filter(layer => {
+        const role = String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+        return ["detail", "prop", "object", "tool", "ingredient", "appliance", "appliance_component", "effect", "evidence"].includes(role);
+      });
+      sceneGeometryByIndex.set(sceneIndex, sceneSpecificLayers.map(layer => String(layer.path_d || "").replace(/\s+/g, " ").trim()).sort().join("|"));
     }
     if (!Array.isArray(shot.animation_steps) || shot.animation_steps.length < 2 || shot.animation_steps.length > 3) return "La toma " + (index + 1) + " necesita entre 2 y 3 acciones de animación.";
     const validTransform = value => value && ["x", "y", "rotation", "scale", "opacity"].every(key => Number.isFinite(Number(value[key]))) &&
@@ -550,14 +554,14 @@ function buildLocalFallbackShots(topic, script, story) {
         layers: [
           { id: "subject", description: subject + " · ilustración vectorial principal", role: "subject", path_d: shape, fill: palette[(sceneIndex + part) % palette.length], stroke: "#243447", stroke_width: 10, pivot_x: 360, pivot_y: 640 },
           { id: "context", description: "Base contextual de " + subject, role: "environment", path_d: part ? "M 135 955 L 585 955 L 555 1035 L 165 1035 Z" : "M 125 930 C 230 885 490 885 595 930 L 565 1015 L 155 1015 Z", fill: "#D8E1E8", stroke: "#243447", stroke_width: 8, pivot_x: 360, pivot_y: 990 },
-          { id: "evidence", description: "Indicador del cambio de " + subject, role: "detail", path_d: part ? "M 500 250 L 625 375 L 500 500 L 375 375 Z" : "M 505 260 C 560 260 600 300 600 355 C 600 410 560 450 505 450 C 450 450 410 410 410 355 C 410 300 450 260 505 260 Z", fill: "#F3C969", stroke: "#243447", stroke_width: 8, pivot_x: 500, pivot_y: 375 },
+          { id: "indicator", description: "Indicador del cambio de " + subject, role: "effect", path_d: part ? "M 500 250 L 625 375 L 500 500 L 375 375 Z" : "M 505 260 C 560 260 600 300 600 355 C 600 410 560 450 505 450 C 450 450 410 410 410 355 C 410 300 450 260 505 260 Z", fill: "#F3C969", stroke: "#243447", stroke_width: 8, pivot_x: 500, pivot_y: 375 },
           { id: "prop", description: "Herramienta funcional de " + subject, role: "prop", path_d: "M 155 700 C 145 675 165 650 190 645 C 215 640 235 660 230 685 L 215 735 C 205 770 190 810 175 850 L 145 840 C 155 790 165 745 155 700 Z M 165 710 C 180 700 200 705 205 720 C 210 735 195 745 180 740 Z", fill: "#8FA9C4", stroke: "#243447", stroke_width: 7, pivot_x: 190, pivot_y: 740 },
           { id: "detail", description: "Detalle material de " + subject, role: "detail", path_d: "M 500 700 C 520 675 560 675 585 700 C 610 725 605 765 580 785 C 555 805 515 795 495 770 C 480 750 480 720 500 700 Z M 520 725 C 535 710 555 715 565 730 C 575 745 560 760 545 760 C 530 760 515 745 520 725 Z", fill: "#E9D16C", stroke: "#243447", stroke_width: 6, pivot_x: 545, pivot_y: 740 },
           { id: "effect", description: "Efecto visual del proceso " + subject, role: "effect", path_d: "M 300 240 C 280 210 295 180 320 165 C 340 145 335 120 320 100 C 360 115 380 150 360 185 C 350 205 330 225 300 240 Z M 400 250 C 380 220 395 190 420 175 C 440 155 435 130 420 110 C 460 125 480 160 460 195 C 450 215 430 235 400 250 Z", fill: "#D77B62", stroke: "#243447", stroke_width: 5, pivot_x: 380, pivot_y: 190 }
         ],
         animation_steps: [
           { target_id: "subject", action: part ? "Acercar el sujeto para enfatizar el resultado" : "Presentar el sujeto con entrada suave", from_state: "Composición inicial", to_state: "Sujeto destacado", start_progress: 0, end_progress: 0.48, from_transform: neutral, to_transform: { x: part ? 8 : 0, y: part ? -22 : -10, rotation: part ? 2 : 0, scale: part ? 1.08 : 1.04, opacity: 1 } },
-          { target_id: "evidence", action: "Revelar el indicador visual del cambio", from_state: "Evidencia discreta", to_state: "Evidencia visible", start_progress: 0.52, end_progress: 1, from_transform: { x: 0, y: 12, rotation: -4, scale: 0.85, opacity: 0.65 }, to_transform: neutral }
+          { target_id: "indicator", action: "Revelar el indicador visual del cambio", from_state: "Evidencia discreta", to_state: "Evidencia visible", start_progress: 0.52, end_progress: 1, from_transform: { x: 0, y: 12, rotation: -4, scale: 0.85, opacity: 0.65 }, to_transform: neutral }
         ]
       });
     }
