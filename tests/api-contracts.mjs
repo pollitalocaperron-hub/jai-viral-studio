@@ -687,6 +687,55 @@ try {
     assert.equal(calls.length, 1, "A Groq quota response must not consume Gemini quota");
   }
 
+  // Object-led six-layer scenes must pass without synthetic human anatomy or a character rig.
+  {
+    const story = makeValidPlan().story;
+    const objectShots = makeValidDirectorShots(story).map(shot => {
+      const ids = ["subject", "blender_jar", "blender_base", "countertop", "liquid", "ingredients"];
+      const roles = ["subject", "appliance", "appliance_component", "environment", "ingredient", "ingredient"];
+      const descriptions = ["Vaso transparente de licuadora", "Tapa superior de la licuadora", "Base motorizada del electrodoméstico", "Encimera de preparación", "Líquido que gira dentro del vaso", "Fruta e ingredientes que se mezclan"];
+      const layers = shot.layers.map((layer, index) => ({
+        ...layer,
+        id: ids[index],
+        role: roles[index],
+        description: descriptions[index],
+        character_id: null,
+        part_id: null,
+        parent_part_id: null
+      }));
+      layers[3].path_d = "M 80 920 C 80 900 100 880 125 880 L 595 880 C 620 880 640 900 640 920 L 640 1060 C 640 1080 620 1100 595 1100 L 125 1100 C 100 1100 80 1080 80 1060 Z M 110 940 C 250 950 470 950 610 940 L 610 1020 C 470 1030 250 1030 110 1020 Z";
+      return {
+        ...shot,
+        subject: "Licuadora con fruta y líquido",
+        visual_action: "La cuchilla gira y mezcla los ingredientes hasta obtener una bebida uniforme",
+        layers,
+        animation_steps: shot.animation_steps.map((step, index) => ({
+          ...step,
+          target_id: index === 0 ? "blender_base" : "ingredients",
+          action: index === 0 ? "El motor hace girar las cuchillas" : "La fruta y el líquido se arremolinan dentro del vaso"
+        }))
+      };
+    });
+    globalThis.fetch = async (url, options = {}) => {
+      const target = String(url), payload = JSON.parse(options.body || "{}");
+      if (target.includes("api.groq.com")) {
+        const directorPrompt = payload.messages?.[1]?.content || "";
+        assert.match(directorPrompt, /exactamente seis capas independientes/);
+        assert.match(directorPrompt, /NO fuerces chef, cabeza, torso ni brazos/);
+        return response({ choices: [{ message: { content: JSON.stringify({ shots: objectShots }) } }] });
+      }
+      throw new Error("Object-led scene test must not need a repair provider: " + target);
+    };
+    const res = mockResponse();
+    await directScenesHandler({ method: "POST", body: { topic: "Preparar un batido", script: "La fruta y el líquido se mezclan en la licuadora.", story, retention_map: [] } }, res);
+    assert.equal(res.statusCode, 200, JSON.stringify(res.body));
+    assert.equal(res.body.shot_count, 20);
+    assert.equal(res.body.animation_plan_validated, true);
+    assert.ok(res.body.shots.every(shot => shot.layers.length === 6));
+    assert.ok(res.body.shots.every(shot => shot.layers.every(layer => !layer.character_id && !layer.part_id)));
+    assert.ok(res.body.shots.every(shot => shot.animation_steps.map(step => step.target_id).includes("ingredients")));
+  }
+
   // A malformed Groq HTTP body keeps its real status and proceeds to Gemini without leaking raw payloads.
   {
     const story = makeValidPlan().story;
