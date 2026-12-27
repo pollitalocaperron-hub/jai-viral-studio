@@ -640,7 +640,8 @@ export default async function handler(req, res) {
     "La capa principal debe ser dominante y ocupar entre 6% y 78% del lienzo. Puede ser ingrediente, utensilio, electrodoméstico, personaje estilizado o combinación según la acción narrada.",
     "Cada toma avanza el proceso con un estado o acción diferente; conserva los elementos recurrentes, materiales, dirección de luz y paleta. La composición debe tener sujeto dominante, contexto secundario y detalles funcionales; nunca una pantalla casi vacía.",
     "Las seis capas representan componentes visuales distintos, no partes corporales obligatorias. Los objetos importantes muestran forma funcional, detalles, textura y relación espacial. Mantén continuidad solo de elementos que reaparecen; cada escena tiene estado y geometría propios.",
-    "m contiene dos o tres pasos con target_id exacto de cualquiera de las seis capas. Cada paso describe movimiento físico del objeto, personaje o ingrediente; usa from/to [x,y,rotation,scale,opacity], progresión temporal válida y al menos 48 px equivalentes. No uses solo opacidad ni cámara como sustituto.",
+    "m contiene dos o tres pasos. CADA paso debe incluir obligatoriamente target_id exacto, action con una descripción física no vacía, from_state, to_state, start_progress, end_progress, from_transform y to_transform. Cada action explica qué hace físicamente la capa objetivo; nunca omitas action. Usa transformaciones [x,y,rotation,scale,opacity], progresión temporal válida y al menos 48 px equivalentes. No uses solo opacidad ni cámara como sustituto.",
+    "Todas las coordenadas de path_d deben permanecer dentro del lienzo 720x1280; evita elementos cortados o fuera de cuadro. Mantén margen seguro: x entre 0 y 720 e y entre 0 y 1280. No dibujes herramientas u objetos extendidos fuera del lienzo.",
     "Lienzo 720x1280. No incrustes títulos, texto repetido, marcas de agua ni logos. Reserva espacio limpio solo para los subtítulos añadidos por el editor.",
     "ESTILO FIJO J.A.I.: " + styleProfile.label + ". " + styleProfile.prompt + " Paleta: " + styleProfile.palette + ". Movimiento: " + styleProfile.motion,
     "Storyboard compacto aprobado: " + JSON.stringify(directorStoryboard),
@@ -731,7 +732,8 @@ export default async function handler(req, res) {
     const maxWidth = options.maxWidth ?? 640, maxHeight = options.maxHeight ?? 1080;
     const targetCenterX = options.centerX ?? 360, targetCenterY = options.centerY ?? 640;
     const minWidth = options.minWidth ?? 12, minHeight = options.minHeight ?? 12;
-    if (bounds.width >= minWidth && bounds.height >= minHeight && bounds.areaRatio >= minAreaRatio && bounds.areaRatio <= maxAreaRatio) return path;
+    const safelyInsidePortrait = bounds.minX >= -72 && bounds.maxX <= 792 && bounds.minY >= -128 && bounds.maxY <= 1408;
+    if (bounds.width >= minWidth && bounds.height >= minHeight && bounds.areaRatio >= minAreaRatio && bounds.areaRatio <= maxAreaRatio && safelyInsidePortrait) return path;
     let scale = Math.sqrt(targetAreaRatio / Math.max(bounds.areaRatio, 0.00001));
     scale = Math.min(scale, maxWidth / bounds.width, maxHeight / bounds.height);
     if (!Number.isFinite(scale) || scale <= 0) return path;
@@ -773,7 +775,8 @@ export default async function handler(req, res) {
     }
     const fitted = out.join(" ");
     const fittedBounds = getVectorPathBounds(fitted);
-    return fittedBounds && fittedBounds.width >= minWidth && fittedBounds.height >= minHeight && fittedBounds.areaRatio >= minAreaRatio && fittedBounds.areaRatio <= maxAreaRatio ? fitted : path;
+    const fittedInsidePortrait = fittedBounds && fittedBounds.minX >= -72 && fittedBounds.maxX <= 792 && fittedBounds.minY >= -128 && fittedBounds.maxY <= 1408;
+    return fittedBounds && fittedBounds.width >= minWidth && fittedBounds.height >= minHeight && fittedBounds.areaRatio >= minAreaRatio && fittedBounds.areaRatio <= maxAreaRatio && fittedInsidePortrait ? fitted : path;
   };
   const parseDiagnostics = [];
   const parseDirectorOutput = (value, story) => {
@@ -915,6 +918,9 @@ export default async function handler(req, res) {
               return {
                 ...step,
                 target_id: clean(canonicalDirectorLayerId(step?.target_id || step?.i || step?.target || step?.layer_id || normalized.layers?.find(layer => layer.id === (stepIndex === 0 ? "arm" : "prop"))?.id || normalized.layers?.[stepIndex]?.id || normalized.layers?.[0]?.id), 60),
+                action: clean(step?.action || step?.a, 180) || (clean(normalized.visual_action, 180)
+                  ? "Acción física de " + clean(normalized.layers?.find(layer => String(layer.id) === String(step?.target_id || step?.i || step?.target || step?.layer_id))?.description || "la capa objetivo", 90) + ": " + clean(normalized.visual_action, 180)
+                  : ""),
                 ...(validProgress ? {} : fallbackProgress),
                 from_transform: from,
                 to_transform: to
@@ -950,9 +956,16 @@ export default async function handler(req, res) {
                 (layer.id === "detail" && ["detail", "evidence", "effect"].includes(role)) ||
                 (layer.id === "prop" && ["prop", "object", "tool", "utensil", "ingredient"].includes(role))
               ) ? layerProfiles[layer.id] : null;
-              if (!profile) continue;
-              if (profile.role && !isMainSubject && !isCharacterPart && layer.role !== profile.role) layer.role = profile.role;
-              layer.path_d = fitVectorPathToPortrait(layer.path_d, profile.options);
+              const currentBounds = getVectorPathBounds(layer.path_d);
+              const outsidePortrait = currentBounds && (currentBounds.minX < -72 || currentBounds.maxX > 792 || currentBounds.minY < -128 || currentBounds.maxY > 1408);
+              if (!profile && !outsidePortrait) continue;
+              if (profile?.role && !isMainSubject && !isCharacterPart && layer.role !== profile.role) layer.role = profile.role;
+              const fitOptions = profile?.options || {
+                targetAreaRatio: Math.min(0.55, Math.max(0.005, currentBounds?.areaRatio || 0.08)),
+                minAreaRatio: 0.0005, maxAreaRatio: 0.78, maxWidth: 640, maxHeight: 1080,
+                centerX: 360, centerY: 640, minWidth: 12, minHeight: 12
+              };
+              layer.path_d = fitVectorPathToPortrait(layer.path_d, fitOptions);
               const fittedBounds = getVectorPathBounds(layer.path_d);
               if (fittedBounds) { layer.pivot_x = (fittedBounds.minX + fittedBounds.maxX) / 2; layer.pivot_y = (fittedBounds.minY + fittedBounds.maxY) / 2; }
             }
