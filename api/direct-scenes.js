@@ -1092,6 +1092,7 @@ export default async function handler(req, res) {
   }
   if (!parsed && !fallbackMode) {
     const localShots = buildLocalFallbackShots(topic, script, story);
+    applyMinimumVisibleActionMotion(localShots);
     const localValidationError = validateShots(localShots, story, { requireNarrativeCharacter: false });
     if (localValidationError) {
       return res.status(502).json({
