@@ -644,7 +644,7 @@ async function designAnimationShots(internal=false){
     const role=String(layer.role||"").trim().toLowerCase().replace(/[\s-]+/g,"_");
     if(typeof layer.path_d!=="string"||!getVectorPath(layer))return false;
     if(["environment","context","background"].includes(role))return true;
-    const effect=role==="effect",minLength=effect?20:60,minCurves=effect?1:2,minLines=effect?3:6;
+    const effect=role==="effect",minLength=effect?20:60,minCurves=effect?1:2,minLines=effect?4:6;
     return layer.path_d.length>=minLength&&((layer.path_d.match(/[CcQq]/g)||[]).length>=minCurves||(layer.path_d.match(/[LlHhVv]/g)||[]).length>=minLines);
    }))return false;
    const targets=new Set(shot.animation_steps.map(step=>String(step.target_id)));
@@ -1479,7 +1479,7 @@ function paintVectorShot(ctx,w,h,shot,progress){
   if(layer.stroke&&layer.stroke!=="none"&&Number(layer.stroke_width)>0){ctx.strokeStyle=layer.stroke;ctx.lineWidth=Number(layer.stroke_width);ctx.stroke(path);}
   ctx.restore();
  }
- paintChefSceneEnhancements(ctx,p,shot);
+ // El director ya entrega las capas semánticas del chef y la cocina. No superponer una plantilla fija: ocultaba geometría dirigida (incluida la zona facial) y duplicaba utilería.
  ctx.restore();return true;
 }
 function vectorShotCanvas(shot,progress=.5){
@@ -1495,19 +1495,22 @@ function exportCharacterLayerPNGs(){
   const reusableKey=layer.character_id&&layer.part_id?String(layer.character_id)+":"+String(layer.part_id):String(shot.shot_id||shotIndex)+":"+String(layer.id||layerIndex);
   if(exportedParts.has(reusableKey))return;exportedParts.add(reusableKey);
   const canvas=document.createElement("canvas");canvas.width=720;canvas.height=1280;
-  const ctx=canvas.getContext("2d"),path=getVectorPath(layer);if(!ctx||!path)return;
+  const ctx=canvas.getContext("2d"),path=getVectorPath(layer);if(!ctx)throw new Error("No se pudo crear el canvas para "+(layer.part_id||layer.id)+".");
+  if(!path)throw new Error("La capa "+(layer.part_id||layer.id)+" no contiene una ruta SVG válida; se cancela la exportación completa.");
   if(layer.fill&&layer.fill!=="none"){ctx.fillStyle=layer.fill;ctx.fill(path);}
   if(layer.stroke&&layer.stroke!=="none"&&Number(layer.stroke_width)>0){ctx.strokeStyle=layer.stroke;ctx.lineWidth=Number(layer.stroke_width);ctx.stroke(path);}
   const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
   let visiblePixels=0,transparentPixels=0;
   for(let pixel=3;pixel<pixels.length;pixel+=4){if(pixels[pixel]>0)visiblePixels++;else transparentPixels++;}
   if(!visiblePixels)throw new Error("La pieza "+(layer.part_id||layer.id)+" quedó vacía; no se generó un PNG inválido.");
-  if(!transparentPixels)throw new Error("La pieza "+(layer.part_id||layer.id)+" perdió transparencia; se canceló la exportación.");
+  const role=String(layer.role||"").trim().toLowerCase().replace(/[\\s-]+/g,"_");
+  const opaqueEnvironment=["environment","context","background","backdrop"].includes(role);
+  if(!transparentPixels&&!opaqueEnvironment)throw new Error("La pieza semántica "+(layer.part_id||layer.id)+" perdió transparencia; se canceló la exportación.");
   const dataUrl=canvas.toDataURL("image/png");
   if(!dataUrl.startsWith("data:image/png;base64,")||dataUrl.length<120)throw new Error("El navegador no pudo codificar el PNG de "+(layer.part_id||layer.id)+".");
   const link=document.createElement("a");link.className="secondary";link.style.cssText="display:inline-block;padding:7px 10px";
   link.download="jai-"+(layer.character_id?String(layer.character_id)+"-":"")+String(layer.part_id||shot.shot_id||("toma-"+(shotIndex+1)))+".png";
-  link.href=dataUrl;link.dataset.pngValidated="true";link.dataset.visiblePixels=String(visiblePixels);link.dataset.transparentPixels=String(transparentPixels);
+  link.href=dataUrl;link.dataset.pngValidated="true";link.dataset.visiblePixels=String(visiblePixels);link.dataset.transparentPixels=String(transparentPixels);link.dataset.role=role;link.dataset.transparentRequired=String(!opaqueEnvironment);
   link.textContent="PNG · "+(layer.description||layer.id||"Capa")+" · "+visiblePixels+" px";
   root.appendChild(link);count++;
  }));
@@ -1742,18 +1745,18 @@ function drawVideoScene(item,index,progress,audioElapsed=0){
 let jaiFfmpegInstance=null,jaiFfmpegLoadPromise=null,jaiFfmpegWorkerURL=null;
 async function transcodeFinalMp4(inputBlob,inputMime){
  if(!(inputBlob instanceof Blob)||inputBlob.size<1024)throw new Error("No hay un archivo intermedio válido para convertir a MP4.");
- const {FFmpeg}=await import("https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js");
- const {fetchFile,toBlobURL}=await import("https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.2/dist/esm/index.js");
+ const {FFmpeg}=await import("https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js");
+ const {fetchFile,toBlobURL}=await import("https://unpkg.com/@ffmpeg/util@0.12.2/dist/esm/index.js");
  if(!jaiFfmpegInstance){
   if(!jaiFfmpegLoadPromise){
    jaiFfmpegLoadPromise=(async()=>{
-    const ffmpeg=new FFmpeg(),baseURL="https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm";
+    const ffmpeg=new FFmpeg(),baseURL="https://unpkg.com/@ffmpeg/core@0.12.10/dist/esm";
     ffmpeg.on("log",({message})=>{window.jaiFfmpegLastLog=String(message||"").slice(-400);});
     ffmpeg.on("progress",({progress})=>{window.jaiFfmpegProgress=Number(progress)||0;});
     // FFmpeg.wasm 0.12 ejecuta este worker como módulo. El core UMD no expone
     // el export default que el worker importa cuando importScripts no está disponible;
     // usar el core ESM permite que createFFmpegCore se resuelva correctamente.
-    const workerBootstrap='import "'+"https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/worker.js"+'";';
+    const workerBootstrap='import "'+"https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/esm/worker.js"+'";';
     jaiFfmpegWorkerURL=URL.createObjectURL(new Blob([workerBootstrap],{type:"text/javascript"}));
     try{
      await ffmpeg.load({classWorkerURL:jaiFfmpegWorkerURL,coreURL:await toBlobURL(baseURL+"/ffmpeg-core.js","text/javascript"),wasmURL:await toBlobURL(baseURL+"/ffmpeg-core.wasm","application/wasm")});
