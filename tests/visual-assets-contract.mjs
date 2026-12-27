@@ -65,7 +65,9 @@ assert.match(direct, /Evita placeholders y formas geométricas básicas/);
 assert.match(direct, /Las seis capas representan componentes visuales distintos/);
 assert.match(direct, /Cada ruta debe ser una silueta reconocible y funcional/);
 assert.match(direct, /const isNonObjectRole = \["environment", "context", "background"\]\.includes\(role\)/, "Undersized character parts must be included in Gemini geometry repair rather than silently excluded.");
-assert.match(direct, /const bounds = getVectorPathBounds\(value\);[\s\S]*?const visibleGeometry = !!bounds && bounds\.width >= 12 && bounds\.height >= 12 && bounds\.areaRatio >= minimumVisibleArea/, "Geometry repair target selection must use the same visible-area QC as final shot validation.");
+assert.match(direct, /const articulatedPart = \/hand\|finger\|thumb\|eye\|ear\|nose\|mouth\|small_detail\/i/);
+assert.match(direct, /const minimumVisibleArea = effect \? 0\.00015 : articulatedPart \? 0\.0005 : 0\.001/);
+assert.match(direct, /bounds\.width >= \(articulatedPart \? 10 : 12\).*bounds\.height >= \(articulatedPart \? 10 : 12\)/, "Small articulated parts retain curve/detail checks with a proportionate minimum visible area.");
 assert.match(direct, /Las piezas articuladas de personaje también deben superar el área visible mínima de 0\.001 del lienzo/);
 
 assert.match(renderer, /minLength=effect\?20:60/);
