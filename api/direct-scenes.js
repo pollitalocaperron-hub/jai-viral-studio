@@ -282,6 +282,15 @@ function canonicalDirectorLayerId(value) {
 }
 function normalizeDirectorLayer(layer) {
   layer.id = canonicalDirectorLayerId(layer.id);
+  const semanticLayerText = (String(layer.id || "") + " " + String(layer.description || "")).toLowerCase();
+  const currentRole = String(layer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+  // Fine particles, steam, smoke and other transient visual phenomena are effects,
+  // not full-size props. Classify them semantically so strict geometry checks use
+  // the effect silhouette contract and Gemini repairs them with effect-specific paths.
+  if (/particle|spark|steam|smoke|spice|droplet|splash|flame|glow|vapor|vapour|dust|ember/.test(semanticLayerText) &&
+      !["subject", "main_subject", "primary_subject", "character", "prop", "environment", "context", "background"].includes(currentRole)) {
+    layer.role = "effect";
+  }
   const raw = String(layer?.path_d ?? "");
   const palette = { subject:"#E7A65A", head:"#F0C49A", arm:"#E7A65A", context:"#D8E1E8", detail:"#E9D16C", prop:"#8FA9C4" };
   const validPaint = value => /^#[0-9a-fA-F]{6}$/.test(String(value || "")) || value === "none";
