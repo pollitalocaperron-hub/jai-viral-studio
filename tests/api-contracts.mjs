@@ -729,6 +729,7 @@ try {
       }
       throw new Error("Object-led scene test must not need a repair provider: " + target);
     };
+    objectShots[0].animation_steps[1].target_id = objectShots[0].animation_steps[0].target_id;
     const res = mockResponse();
     await directScenesHandler({ method: "POST", body: { topic: "Preparar un batido", script: "La fruta y el líquido se mezclan en la licuadora.", story, retention_map: [] } }, res);
     assert.equal(res.statusCode, 200, JSON.stringify(res.body));
@@ -736,7 +737,7 @@ try {
     assert.equal(res.body.animation_plan_validated, true);
     assert.ok(res.body.shots.every(shot => shot.layers.length === 6));
     assert.ok(res.body.shots.every(shot => shot.layers.every(layer => !layer.character_id && !layer.part_id)));
-    assert.ok(res.body.shots.every(shot => shot.animation_steps.map(step => step.target_id).includes("ingredients")));
+    assert.ok(res.body.shots.every(shot => new Set(shot.animation_steps.map(step => step.target_id)).size >= 2), "Object scenes must animate two distinct functional layers.");
   }
 
   // A malformed Groq HTTP body keeps its real status and proceeds to Gemini without leaking raw payloads.
