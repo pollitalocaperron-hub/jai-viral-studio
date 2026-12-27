@@ -355,7 +355,7 @@ function alignSingleShotScenesToStoryboard(shots, story) {
 function isDetailedVectorPath(path, role = "") {
   const value = String(path || "").trim();
   const effect = String(role || "").trim().toLowerCase() === "effect";
-  const minLength = effect ? 20 : 60, minCurves = effect ? 1 : 2, minLines = effect ? 3 : 6;
+  const minLength = effect ? 20 : 60, minCurves = effect ? 1 : 2, minLines = effect ? 4 : 6;
   return value.length >= minLength && value.length <= 4000 &&
     ((value.match(/[CcQq]/g) || []).length >= minCurves || (value.match(/[LlHhVv]/g) || []).length >= minLines) && /[Zz]$/.test(value);
 }
