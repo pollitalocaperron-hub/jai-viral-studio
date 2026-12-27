@@ -732,7 +732,7 @@ try {
     const res = mockResponse();
     await directScenesHandler({ method: "POST", body: { topic: "Preparar un batido", script: "La fruta y el líquido se mezclan en la licuadora.", story, retention_map: [] } }, res);
     assert.equal(res.statusCode, 200, JSON.stringify(res.body));
-    assert.equal(res.body.shot_count, 20);
+    assert.equal(res.body.shot_count, 20, JSON.stringify({ provider: res.body.provider, failures: res.body.provider_failures, validationError: res.body.validation_error, fallbackReason: res.body.fallback_reason }));
     assert.equal(res.body.animation_plan_validated, true);
     assert.ok(res.body.shots.every(shot => shot.layers.length === 6));
     assert.ok(res.body.shots.every(shot => shot.layers.every(layer => !layer.character_id && !layer.part_id)));
