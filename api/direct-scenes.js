@@ -320,17 +320,13 @@ function alignSingleShotScenesToStoryboard(shots, story) {
       for (const key of ["character_id", "part_id", "parent_part_id"]) {
         if (String(layer[key] ?? "").trim().toLowerCase() === "null") layer[key] = null;
       }
-      if (["context", "detail", "prop"].includes(String(layer.id))) {
-        layer.character_id = null;
-        layer.part_id = null;
-        layer.parent_part_id = null;
-      }
+
     }
   }
 }
 function isDetailedVectorPath(path) {
   const value = String(path || "").trim();
-  return value.length >= 180 && value.length <= 900 && (value.match(/[CcQq]/g) || []).length >= 3 && /[Zz]$/.test(value);
+  return value.length >= 120 && value.length <= 4000 && (value.match(/[CcQq]/g) || []).length >= 2 && /[Zz]$/.test(value);
 }
 function buildGeometryRepairTargets(shots) {
   const representatives = new Map();
@@ -338,24 +334,13 @@ function buildGeometryRepairTargets(shots) {
     const sceneIndex = Number(shot?.scene_index);
     if (!representatives.has(sceneIndex)) representatives.set(sceneIndex, shot);
   }
-  const duplicateScenes = { detail: new Set(), prop: new Set() };
-  for (const id of ["detail", "prop"]) {
-    const groups = new Map();
-    for (const [sceneIndex, shot] of representatives) {
-      const layer = (shot.layers || []).find(item => String(item.id) === id);
-      const signature = String(layer?.path_d || "").replace(/\s+/g, " ").trim();
-      if (!groups.has(signature)) groups.set(signature, []);
-      groups.get(signature).push(sceneIndex);
-    }
-    for (const scenes of groups.values()) if (scenes.length > 1) scenes.forEach(sceneIndex => duplicateScenes[id].add(sceneIndex));
-  }
+
   return (Array.isArray(shots) ? shots : []).map((shot, shotIndex) => {
     const sceneIndex = Number(shot?.scene_index);
     const required = new Set();
     for (const layer of Array.isArray(shot?.layers) ? shot.layers : []) {
       const id = String(layer.id);
-      if (["subject", "head", "arm", "detail", "prop"].includes(id) && !isDetailedVectorPath(layer.path_d)) required.add(id);
-      if (["detail", "prop"].includes(id) && duplicateScenes[id].has(sceneIndex)) required.add(id);
+      if (!isDetailedVectorPath(layer.path_d)) required.add(id);
     }
     if (!required.size) return null;
     return {
@@ -396,7 +381,7 @@ function mergeGeometryRepairPaths(shots, repair) {
     for (const repairedLayer of item.layers) {
       const id = String(repairedLayer?.id || "");
       const path = String(repairedLayer?.path_d || "").trim();
-      if (!["subject", "head", "arm", "detail", "prop"].includes(id) || !path) continue;
+      if (!/^[a-zA-Z0-9_-]{1,60}$/.test(id) || !path) continue;
       const target = (shot.layers || []).find(layer => String(layer.id) === id);
       if (!target) continue;
       target.path_d = path;
@@ -1004,10 +989,10 @@ export default async function handler(req, res) {
         provider = "Gemini 3.5 Flash-Lite (reparación completa del plan Groq)";
       } else {
         const repairPrompt = [
-          "Eres un especialista en ilustración vectorial SVG para animación 2D. Repara SOLO las rutas de las capas indicadas; conserva shot_id, acción y continuidad del mismo chef.",
+          "Eres especialista en ilustración vectorial 2D. Repara SOLO las rutas de las capas indicadas; conserva la identidad semántica de cada objeto y la continuidad visual de la escena, sin introducir personajes que no existan.",
           "Devuelve ÚNICAMENTE JSON válido con esta forma: {\"repairs\":[{\"shot_index\":0,\"shot_id\":\"shot_0_1\",\"scene_index\":0,\"layers\":[{\"id\":\"arm\",\"path_d\":\"M ... Z\"}]}]}. No devuelvas el plan completo, animaciones, captions ni metadatos.",
-          "Cada path_d debe ser SVG cerrado, de 180 a 500 caracteres, con al menos tres curvas C/Q, coordenadas dentro de 0..720 por 0..1280, y una silueta orgánica detallada; no uses rectángulos ni polígonos básicos.",
-          "Las rutas detail y prop deben ser geométricamente distintas entre escenas y representar el objeto/estado físico descrito en la acción. Para cocina: carne cruda/tabla, salero/sartén, espátula/carne dorada en giro, queso fundido/pan/plato. No reutilices rutas entre escenas.",
+          "Cada path_d debe ser SVG cerrado, con geometría detallada y reconocible apropiada al objeto: curvas C/Q para formas orgánicas y comandos L/H/V para componentes técnicos. Coordenadas dentro de 0..720 por 0..1280; no uses placeholders ni formas geométricas básicas.",
+          "Cada reparación debe representar el objeto y estado físico descritos en la acción. No reutilices una silueta de objeto para representar otro objeto distinto.",
           "Objetivos que necesitan reparación: " + JSON.stringify(repairTargets)
         ].join("\n");
         const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
