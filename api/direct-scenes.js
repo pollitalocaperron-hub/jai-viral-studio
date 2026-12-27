@@ -775,7 +775,7 @@ export default async function handler(req, res) {
         }
       }
     }
-    for (const candidate of candidates) {
+    for (const candidate of [...candidates, ...candidates.map(item => item.replace(/(^|[,{]\\s*)_comment"/gm, '$1"_comment"')).filter((item, index) => item !== candidates[index])]) {
       try {
         const parsed = JSON.parse(candidate);
         if (!Array.isArray(parsed?.shots) && parsed?.scenes && typeof parsed.scenes === "object") {
@@ -851,7 +851,10 @@ export default async function handler(req, res) {
                 character_id: layer.character_id ?? layer.c ?? null, part_id: layer.part_id ?? layer.b ?? null, parent_part_id: layer.parent_part_id ?? layer.q ?? null
               }));
             }
-            if (Array.isArray(normalized.layers)) normalized.layers = normalized.layers.map(layer => layer && typeof layer === "object" ? { ...layer, id: canonicalDirectorLayerId(layer.id ?? layer.i ?? layer.name) } : layer);
+            if (Array.isArray(normalized.layers)) normalized.layers = normalized.layers.map(layer => {
+              if (typeof layer === "string") return { id: canonicalDirectorLayerId(layer) };
+              return layer && typeof layer === "object" ? { ...layer, id: canonicalDirectorLayerId(layer.id ?? layer.i ?? layer.name) } : layer;
+            });
             if (sharedRigLayers.length) {
               const byId = new Map([...sharedRigLayers, ...(Array.isArray(normalized.layers) ? normalized.layers : [])].map(layer => [layer.id, layer]));
               normalized.layers = ["subject", "head", "arm", "context", "detail", "prop"].map(id => byId.get(id)).filter(Boolean);
