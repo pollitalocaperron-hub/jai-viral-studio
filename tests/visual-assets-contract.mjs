@@ -39,7 +39,7 @@ assert.match(direct, /48 px equivalentes/);
 assert.match(locked.motion, /coordinate interacting layers/i);
 assert.doesNotMatch(locked.audit, /arm-plus-prop/i);
 assert.match(direct, /SEGURIDAD DE COMPOSICIÓN Y ANATOMÍA/);
-assert.match(direct, /ningún utensilio, sartén, encimera, mango, brazo, vapor, texto ni objeto de primer plano puede cruzar ojos, nariz, boca o gorro/);
+assert.match(direct, /Ninguna herramienta, sartén, encimera, mango, brazo, vapor, texto ni objeto de primer plano puede cruzar ojos, nariz, boca o gorro/);
 assert.match(direct, /SEPARACIÓN DE CAPAS/);
 assert.match(direct, /MOVIMIENTO CON SENTIDO/);
 
