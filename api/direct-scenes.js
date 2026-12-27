@@ -345,7 +345,9 @@ function buildGeometryRepairTargets(shots) {
     for (const layer of Array.isArray(shot?.layers) ? shot.layers : []) {
       const id = String(layer.id);
       const role = String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
-      if (!["environment", "context", "background", "subject", "main_subject", "primary_subject", "character", "character_part"].includes(role) && (!isDetailedVectorPath(layer.path_d) || duplicateScenes.get(id)?.duplicateSceneIndexes?.has(sceneIndex))) required.add(id);
+      const isNonObjectRole = ["environment", "context", "background", "character", "character_part"].includes(role);
+      const isReusableRole = ["subject", "main_subject", "primary_subject"].includes(role);
+      if (!isNonObjectRole && (!isDetailedVectorPath(layer.path_d) || (!isReusableRole && duplicateScenes.get(id)?.duplicateSceneIndexes?.has(sceneIndex)))) required.add(id);
     }
     if (!required.size) return null;
     return {
@@ -605,7 +607,7 @@ export default async function handler(req, res) {
     "Cada escena debe representar el concepto específico del guion con objetos reconocibles y proporcionados. En cocina prioriza ingredientes, tabla, cuchillo, sartén, licuadora, utensilios y cambios físicos visibles como corte, giro, mezcla, vapor o dorado. Incluye un personaje solo si la acción necesita mostrar una interacción humana.",
     "No generes tarjetas de título, diapositivas, palabras repetidas, letras decorativas, rectángulos, óvalos, círculos o cuadrados como sustitutos del sujeto. El texto solo puede aparecer como subtítulo breve y pertinente. No inventes formas abstractas para representar objetos concretos.",
     "OBLIGATORIO: cada toma layers contiene exactamente seis capas independientes. Cada capa usa id semántico único, description, role, path_d, fill, stroke, stroke_width, pivot_x y pivot_y. No impongas IDs anatómicos; usa los seis componentes visuales necesarios para narrar la escena. La capa principal lleva role=subject o main_subject y ocupa 6–78% del lienzo. path_d es SVG cerrado, detallado y reconocible; no repitas rutas ni descripciones. Añade character_id/part_id/parent_part_id solo a piezas articuladas de personajes reales.",
-    "Cada path_d debe ser una ilustración vectorial elaborada, cerrada y reconocible. Usa curvas y contornos según la forma real; añade volumen, detalles internos, textura y sombras. Evita formas geométricas básicas como resultado final. En piezas técnicas representa partes funcionales exactas; en ingredientes muestra textura y estado; en personajes dibuja anatomía estilizada articulada solo cuando corresponda. El conjunto debe verse como una escena cartoon 2D profesional, no iconos geométricos.",
+    "Cada path_d no ambiental debe medir al menos 120 caracteres y contener dos curvas C/Q o seis segmentos L/H/V, con silueta funcional cerrada y detalles internos; el sujeto principal también cumple este mínimo. Usa geometría según la forma real, volumen, textura, iluminación y sombras. Evita placeholders y formas geométricas básicas. Piezas técnicas con partes exactas; ingredientes con textura y estado; personajes estilizados solo si corresponden. Estilo cartoon 2D profesional, no iconos.",
     "Mantén consistencia de estilo, paleta, materiales y luz entre tomas. Conserva identidad y proporciones solo de los elementos que reaparecen. Elige personajes opcionales y estilizados; el relato puede resolverse completamente con objetos, ingredientes y herramientas animados.",
     "La capa principal debe ser dominante y ocupar entre 6% y 78% del lienzo. Puede ser ingrediente, utensilio, electrodoméstico, personaje estilizado o combinación según la acción narrada.",
     "Cada toma avanza el proceso con un estado o acción diferente; conserva los elementos recurrentes, materiales, dirección de luz y paleta. La composición debe tener sujeto dominante, contexto secundario y detalles funcionales; nunca una pantalla casi vacía.",
@@ -999,7 +1001,7 @@ export default async function handler(req, res) {
         const repairPrompt = [
           "Eres especialista en ilustración vectorial 2D. Repara SOLO las rutas de las capas indicadas; conserva la identidad semántica de cada objeto y la continuidad visual de la escena, sin introducir personajes que no existan.",
           "Devuelve ÚNICAMENTE JSON válido con esta forma: {\"repairs\":[{\"shot_index\":0,\"shot_id\":\"shot_0_1\",\"scene_index\":0,\"layers\":[{\"id\":\"arm\",\"path_d\":\"M ... Z\"}]}]}. No devuelvas el plan completo, animaciones, captions ni metadatos.",
-          "Cada path_d debe ser SVG cerrado, con geometría detallada y reconocible apropiada al objeto: curvas C/Q para formas orgánicas y comandos L/H/V para componentes técnicos. Coordenadas dentro de 0..720 por 0..1280; no uses placeholders ni formas geométricas básicas.",
+          "Cada path_d no ambiental debe ser SVG cerrado de al menos 120 caracteres y contener al menos dos curvas C/Q o seis segmentos L/H/V; el sujeto principal también debe cumplirlo. Las formas técnicas pueden usar segmentos rectos, las orgánicas curvas. Coordenadas dentro de 0..720 por 0..1280; no uses placeholders ni formas geométricas básicas.",
           "Cada reparación debe representar el objeto y estado físico descritos en la acción. No reutilices una silueta de objeto para representar otro objeto distinto.",
           "Objetivos que necesitan reparación: " + JSON.stringify(repairTargets)
         ].join("\n");
