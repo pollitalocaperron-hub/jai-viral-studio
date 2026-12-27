@@ -633,9 +633,10 @@ try {
       : response({ choices: [{ message: { content: JSON.stringify({ shots: noCharacterShots }) } }] });
     const emptyBibleResponse = mockResponse();
     await directScenesHandler({ method: "POST", body: { topic: "Proceso sin personajes", script: "Narración de prueba.", story, retention_map: [] } }, emptyBibleResponse);
-    assert.equal(emptyBibleResponse.statusCode, 502, "A provider response without the required protagonist rig must fail closed.");
-    assert.equal(emptyBibleResponse.body.diagnosticCode, "SCENE_DIRECTOR_INVALID_SHOTS");
-    assert.match(emptyBibleResponse.body.error, /metadatos de personaje incompletos/);
+    assert.equal(emptyBibleResponse.statusCode, 200, "Object-led scenes without character rig metadata must remain valid.");
+    assert.deepEqual(emptyBibleResponse.body.character_bible, [], "The character bible must stay empty when the directed scene contains no rigged character.");
+    assert.ok(emptyBibleResponse.body.shots.every(shot => shot.layers.every(layer => !layer.character_id && !layer.part_id && !layer.parent_part_id)),
+      "Object-led scenes must not acquire synthetic protagonist bones during normalization.");
 
     // Subject-role aliases emitted by the director must be normalized consistently.
     const aliasedRolePlan = shots.map(shot => ({ ...shot, layers: shot.layers.map((layer, index) => index === 0 ? { ...layer, role: "main-subject" } : layer) }));
