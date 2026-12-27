@@ -424,9 +424,10 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
       if (!/^#[0-9a-fA-F]{6}$/.test(stroke) && stroke !== "none") return "La capa " + id + " tiene un contorno no válido.";
       if (!Number.isFinite(strokeWidth) || strokeWidth < 0 || strokeWidth > 24 || !Number.isFinite(pivotX) || pivotX < 0 || pivotX > 720 || !Number.isFinite(pivotY) || pivotY < 0 || pivotY > 1280) return "La capa " + id + " tiene grosor o punto de pivote fuera del lienzo.";
       const normalizedPath = path.replace(/\s+/g, " ").trim();
-      if (requireNarrativeCharacter && ["subject","head","arm","detail","prop"].includes(id) &&
-          (path.length < 180 || path.length > 900 || (path.match(/[CcQq]/g) || []).length < 3)) {
-        return "La capa " + id + " de la toma " + (index + 1) + " necesita una ruta elaborada de 180–500 caracteres y al menos tres curvas C/Q; una silueta básica no demuestra detalle suficiente.";
+      const layerRole = String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+      if (requireNarrativeCharacter && !["environment", "context", "background"].includes(layerRole) &&
+          (path.length < 120 || ((path.match(/[CcQq]/g) || []).length < 2 && (path.match(/[LlHhVv]/g) || []).length < 6))) {
+        return "La capa " + id + " de la toma " + (index + 1) + " necesita una silueta ilustrada funcional y detallada, no un placeholder geométrico.";
       }
       const bounds = getVectorPathBounds(path);
       if (!bounds || bounds.width < 12 || bounds.height < 12 || bounds.areaRatio < 0.001) return "La capa " + id + " no contiene geometría vectorial visible suficiente (w=" + (bounds?.width ?? "n/a") + ", h=" + (bounds?.height ?? "n/a") + ", area=" + (bounds?.areaRatio ?? "n/a") + ", path=" + path.slice(0, 90) + ").";
@@ -443,27 +444,24 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
       return "La toma " + (index + 1) + " no tiene un sujeto principal con tamaño legible: la silueta debe ocupar entre 6% y 78% del lienzo.";
     }
     if (requireNarrativeCharacter) {
-      const byId = new Map(shot.layers.map(layer => [String(layer.id), layer]));
-      for (const id of ["subject", "head", "arm", "context", "detail", "prop"]) {
-        if (!byId.has(id)) return "La toma " + (index + 1) + " no contiene la capa narrativa obligatoria " + id + ".";
-      }
-      const torso = byId.get("subject"), head = byId.get("head"), arm = byId.get("arm");
-      const characterId = clean(torso.character_id, 80);
-      const characterParts = new Map(shot.layers.filter(layer => clean(layer.character_id, 80) === characterId)
-        .map(layer => [clean(layer.part_id, 80), layer]));
-      const headParent = clean(head.parent_part_id, 80), armParent = clean(arm.parent_part_id, 80);
-      if (!characterId || clean(torso.part_id, 80) !== "torso" ||
-          clean(head.character_id, 80) !== characterId || clean(head.part_id, 80) !== "head" || !headParent || !characterParts.has(headParent) || headParent === "head" ||
-          clean(arm.character_id, 80) !== characterId || clean(arm.part_id, 80) !== "arm" || !armParent || !characterParts.has(armParent) || armParent === "arm") {
-        return "La toma " + (index + 1) + " necesita torso, cabeza y brazo en un mismo rig, con cada parte vinculada a un padre válido; una pieza sin padre no aparece junto al personaje en esa toma.";
+      const characterLayers = shot.layers.filter(layer =>
+        clean(layer.character_id, 80) || clean(layer.part_id, 80) || clean(layer.parent_part_id, 80));
+      if (characterLayers.length) {
+        const groups = new Map();
+        for (const layer of characterLayers) {
+          const characterId = clean(layer.character_id, 80), partId = clean(layer.part_id, 80);
+          if (!characterId || !partId) return "La toma " + (index + 1) + " contiene metadatos de personaje incompletos.";
+          if (!groups.has(characterId)) groups.set(characterId, new Map());
+          groups.get(characterId).set(partId, layer);
+        }
+        for (const [characterId, parts] of groups) for (const layer of characterLayers.filter(item => clean(item.character_id, 80) === characterId)) {
+          const parent = clean(layer.parent_part_id, 80), part = clean(layer.part_id, 80);
+          if (parent && (!parts.has(parent) || parent === part)) return "La toma " + (index + 1) + " contiene una articulación sin padre válido.";
+        }
       }
     }
     if (requireNarrativeCharacter && !sceneGeometryByIndex.has(sceneIndex)) {
-      const geometryLayers = new Map(shot.layers.map(layer => [String(layer.id), layer]));
-      sceneGeometryByIndex.set(sceneIndex, {
-        detail: String(geometryLayers.get("detail")?.path_d || "").replace(/\s+/g, " ").trim(),
-        prop: String(geometryLayers.get("prop")?.path_d || "").replace(/\s+/g, " ").trim()
-      });
+      sceneGeometryByIndex.set(sceneIndex, shot.layers.map(layer => String(layer.path_d || "").replace(/\s+/g, " ").trim()).sort().join("|"));
     }
     if (!Array.isArray(shot.animation_steps) || shot.animation_steps.length < 2 || shot.animation_steps.length > 3) return "La toma " + (index + 1) + " necesita entre 2 y 3 acciones de animación.";
     const validTransform = value => value && ["x", "y", "rotation", "scale", "opacity"].every(key => Number.isFinite(Number(value[key]))) &&
@@ -495,10 +493,7 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
   }
   if (requireNarrativeCharacter) {
     if (sceneGeometryByIndex.size !== story.length) return "El director no entregó geometría visual independiente para todas las escenas conceptuales.";
-    const detailPaths = new Set([...sceneGeometryByIndex.values()].map(value => value.detail));
-    const propPaths = new Set([...sceneGeometryByIndex.values()].map(value => value.prop));
-    if (detailPaths.size !== story.length) return "La capa detail reutiliza la misma geometría entre escenas; cada escena necesita un utensilio o detalle funcional con silueta propia.";
-    if (propPaths.size !== story.length) return "La capa prop reutiliza la misma geometría entre escenas; cada escena necesita un objeto y estado físico con silueta propia.";
+    if (new Set([...sceneGeometryByIndex.values()]).size !== story.length) return "El director reutilizó la misma composición completa en escenas distintas; cada escena debe mostrar objetos y estados físicos propios.";
   }
   for (let sceneIndex = 0; sceneIndex < story.length; sceneIndex++) {
     const range = parseRange(story[sceneIndex]?.time), list = (byScene.get(sceneIndex) || []).sort((a, b) => a.start - b.start);
