@@ -656,7 +656,7 @@ try {
     assert.equal(res.body.scene_contracts.length, res.body.shots.length);
     assert.equal(res.body.scene_contracts[0].schema_version, "jai.scene.v1");
     assert.equal(res.body.scene_contracts[0].visual.source_type, "vector_scene");
-    assert.equal(res.body.shots[0].shot_id, "shot-01");
+    assert.equal(res.body.shots[0].shot_id, "scene-0-shot-1", "The director-provided shot ID must survive normalization so visual repair can target it on later passes.");
     assert.equal(res.body.shots[0].layers.length, 6, "Each shot must contain six independently rendered narrative layers");
     // Exercise the real director response through the exact shared transform resolver used by the canvas renderer.
     const directedShot = res.body.shots[0];
