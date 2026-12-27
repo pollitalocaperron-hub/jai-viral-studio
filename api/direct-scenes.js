@@ -414,13 +414,20 @@ function buildGeometryRepairTargets(shots) {
   return (Array.isArray(shots) ? shots : []).map((shot, shotIndex) => {
     const sceneIndex = Number(shot?.scene_index);
     const required = new Set();
-    for (const layer of Array.isArray(shot?.layers) ? shot.layers : []) {
+    const layers = Array.isArray(shot?.layers) ? shot.layers : [];
+    const headLayer = layers.find(layer => String(layer?.part_id || "").toLowerCase().replace(/[ -]+/g, "_") === "head" && clean(layer?.character_id, 80));
+    const headBounds = headLayer ? getVectorPathBounds(headLayer.path_d) : null;
+    for (const layer of layers) {
       const id = String(layer.id);
       const role = String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
       const isNonObjectRole = ["environment", "context", "background"].includes(role);
       const isReusableRole = ["subject", "main_subject", "primary_subject"].includes(role);
       const duplicatedInsideShot = duplicateLayersByShot.get(shotIndex)?.has(id) || false;
-      if (!isNonObjectRole && (!isDetailedVectorPath(layer.path_d, role, layer.part_id) || duplicatedInsideShot || (!isReusableRole && duplicateScenes.get(id)?.duplicateSceneIndexes?.has(sceneIndex)))) required.add(id);
+      const bounds = headBounds && clean(layer?.character_id, 80) !== clean(headLayer?.character_id, 80) && role !== "background" ? getVectorPathBounds(layer.path_d) : null;
+      const overlapWidth = bounds ? Math.max(0, Math.min(headBounds.maxX, bounds.maxX) - Math.max(headBounds.minX, bounds.minX)) : 0;
+      const overlapHeight = bounds ? Math.max(0, Math.min(headBounds.maxY, bounds.maxY) - Math.max(headBounds.minY, bounds.minY)) : 0;
+      const faceOverlapHead = Boolean(headBounds && bounds && overlapWidth * overlapHeight / Math.max(1, headBounds.width * headBounds.height) > 0.08);
+      if (faceOverlapHead || (!isNonObjectRole && (!isDetailedVectorPath(layer.path_d, role, layer.part_id) || duplicatedInsideShot || (!isReusableRole && duplicateScenes.get(id)?.duplicateSceneIndexes?.has(sceneIndex))))) required.add(id);
     }
     if (!required.size) return null;
     return {
@@ -435,7 +442,14 @@ function buildGeometryRepairTargets(shots) {
         description: String(layer.description || "").slice(0, 180),
         role: String(layer.role || "").slice(0, 80),
         current_path_length: String(layer.path_d || "").length,
-        current_curve_count: (String(layer.path_d || "").match(/[CcQq]/g) || []).length
+        current_curve_count: (String(layer.path_d || "").match(/[CcQq]/g) || []).length,
+        face_overlap_head: Boolean(headBounds && clean(layer?.character_id, 80) !== clean(headLayer?.character_id, 80) && (() => {
+          const bounds = getVectorPathBounds(layer.path_d);
+          if (!bounds) return false;
+          const width = Math.max(0, Math.min(headBounds.maxX, bounds.maxX) - Math.max(headBounds.minX, bounds.minX));
+          const height = Math.max(0, Math.min(headBounds.maxY, bounds.maxY) - Math.max(headBounds.minY, bounds.minY));
+          return width * height / Math.max(1, headBounds.width * headBounds.height) > 0.08;
+        })())
       }))
     };
   }).filter(Boolean);
@@ -1244,7 +1258,7 @@ export default async function handler(req, res) {
         throw new Error("La estructura del rig o los destinos de animación del director son incompletos o inconsistentes.");
       }
       const repairTargets = parsed ? buildGeometryRepairTargets(parsed.shots) : [];
-      const geometryError = /path_d|ruta|curva|geometría|geometry|detail|prop|vector|silueta|detallad|placeholder|fuera del lienzo|geometría vectorial visible/i.test(String(validationError || ""));
+      const geometryError = /path_d|ruta|curva|geometría|geometry|detail|prop|vector|silueta|detallad|placeholder|fuera del lienzo|geometría vectorial visible|invade la zona de cabeza\/cara|zona de cabeza\/cara/i.test(String(validationError || ""));
       const useFullPlanRepair = !parsed || !repairTargets.length || !geometryError;
       if (useFullPlanRepair) {
         const legacyRepairPrompt = prompt + "\n\nREPARACIÓN OBLIGATORIA: el plan anterior no superó la validación. Devuelve shots JSON completo con exactamente seis capas semánticas independientes por toma. No fuerces chef, cabeza, torso ni brazo: usa objetos, ingredientes, herramientas, maquinaria, entorno o personajes solo si el guion lo requiere. Cada capa debe tener silueta propia detallada, sin placeholders ni duplicados. Anima físicamente al menos dos capas funcionales distintas con desplazamiento visible de 48 px equivalentes. Conserva acciones, tiempos y narración. Responde solo JSON.";
@@ -1287,7 +1301,7 @@ export default async function handler(req, res) {
           shot_index: target.shot_index,
           shot_id: target.shot_id,
           scene_index: target.scene_index,
-          layers: target.layers.map(layer => layer.id)
+          layers: target.layers.map(layer => ({ id: layer.id, face_overlap_head: layer.face_overlap_head === true }))
         }));
         const requestGeometryRepair = async (targets, attempt) => {
           const repairPrompt = [
@@ -1295,7 +1309,7 @@ export default async function handler(req, res) {
             "Devuelve únicamente un objeto JSON con una propiedad repairs; cada elemento debe incluir shot_index, shot_id, scene_index y layers, y cada capa debe incluir id y path_d.",
             "Incluye exactamente una ruta por cada ID solicitado, sin omitir ni inventar IDs. shot_index, shot_id y scene_index deben copiarse exactamente.",
             "Cada ruta debe ser una silueta reconocible y funcional según su descripción y rol, no un placeholder geométrico. No reutilices una silueta de objeto para representar otro objeto distinto. Herramientas: mango, unión y cabeza; ingredientes: contorno orgánico y textura; efectos: trazos legibles.",
-            "Rutas no ambientales: mínimo 60 caracteres, dos curvas C/Q o seis segmentos L/H/V. Efectos: mínimo 20 caracteres y una curva o cuatro segmentos. Las piezas articuladas de personaje también deben superar el área visible mínima de 0.001 del lienzo; amplía manos y dedos con silueta clara sin convertirlos en puntos o trazos diminutos, conservando su pivote y articulación. Cierra cada ruta con Z y conserva el área/posición semántica. Coordenadas en 0..720 x 0..1280.",
+            "Rutas no ambientales: mínimo 60 caracteres, dos curvas C/Q o seis segmentos L/H/V. Efectos: mínimo 20 caracteres y una curva o cuatro segmentos. Las piezas articuladas de personaje también deben superar el área visible mínima de 0.001 del lienzo; amplía manos y dedos con silueta clara sin convertirlos en puntos o trazos diminutos, conservando su pivote y articulación. Cierra cada ruta con Z y conserva el área/posición semántica salvo cuando face_overlap_head=true: en ese caso redibuja TODA la capa para que quede por debajo de y=780 y no intersecte el rectángulo de cabeza/cara. Coordenadas en 0..720 x 0..1280.",
             "Intento: " + attempt + ". Objetivos exactos: " + JSON.stringify(summarizeRepairTargets(targets))
           ].join("\\n");
           const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
