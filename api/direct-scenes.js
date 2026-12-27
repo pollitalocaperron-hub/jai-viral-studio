@@ -922,6 +922,14 @@ export default async function handler(req, res) {
                 else invalidStandaloneRigLayers.add(layer);
               }
             }
+            if (normalized.layers.some(layer => clean(layer.character_id, 80) === "hero")) {
+              console.log("[JAI][RigDiagnostic]", JSON.stringify({
+                parts: [...rigPartsByCharacter.entries()].map(([id, parts]) => [id, [...parts]]),
+                invalidCharacters: [...invalidRigCharacters],
+                invalidStandalone: [...invalidStandaloneRigLayers].map(layer => layer.id),
+                layers: normalized.layers.filter(layer => clean(layer.character_id, 80) === "hero").map(layer => ({id:layer.id,part:layer.part_id,parent:layer.parent_part_id}))
+              }));
+            }
             if (invalidRigCharacters.size || invalidStandaloneRigLayers.size) {
               for (const layer of normalized.layers) {
                 if (invalidRigCharacters.has(clean(layer.character_id, 80)) || invalidStandaloneRigLayers.has(layer)) {
