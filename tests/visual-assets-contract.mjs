@@ -19,6 +19,12 @@ assert.match(renderer, /J\.A\.I\. Narrative Cartoon/);
 assert.match(renderer, /personajes expresivos y consistentes/);
 assert.match(renderer, /const orderedLayers=layers\.map\(\(layer,index\)=>\(\{layer,index\}\)\)/);
 assert.match(renderer, /role==="environment"\|\|role==="setting"/, "Environment layers must render behind the main subject");
+assert.doesNotMatch(renderer, /paintChefSceneEnhancements\(ctx,p,shot\)/, "A fixed chef overlay must never cover director-authored face and prop layers.");
+assert.match(renderer, /opaqueEnvironment/, "Full-frame environment PNGs may be opaque while semantic foreground layers preserve alpha.");
+assert.match(renderer, /dataset\.transparentRequired=String\(!opaqueEnvironment\)/);
+assert.match(renderer, /https:\/\/unpkg\.com\/@ffmpeg\/ffmpeg@0\.12\.10\/dist\/esm\/index\.js/, "MP4 conversion must use a CORS-capable fallback CDN rather than the failing jsDelivr module URL.");
+assert.match(renderer, /https:\/\/unpkg\.com\/@ffmpeg\/core@0\.12\.10\/dist\/esm/);
+
 
 const direct = readFileSync(new URL("../api/direct-scenes.js", import.meta.url), "utf8");
 assert.match(direct, /function buildCharacterBible\(shots\)/);
@@ -30,6 +36,11 @@ assert.match(direct, /visual_prompt_en debe tener 35–45 palabras en inglés/);
 assert.match(direct, /tipo de plano y encuadre/);
 assert.match(direct, /No generes tarjetas de título, diapositivas, palabras repetidas/);
 assert.match(direct, /48 px equivalentes/);
+assert.match(direct, /SEGURIDAD DE COMPOSICIÓN Y ANATOMÍA/);
+assert.match(direct, /ningún utensilio, sartén, encimera, mango, brazo, vapor, texto ni objeto de primer plano puede cruzar ojos, nariz, boca o gorro/);
+assert.match(direct, /SEPARACIÓN DE CAPAS/);
+assert.match(direct, /MOVIMIENTO CON SENTIDO/);
+
 assert.match(direct, /zero-opacity transforms silently erased real actions/);
 
 
