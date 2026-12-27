@@ -541,7 +541,7 @@ function buildLocalFallbackShots(topic, script, story) {
       const subject = clean(scene.visual_subject || scene.visual || scene.objective || topic, 160) || "Elemento principal del proceso";
       const action = clean(scene.visual_action || scene.teaching_point || scene.objective, 180) || "El elemento cambia de un estado inicial a un resultado observable";
       const narration = clean(sentences[(sceneIndex * 2 + part) % sentences.length], 260) || clean(scene.teaching_point || scene.objective, 260);
-      const prompt = "A simplified readable 2D educational vector illustration of " + subject + ", showing " + action + ". Use a large central subject, three separated functional visual layers, clear portrait composition, high contrast palette, consistent geometry and a visible teaching progression. No text, logos or decorative clutter. " + (part ? "Emphasize the resulting state." : "Establish the initial state.");
+      const prompt = "A polished illustrated 2D educational scene of " + subject + ", showing " + action + ". Use six distinct functional visual layers, recognizable silhouettes, textured materials, dimensional shading, directional light, cast shadows, clear portrait composition and a visible teaching progression. No text, logos or decorative clutter. " + (part ? "Emphasize the resulting state." : "Establish the initial state.");
       const neutral = { x: 0, y: 0, rotation: 0, scale: 1, opacity: 1 };
       shots.push({
         scene_index: sceneIndex, start_seconds: Number(start.toFixed(3)), end_seconds: Number(end.toFixed(3)),
