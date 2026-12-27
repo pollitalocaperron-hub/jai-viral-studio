@@ -25,6 +25,7 @@ assert.match(frontendSource, /Composición vectorial J\.A\.I\. lista/, "The UI m
 assert.match(frontendSource, /Sin sustitución fotográfica de Openverse/, "Scene production must use the director layers instead of external stock photographs.");
 assert.match(frontendSource, /const hasDirectedVector=shot=>/, "The render gate must require validated director-authored vector layers for every shot.");
 assert.match(frontendSource, /function paintChefSceneEnhancements\(ctx,progress,shot\)/, "Culinary scenes must add detailed chef, kitchen, cookware, food and utensil illustrations.");
+assert.match(frontendSource, /hasDirectedCharacter=Array\.isArray\(shot\?\.layers\)&&shot\.layers\.some\(layer=>layer\?\.character_id&&layer\?\.part_id\)/, "Chef overlays must only render when the scene director explicitly includes articulated character layers.");
 const videoScene = frontendSource.slice(frontendSource.indexOf("function drawVideoScene"), frontendSource.indexOf("let jaiFfmpegInstance"));
 assert.match(videoScene, /paintVectorShot\(ctx,w,h,vectorShot,p\)/, "The video renderer must draw the directed vector scene for each shot.");
 assert.match(videoScene, /CAPAS VECTORIALES NO DISPONIBLES/, "Invalid vector scenes must be visibly blocked rather than replaced by stock photos.");
