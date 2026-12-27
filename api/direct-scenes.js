@@ -923,24 +923,25 @@ export default async function handler(req, res) {
                 layer.path_d = vectorPath + " Z";
               }
             }
-            const rigLayers = new Map((normalized.layers || []).map(layer => [layer.id, layer]));
-            const torsoLayer = rigLayers.get("subject"), headLayer = rigLayers.get("head"), armLayer = rigLayers.get("arm");
-            // Preserve explicit rig relationships; fill only omitted metadata with the stable J.A.I. protagonist contract.
-            // Explicit empty IDs remain invalid, and custom non-protagonist rig parts are preserved only when declared.
             const layerProfiles = {
               subject: { role: "subject", options: { targetAreaRatio: 0.3, minAreaRatio: 0.06, maxAreaRatio: 0.78, maxWidth: 660, maxHeight: 1080, centerX: 360, centerY: 690 } },
-              head: { role: "character", options: { targetAreaRatio: 0.045, minAreaRatio: 0.001, maxAreaRatio: 0.18, maxWidth: 260, maxHeight: 280, centerX: 360, centerY: 340 } },
-              arm: { role: "character", options: { targetAreaRatio: 0.045, minAreaRatio: 0.001, maxAreaRatio: 0.2, maxWidth: 340, maxHeight: 420, centerX: 430, centerY: 610 } },
               context: { role: "environment", options: { targetAreaRatio: 0.04, minAreaRatio: 0.001, maxAreaRatio: 0.78, maxWidth: 600, maxHeight: 400, centerX: 360, centerY: 1000 } },
               detail: { role: "detail", options: { targetAreaRatio: 0.012, minAreaRatio: 0.001, maxAreaRatio: 0.08, maxWidth: 180, maxHeight: 180, centerX: 520, centerY: 430 } },
               prop: { role: "prop", options: { targetAreaRatio: 0.04, minAreaRatio: 0.001, maxAreaRatio: 0.22, maxWidth: 320, maxHeight: 360, centerX: 520, centerY: 720 } }
             };
             for (const layer of normalized.layers || []) {
-              const profile = layerProfiles[layer.id];
+              const role = String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+              const isMainSubject = ["subject", "main_subject", "primary_subject"].includes(role);
+              const isCharacterPart = role === "character" && layer.character_id && layer.part_id && ["head", "arm"].includes(String(layer.id));
+              const profile = isMainSubject ? layerProfiles.subject : isCharacterPart ? {
+                role: "character", options: { targetAreaRatio: 0.045, minAreaRatio: 0.001, maxAreaRatio: 0.2, maxWidth: 340, maxHeight: 420, centerX: 430, centerY: 610 }
+              } : layerProfiles[layer.id] && (
+                (layer.id === "context" && ["environment", "context", "background"].includes(role)) ||
+                (layer.id === "detail" && ["detail", "evidence", "effect"].includes(role)) ||
+                (layer.id === "prop" && ["prop", "object", "tool", "utensil", "ingredient"].includes(role))
+              ) ? layerProfiles[layer.id] : null;
               if (!profile) continue;
-              const role = String(layer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
-              const accepted = layer.id === "subject" ? ["subject", "main_subject", "primary_subject"] : layer.id === "context" ? ["environment", "context", "background"] : layer.id === "head" || layer.id === "arm" ? ["character", "subject"] : layer.id === "prop" ? ["prop", "object", "tool"] : ["detail", "evidence"];
-              if (!accepted.includes(role)) layer.role = profile.role;
+              if (profile.role && !isMainSubject && !isCharacterPart && layer.role !== profile.role) layer.role = profile.role;
               layer.path_d = fitVectorPathToPortrait(layer.path_d, profile.options);
               const fittedBounds = getVectorPathBounds(layer.path_d);
               if (fittedBounds) { layer.pivot_x = (fittedBounds.minX + fittedBounds.maxX) / 2; layer.pivot_y = (fittedBounds.minY + fittedBounds.maxY) / 2; }
