@@ -962,7 +962,7 @@ export default async function handler(req, res) {
   // Strict structured output fixes the cross-layer target contract before application validation.
   if ((!parsed || validationError) && provider.startsWith("Groq") && process.env.GEMINI_API_KEY && !isolatedGroqPreviewTest) {
     try {
-      const structuralError = /torso, cabeza y brazo|seis capas|padre válido|rig.*inconsistente|target_id|IDs válidos|coincide exactamente/i.test(String(validationError || ""));
+      const structuralError = /articulación sin padre válido|metadatos de personaje incompletos|rig.*inconsistente|target_id|IDs válidos|coincide exactamente/i.test(String(validationError || ""));
       if (structuralError) {
         failClosedValidation = true;
         throw new Error("La estructura del rig o los destinos de animación del director son incompletos o inconsistentes.");
@@ -1026,7 +1026,7 @@ export default async function handler(req, res) {
         }
         validationError = validateShots(parsed.shots, story);
         if (validationError) {
-          if (/torso, cabeza y brazo|seis capas|padre válido|rig.*inconsistente|target_id|IDs válidos|coincide exactamente/i.test(String(validationError))) failClosedValidation = true;
+          if (/articulación sin padre válido|metadatos de personaje incompletos|rig.*inconsistente|target_id|IDs válidos|coincide exactamente/i.test(String(validationError))) failClosedValidation = true;
           throw new Error(validationError);
         }
         directorOutputSummary = (Array.isArray(parsed.shots) ? parsed.shots : []).slice(0, 2).map(shot => ({
