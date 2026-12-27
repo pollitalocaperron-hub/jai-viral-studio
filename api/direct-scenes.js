@@ -386,7 +386,7 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
     for (const key of required) if (!clean(shot[key], key === "visual_prompt_en" ? 1800 : 700)) return "La toma " + (index + 1) + " no incluye " + key + ".";
     if (clean(shot.visual_prompt_en, 1800).split(/\s+/).length < 15) return "El prompt de la toma " + (index + 1) + " necesita describir un fotograma concreto con mayor precisión.";
     if (!/^#[0-9a-fA-F]{6}$/.test(clean(shot.background_color, 16))) return "La toma " + (index + 1) + " necesita un color de fondo hexadecimal válido.";
-    if (!Array.isArray(shot.layers) || shot.layers.length < (requireNarrativeCharacter ? 6 : 3) || shot.layers.length > 6) return "La toma " + (index + 1) + " necesita " + (requireNarrativeCharacter ? "seis capas narrativas independientes" : "entre 3 y 6 capas vectoriales independientes") + ".";
+    if (!Array.isArray(shot.layers) || shot.layers.length !== 6) return "La toma " + (index + 1) + " necesita exactamente seis capas visuales independientes.";
     const layerIds = new Set(), layerPaths = new Set(), layerDescriptions = new Set(), subjectBounds = [];
     for (const [layerIndex, layer] of shot.layers.entries()) {
       const id = clean(layer?.id, 60), path = typeof layer?.path_d === "string" ? layer.path_d.trim() : "";
@@ -453,14 +453,14 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
       if (!action) return "La acción " + (stepIndex + 1) + " de la toma " + (index + 1) + " no incluye una descripción de acción.";
       if (!Number.isFinite(from) || !Number.isFinite(to) || from < 0 || to > 1 || to <= from) return "La acción " + (stepIndex + 1) + " de la toma " + (index + 1) + " tiene una progresión inválida: start_progress y end_progress deben estar entre 0 y 1 y aumentar.";
       if (!validTransform(step?.from_transform) || !validTransform(step?.to_transform)) return "La acción " + (stepIndex + 1) + " de la toma " + (index + 1) + " tiene transformaciones inválidas: x, y, rotation, scale y opacity deben ser numéricos y estar dentro de los límites.";
-      if (requireNarrativeCharacter) {
+      {
         const from = step.from_transform, to = step.to_transform;
         const delta = Math.max(Math.abs(Number(to.x)-Number(from.x)), Math.abs(Number(to.y)-Number(from.y)),
           Math.abs(Number(to.rotation)-Number(from.rotation))*1.5, Math.abs(Number(to.scale)-Number(from.scale))*100);
         if (delta < 48) return "La acción " + (stepIndex + 1) + " de la toma " + (index + 1) + " no produce un desplazamiento físico claramente visible de al menos 48 px equivalentes.";
       }
     }
-    if (requireNarrativeCharacter) {
+    {
       const motionTargets = new Set(shot.animation_steps.map(step => String(step.target_id)));
       if (!motionTargets.has("arm") || !motionTargets.has("prop")) return "La toma " + (index + 1) + " debe animar tanto el brazo del personaje como el objeto que manipula.";
     }
@@ -526,9 +526,12 @@ function buildLocalFallbackShots(topic, script, story) {
         continuity_anchor: "Mantener el mismo sujeto, proporciones, paleta y orientación: " + subject,
         background_color: "#F2EEE4",
         layers: [
-          { id: "subject", description: subject + " · símbolo vectorial principal", role: "subject", path_d: shape, fill: palette[(sceneIndex + part) % palette.length], stroke: "#243447", stroke_width: 10, pivot_x: 360, pivot_y: 640 },
+          { id: "subject", description: subject + " · ilustración vectorial principal", role: "subject", path_d: shape, fill: palette[(sceneIndex + part) % palette.length], stroke: "#243447", stroke_width: 10, pivot_x: 360, pivot_y: 640 },
           { id: "context", description: "Base contextual de " + subject, role: "environment", path_d: part ? "M 135 955 L 585 955 L 555 1035 L 165 1035 Z" : "M 125 930 C 230 885 490 885 595 930 L 565 1015 L 155 1015 Z", fill: "#D8E1E8", stroke: "#243447", stroke_width: 8, pivot_x: 360, pivot_y: 990 },
-          { id: "evidence", description: "Indicador del cambio de " + subject, role: "detail", path_d: part ? "M 500 250 L 625 375 L 500 500 L 375 375 Z" : "M 505 260 C 560 260 600 300 600 355 C 600 410 560 450 505 450 C 450 450 410 410 410 355 C 410 300 450 260 505 260 Z", fill: "#F3C969", stroke: "#243447", stroke_width: 8, pivot_x: 500, pivot_y: 375 }
+          { id: "evidence", description: "Indicador del cambio de " + subject, role: "detail", path_d: part ? "M 500 250 L 625 375 L 500 500 L 375 375 Z" : "M 505 260 C 560 260 600 300 600 355 C 600 410 560 450 505 450 C 450 450 410 410 410 355 C 410 300 450 260 505 260 Z", fill: "#F3C969", stroke: "#243447", stroke_width: 8, pivot_x: 500, pivot_y: 375 },
+          { id: "prop", description: "Herramienta funcional de " + subject, role: "prop", path_d: "M 155 700 C 145 675 165 650 190 645 C 215 640 235 660 230 685 L 215 735 C 205 770 190 810 175 850 L 145 840 C 155 790 165 745 155 700 Z M 165 710 C 180 700 200 705 205 720 C 210 735 195 745 180 740 Z", fill: "#8FA9C4", stroke: "#243447", stroke_width: 7, pivot_x: 190, pivot_y: 740 },
+          { id: "detail", description: "Detalle material de " + subject, role: "detail", path_d: "M 500 700 C 520 675 560 675 585 700 C 610 725 605 765 580 785 C 555 805 515 795 495 770 C 480 750 480 720 500 700 Z M 520 725 C 535 710 555 715 565 730 C 575 745 560 760 545 760 C 530 760 515 745 520 725 Z", fill: "#E9D16C", stroke: "#243447", stroke_width: 6, pivot_x: 545, pivot_y: 740 },
+          { id: "effect", description: "Efecto visual del proceso " + subject, role: "effect", path_d: "M 300 240 C 280 210 295 180 320 165 C 340 145 335 120 320 100 C 360 115 380 150 360 185 C 350 205 330 225 300 240 Z M 400 250 C 380 220 395 190 420 175 C 440 155 435 130 420 110 C 460 125 480 160 460 195 C 450 215 430 235 400 250 Z", fill: "#D77B62", stroke: "#243447", stroke_width: 5, pivot_x: 380, pivot_y: 190 }
         ],
         animation_steps: [
           { target_id: "subject", action: part ? "Acercar el sujeto para enfatizar el resultado" : "Presentar el sujeto con entrada suave", from_state: "Composición inicial", to_state: "Sujeto destacado", start_progress: 0, end_progress: 0.48, from_transform: neutral, to_transform: { x: part ? 8 : 0, y: part ? -22 : -10, rotation: part ? 2 : 0, scale: part ? 1.08 : 1.04, opacity: 1 } },
@@ -1036,6 +1039,7 @@ export default async function handler(req, res) {
         });
       }
       const localShots = buildLocalFallbackShots(topic, script, story);
+      applyMinimumVisibleActionMotion(localShots);
       const localValidationError = validateShots(localShots, story, { requireNarrativeCharacter: false });
       if (localValidationError) {
         return res.status(502).json({
