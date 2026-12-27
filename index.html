@@ -882,7 +882,7 @@ async function inspectVisuals(internal=false){
   localResults.forEach((item,index)=>{if(!visualAuditResults[index])visualAuditResults[index]=item;});
   const quota=error?.status===429||error?.statusCode===429;
   setPipelineStage("audit",0,"Inspección o reparación incompleta; aprobación bloqueada","error");
-  $("visualAuditStatus").textContent=(quota?"Gemini alcanzó su límite gratuito. ":"No se pudo completar el ciclo de inspección y reparación. ")+String(error.message||error)+". Se conserva el último plan válido y no se aprueba ninguna toma pendiente.";
+  $("visualAuditStatus").textContent=(quota?"Gemini alcanzó su límite gratuito. ":"No se pudo completar el ciclo de inspección y reparación. ")+String(error.message||error)+". Revisión estructural local de "+localResults.length+" tomas, sin consumir otro proveedor. Requiere inspección humana; se conserva el último plan válido y no se aprueba ninguna toma pendiente.";
   setTaskProgress("visualAuditStatus",0,"Inspección/reparación pendiente");
   renderVisualScenes();updateRenderGate();
  }finally{
