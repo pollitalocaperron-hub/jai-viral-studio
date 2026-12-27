@@ -405,7 +405,7 @@ function buildGeometryRepairTargets(shots) {
     for (const layer of Array.isArray(shot?.layers) ? shot.layers : []) {
       const id = String(layer.id);
       const role = String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
-      const isNonObjectRole = ["environment", "context", "background", "character", "character_part"].includes(role);
+      const isNonObjectRole = ["environment", "context", "background"].includes(role);
       const isReusableRole = ["subject", "main_subject", "primary_subject"].includes(role);
       const duplicatedInsideShot = duplicateLayersByShot.get(shotIndex)?.has(id) || false;
       if (!isNonObjectRole && (!isDetailedVectorPath(layer.path_d, role) || duplicatedInsideShot || (!isReusableRole && duplicateScenes.get(id)?.duplicateSceneIndexes?.has(sceneIndex)))) required.add(id);
@@ -1156,7 +1156,7 @@ export default async function handler(req, res) {
             "Devuelve únicamente un objeto JSON con una propiedad repairs; cada elemento debe incluir shot_index, shot_id, scene_index y layers, y cada capa debe incluir id y path_d.",
             "Incluye exactamente una ruta por cada ID solicitado, sin omitir ni inventar IDs. shot_index, shot_id y scene_index deben copiarse exactamente.",
             "Cada ruta debe ser una silueta reconocible y funcional según su descripción y rol, no un placeholder geométrico. No reutilices una silueta de objeto para representar otro objeto distinto. Herramientas: mango, unión y cabeza; ingredientes: contorno orgánico y textura; efectos: trazos legibles.",
-            "Rutas no ambientales: mínimo 60 caracteres, dos curvas C/Q o seis segmentos L/H/V. Efectos: mínimo 20 caracteres y una curva o cuatro segmentos. Cierra cada ruta con Z y conserva el área/posición semántica. Coordenadas en 0..720 x 0..1280.",
+            "Rutas no ambientales: mínimo 60 caracteres, dos curvas C/Q o seis segmentos L/H/V. Efectos: mínimo 20 caracteres y una curva o cuatro segmentos. Las piezas articuladas de personaje también deben superar el área visible mínima de 0.001 del lienzo; amplía manos y dedos con silueta clara sin convertirlos en puntos o trazos diminutos, conservando su pivote y articulación. Cierra cada ruta con Z y conserva el área/posición semántica. Coordenadas en 0..720 x 0..1280.",
             "Intento: " + attempt + ". Objetivos exactos: " + JSON.stringify(summarizeRepairTargets(targets))
           ].join("\\n");
           const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
