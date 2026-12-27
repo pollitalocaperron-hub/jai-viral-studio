@@ -1010,8 +1010,7 @@ export default async function handler(req, res) {
         if (parsed) {
           alignSingleShotScenesToStoryboard(parsed.shots, story);
           ensureDistinctSceneMotionTargets(parsed.shots);
-          ensureDistinctSceneMotionTargets(parsed.shots);
-        applyMinimumVisibleActionMotion(parsed.shots);
+          applyMinimumVisibleActionMotion(parsed.shots);
         }
         validationError = parsed ? validateShots(parsed.shots, story) : "Gemini no devolvió JSON válido.";
         if (validationError) throw new Error(validationError);
