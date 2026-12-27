@@ -184,7 +184,7 @@ function applyMinimumVisibleActionMotion(shots) {
   const clamp = value => Math.max(-96, Math.min(96, Number(value) || 0));
   for (const shot of Array.isArray(shots) ? shots : []) for (const step of Array.isArray(shot?.animation_steps) ? shot.animation_steps : []) {
     const from = step?.from_transform, originalTo = step?.to_transform;
-    if (!from || !originalTo || !["arm", "prop"].includes(String(step.target_id))) continue;
+    if (!from || !originalTo) continue;
     const delta = Math.max(Math.abs(Number(originalTo.x)-Number(from.x)), Math.abs(Number(originalTo.y)-Number(from.y)),
       Math.abs(Number(originalTo.rotation)-Number(from.rotation))*1.5, Math.abs(Number(originalTo.scale)-Number(from.scale))*100);
     if (delta >= 48) continue;
@@ -197,9 +197,7 @@ function applyMinimumVisibleActionMotion(shots) {
       const current = Number(value) || 0;
       return Math.max(-360, Math.min(360, current + (current >= 328 ? -32 : current <= -328 ? 32 : current >= 0 ? 32 : -32)));
     };
-    const candidates = step.target_id === "arm"
-      ? [{ y: shift(from.y) }, { rotation: rotate(from.rotation) }, { x: shift(from.x) }]
-      : [{ x: shift(from.x) }, { y: shift(from.y) }, { rotation: rotate(from.rotation) }];
+    const candidates = [{ x: shift(from.x) }, { y: shift(from.y) }, { rotation: rotate(from.rotation) }];
     const to = { ...originalTo };
     const visibleCandidate = candidates.find(change => {
       const candidate = { ...to, ...change };
@@ -918,7 +916,7 @@ export default async function handler(req, res) {
               to.opacity = Math.max(0.85, Number(to.opacity) || 0);
               return {
                 ...step,
-                target_id: clean(canonicalDirectorLayerId(step?.target_id || step?.i || step?.target || step?.layer_id || (stepIndex === 0 ? "arm" : "prop")), 60),
+                target_id: clean(canonicalDirectorLayerId(step?.target_id || step?.i || step?.target || step?.layer_id || normalized.layers?.[stepIndex]?.id || normalized.layers?.[0]?.id), 60),
                 ...(validProgress ? {} : fallbackProgress),
                 from_transform: from,
                 to_transform: to
