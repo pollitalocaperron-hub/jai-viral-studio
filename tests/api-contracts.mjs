@@ -1230,10 +1230,10 @@ try {
     assert.equal(res.statusCode, 200);
     assert.equal(res.body.results[0].status, "pass");
     assert.equal(res.body.results[1].status, "revise");
-    assert.deepEqual(res.body.results[1].layer_feedback, [{
-      layer_id: "prop", reason: "El utensilio tapa el ingrediente",
-      repair_instruction: "Mueve el utensilio al lateral y deja visible el ingrediente."
-    }], "Vision feedback must be tied only to layer IDs present in the corresponding shot manifest.");
+    assert.deepEqual(res.body.results[1].layer_feedback, [
+      { layer_id: null, reason: "Objeto fuera de lugar", repair_instruction: "Retira el objeto ajeno." },
+      { layer_id: "prop", reason: "El utensilio tapa el ingrediente", repair_instruction: "Mueve el utensilio al lateral y deja visible el ingrediente." }
+    ], "Vision must preserve unassigned composition defects while only associating exact layer IDs from the corresponding shot manifest.");
   }
 
   // Duplicate scene indexes must never be accepted as a complete visual audit.
