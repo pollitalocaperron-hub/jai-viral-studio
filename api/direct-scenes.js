@@ -235,7 +235,7 @@ function applyMinimumVisibleActionMotion(shots) {
   }
 }
 function readDirectorSvgAttribute(markup, name) {
-  return String(markup || "").match(new RegExp("\\b" + String(name) + "\\s*=\\s*[\"']([^\"']+)[\"']", "i"))?.[1] ?? null;
+  return String(markup || "").match(new RegExp("\b" + String(name) + "\\s*=\\s*[\"']([^\"']+)[\"']", "i"))?.[1] ?? null;
 }
 function normalizeDirectorVectorPath(value) {
   const raw = String(value ?? "").trim();
@@ -532,16 +532,16 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
         const description = String(layer.description || "").toLowerCase();
         const bounds = getVectorPathBounds(layer.path_d);
         const part = String(layer.part_id || "").toLowerCase().replace(/[ -]+/g, "_");
-        if ((role === "ingredient" || /\\b(beef|steak|patty|burger|meat|cheese|bun|vegetable)\\b/.test(description)) &&
+        if ((role === "ingredient" || /\b(beef|steak|patty|burger|meat|cheese|bun|vegetable)\b/.test(description)) &&
             bounds && bounds.areaRatio < 0.004) {
           return "La capa " + layer.id + " de la toma " + (index + 1) + " es un ingrediente demasiado pequeño para reconocerse (área " + bounds.areaRatio.toFixed(4) + ").";
         }
         if ((["tool", "utensil", "appliance", "appliance_component"].includes(role) ||
-            /\\b(knife|spatula|skillet|pan|pot|shaker|utensil)\\b/.test(description)) &&
+            /\b(knife|spatula|skillet|pan|pot|shaker|utensil)\b/.test(description)) &&
             bounds && bounds.areaRatio < 0.0025) {
           return "La herramienta " + layer.id + " de la toma " + (index + 1) + " no tiene tamaño funcional legible (área " + bounds.areaRatio.toFixed(4) + ").";
         }
-        if (/\\b(cutting board|chopping board|wooden board)\\b/.test(description) &&
+        if (/\b(cutting board|chopping board|wooden board)\b/.test(description) &&
             bounds && (bounds.areaRatio < 0.02 || bounds.width < bounds.height * 1.2)) {
           return "La tabla de trabajo " + layer.id + " de la toma " + (index + 1) + " debe ser una superficie horizontal amplia y legible.";
         }
