@@ -495,7 +495,7 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
     if (requireNarrativeCharacter && !sceneGeometryByIndex.has(sceneIndex)) {
       const sceneSpecificLayers = shot.layers.filter(layer => {
         const role = String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
-        return ["detail", "prop", "object", "tool", "ingredient", "appliance", "appliance_component", "effect", "evidence"].includes(role);
+        return ["subject", "main_subject", "primary_subject", "detail", "prop", "object", "tool", "ingredient", "appliance", "appliance_component", "effect", "evidence"].includes(role);
       });
       sceneGeometryByIndex.set(sceneIndex, sceneSpecificLayers.map(layer => String(layer.path_d || "").replace(/\s+/g, " ").trim()).sort().join("|"));
     }
