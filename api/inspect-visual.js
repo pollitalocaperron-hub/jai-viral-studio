@@ -37,12 +37,13 @@ export default async function handler(req, res) {
 Ignora la interfaz de reproducción de redes sociales que pueda aparecer en capturas de referencia: no evalúes ni reproduzcas barras de estado, botones de interacción, perfiles, comentarios, navegación o marcas de agua. Evalúa únicamente el contenido creativo del vídeo. Compara CADA imagen con el sujeto, estado material, acción y prueba visual solicitados. La coincidencia del tema es un requisito eliminatorio: si el tema pedido son tablas de cortar, una imagen de cohetes, maquinaria, anatomía, laboratorios o cualquier objeto no relacionado DEBE recibir status "revise", aunque sea bonita o tenga buena calidad técnica. No apruebes por estética cuando falla la identidad del sujeto.
 Criterios: (1) el sujeto principal es reconocible y coincide con el solicitado; (2) el estado y la acción física son visibles; (3) la imagen demuestra la idea de la escena, no solo la decora; (4) no hay objetos ajenos, composición confusa, nubes abstractas ni manchas luminosas sin forma; (5) la imagen tiene un sujeto claro y legible en encuadre vertical; (6) conserva los rasgos observables del perfil audiovisual indicado, con sujeto legible, capas coherentes y composición vertical.
 Mapas, líneas temporales, diagramas, personajes, procesos naturales y gráficos son válidos cuando estén dibujados dentro del mismo lenguaje editorial 2D. Marca revise solo si la toma contradice de forma visible el perfil seleccionado o la enseñanza. No penalices una aproximación vectorial 2.5D cuando el perfil lo permita. No inventes errores que no puedas observar.
-Devuelve SOLO JSON con esta forma: {"results":[{"scene_index":0,"status":"pass"|"revise","score":0,"reason":"explicación breve en español","issues":["problema observable"]}]}.
+Cada imagen puede incluir un layer_manifest con IDs, roles y descripciones de las capas vectoriales que la componen. Cuando detectes un defecto, identifica la capa que con mayor probabilidad lo causa SOLO si puedes asociarla con confianza a su descripción; si no, usa layer_id:null y explica el defecto de composición completo. Devuelve SOLO JSON con esta forma: {"results":[{"scene_index":0,"status":"pass"|"revise","score":0,"reason":"explicación breve en español","issues":["problema observable"],"layer_feedback":[{"layer_id":"id exacto del manifiesto o null","reason":"defecto observable","repair_instruction":"cambio geométrico concreto para corregirlo"}]}]}.
 Aprueba solo si la imagen comunica correctamente la escena. Si falta evidencia o el sujeto no coincide, usa revise. Un score de 80 o más no obliga a aprobar.`;
 
   const parts = [{ text: instructions }];
   images.forEach((item, index) => {
-    parts.push({ text: "ESCENA " + index + " (" + String(item.subject || "").slice(0, 220) + "). Estado: " + String(item.state || "").slice(0, 220) + ". Acción: " + String(item.action || "").slice(0, 220) + ". Prueba visual requerida: " + String(item.proof || "").slice(0, 220) });
+    const layerManifest = Array.isArray(item.layer_manifest) ? item.layer_manifest.slice(0, 6).map(layer => ({ id: String(layer?.id || "").slice(0, 60), role: String(layer?.role || "").slice(0, 50), description: String(layer?.description || "").slice(0, 180) })) : [];
+    parts.push({ text: "ESCENA " + index + " (shot_id: " + String(item.shot_id || "sin-id").slice(0, 80) + "). Sujeto: " + String(item.subject || "").slice(0, 220) + ". Estado: " + String(item.state || "").slice(0, 220) + ". Acción: " + String(item.action || "").slice(0, 220) + ". Prueba visual requerida: " + String(item.proof || "").slice(0, 220) + ". Capas vectoriales disponibles (usa solo estos IDs exactos): " + JSON.stringify(layerManifest) });
     parts.push({ inline_data: { mime_type: "image/jpeg", data: item.image_base64 } });
   });
 
@@ -106,12 +107,23 @@ Aprueba solo si la imagen comunica correctamente la escena. Si falta evidencia o
       const issues = issuesValid ? result.issues.slice(0, 5).map(issue => String(issue).slice(0, 180)) : ["El inspector no devolvió una lista válida de problemas."];
       // Fallo seguro: campos ausentes o mal formados nunca se interpretan como evidencia limpia.
       const status = result.status === "pass" && score >= 80 && reason.length >= 18 && issuesValid && issues.length === 0 ? "pass" : "revise";
+      const layerManifest = Array.isArray(images[index]?.layer_manifest) ? images[index].layer_manifest : [];
+      const validLayerIds = new Set(layerManifest.map(layer => String(layer?.id || "")).filter(Boolean));
+      const layerFeedback = Array.isArray(result.layer_feedback) ? result.layer_feedback.slice(0, 6).map(item => {
+        const candidateId = typeof item?.layer_id === "string" ? item.layer_id.trim() : "";
+        return {
+          layer_id: validLayerIds.has(candidateId) ? candidateId : null,
+          reason: String(item?.reason || "Defecto visual descrito por Gemini Vision.").trim().slice(0, 240),
+          repair_instruction: String(item?.repair_instruction || item?.reason || "Corrige la legibilidad, escala y separación de la capa indicada.").trim().slice(0, 320)
+        };
+      }) : [];
       return {
         scene_index: index,
         status,
         score,
         reason: (reason || "No se pudo justificar la evaluación.").slice(0, 500),
-        issues
+        issues,
+        layer_feedback: layerFeedback
       };
     });
     return res.status(200).json({ results, model: "gemini-3.5-flash-lite", style_profile_id: styleProfile.id, style_profile_label: styleProfile.label });
