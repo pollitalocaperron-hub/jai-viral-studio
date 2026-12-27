@@ -876,7 +876,7 @@ async function inspectVisuals(internal=false){
   setPipelineStage("audit",100,"Inspección terminada: "+passed+"/"+visualAuditResults.length+" tomas aprobadas","done");
   updateRenderGate();
   $("visualAuditStatus").textContent=simulatedInspection
-   ?"PRUEBA SIMULADA · no acredita calidad artística real. La inspección de prueba no puede aprobar tomas ni habilitar exportación."
+   ?"PRUEBA DE INSPECCIÓN SIMULADA · no acredita calidad artística real. La inspección de prueba no puede aprobar tomas ni habilitar exportación."
    :failed===0
     ?"Gemini Vision aprobó todas las "+visualAuditResults.length+" tomas tras comprobar sujeto, proporciones, capas y acción física. Rondas de reparación aplicadas: "+repairRoundsCompleted+"."
     :"Gemini Vision dejó "+failed+" toma(s) sin aprobar después de "+(MAX_REPAIR_ROUNDS+1)+" rondas máximas. Consulta los defectos; la exportación permanece bloqueada.";
