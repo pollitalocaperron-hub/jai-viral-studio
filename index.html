@@ -850,14 +850,16 @@ async function inspectVisuals(internal=false){
     if(!response.ok)throw Object.assign(new Error(data.error||"No se pudo completar la inspección visual."),{status:response.status,retryAfterSeconds:Number(data.retryAfterSeconds)||Number(response.headers.get("Retry-After"))||null});
     if(!Array.isArray(data.results)||data.results.length!==batch.length)throw new Error("El inspector no devolvió un resultado por cada toma del lote.");
     if(!data.results.every((item,index)=>item&&item.scene_index===index&&["pass","revise"].includes(item.status)))throw new Error("El inspector devolvió resultados desordenados o asociados a otra toma; la aprobación se descartó.");
-    data.results.forEach((item,index)=>{visualAuditResults[offset+index]={...item,scene_index:offset+index,conceptual_scene_index:batch[index].sceneIndex,shot_id:batch[index].shot.shot_id};});
+    const simulatedInspection=data.inspection_mode==="simulated";
+    data.results.forEach((item,index)=>{visualAuditResults[offset+index]={...item,scene_index:offset+index,conceptual_scene_index:batch[index].sceneIndex,shot_id:batch[index].shot.shot_id,...(simulatedInspection?{simulated:true}:{})};});
     const completed=offset+batch.length,percent=Math.round(completed/total*100);
     setTaskProgress("visualAuditStatus",percent,"Inspeccionadas "+completed+"/"+total+" tomas");
     setPipelineStage("audit",percent,"Ronda "+(round+1)+" · inspección "+completed+"/"+total,"running");
     renderVisualScenes();scheduleJaiAutosave();
    }
-   finalFailed=visualAuditResults.filter(item=>item?.status!=="pass");
+   finalFailed=visualAuditResults.filter(item=>item?.status!=="pass"||item?.simulated);
    if(!finalFailed.length)break;
+   if(visualAuditResults.some(item=>item?.simulated))break;
    if(round>=MAX_REPAIR_ROUNDS)break;
    const feedback=finalFailed.map(result=>{
     const shot=currentShotPlan[result.scene_index];
@@ -869,12 +871,15 @@ async function inspectVisuals(internal=false){
    const repaired=await repairRejectedVisualShots(feedback);repairRoundsCompleted++;
    $("visualAuditStatus").textContent="Reparación aplicada por "+repaired.provider+". Volviendo a inspeccionar las tomas modificadas y su continuidad…";
   }
-  const passed=visualAuditResults.filter(item=>item?.status==="pass").length,failed=visualAuditResults.length-passed;
+  const simulatedInspection=visualAuditResults.some(item=>item?.simulated);
+  const passed=visualAuditResults.filter(item=>item?.status==="pass"&&!item?.simulated).length,failed=visualAuditResults.length-passed;
   setPipelineStage("audit",100,"Inspección terminada: "+passed+"/"+visualAuditResults.length+" tomas aprobadas","done");
   updateRenderGate();
-  $("visualAuditStatus").textContent=failed===0
-   ?"Gemini Vision aprobó todas las "+visualAuditResults.length+" tomas tras comprobar sujeto, proporciones, capas y acción física. Reparaciones realizadas: "+(MAX_REPAIR_ROUNDS+1-1-Math.max(0,MAX_REPAIR_ROUNDS+1-1))+"."
-   :"Gemini Vision dejó "+failed+" toma(s) sin aprobar después de "+(MAX_REPAIR_ROUNDS+1)+" rondas máximas. Consulta los defectos; la exportación permanece bloqueada.";
+  $("visualAuditStatus").textContent=simulatedInspection
+   ?"PRUEBA SIMULADA · no acredita calidad artística real. La inspección de prueba no puede aprobar tomas ni habilitar exportación."
+   :failed===0
+    ?"Gemini Vision aprobó todas las "+visualAuditResults.length+" tomas tras comprobar sujeto, proporciones, capas y acción física. Rondas de reparación aplicadas: "+repairRoundsCompleted+"."
+    :"Gemini Vision dejó "+failed+" toma(s) sin aprobar después de "+(MAX_REPAIR_ROUNDS+1)+" rondas máximas. Consulta los defectos; la exportación permanece bloqueada.";
   setTaskProgress("visualAuditStatus",failed===0?100:0,failed===0?"Todas las tomas aprobadas":"Requiere nueva corrección visual");
  }catch(error){
   jaiLastStageError={status:error?.status||error?.statusCode||null,retryAfterSeconds:error?.retryAfterSeconds||null,code:error?.code||null};
