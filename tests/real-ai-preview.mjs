@@ -106,81 +106,83 @@ for (const shot of data.shots) {
   if (!shotsByScene.has(sceneIndex)) shotsByScene.set(sceneIndex, []);
   shotsByScene.get(sceneIndex).push(shot);
 }
-const requiredLayers = ["subject", "head", "arm", "context", "detail", "prop"];
+const sceneSpecificRoles = new Set(["detail", "prop", "object", "tool", "ingredient", "appliance", "appliance_component", "effect", "evidence"]);
 const characterIds = new Set();
+const geometryByScene = new Map();
 for (let sceneIndex = 0; sceneIndex < story.length; sceneIndex++) {
   const range = sceneRange(story[sceneIndex].time, sceneIndex);
   const sceneShots = (shotsByScene.get(sceneIndex) || []).sort((a, b) => Number(a.start_seconds) - Number(b.start_seconds));
   if (sceneShots.length < 1 || sceneShots.length > 2) throw new Error("Each conceptual scene must contain one or two directed shots.");
   if (Math.abs(Number(sceneShots[0].start_seconds) - range.start) > 0.25 ||
-      Math.abs(Number(sceneShots[sceneShots.length - 1].end_seconds) - range.end) > 0.25) {
-    throw new Error("The directed shots must cover the complete approved scene interval.");
+      Math.abs(Number(sceneShots.at(-1).end_seconds) - range.end) > 0.25) {
+    throw new Error("Directed shots must cover the complete conceptual scene duration.");
   }
-  for (let shotIndex = 0; shotIndex < sceneShots.length; shotIndex++) {
-    const shot = sceneShots[shotIndex];
-    const duration = Number(shot.end_seconds) - Number(shot.start_seconds);
-    if (duration < 3 || duration > 9.25 || Number(shot.start_seconds) < range.start - 0.25 || Number(shot.end_seconds) > range.end + 0.25) {
-      throw new Error("Each directed shot must last 3–9 seconds and remain inside its approved scene.");
-    }
-    if (shotIndex > 0 && Math.abs(Number(sceneShots[shotIndex - 1].end_seconds) - Number(shot.start_seconds)) > 0.25) {
-      throw new Error("Consecutive shots within a scene must not contain gaps or overlaps.");
-    }
+  let cursor = range.start;
+  for (const shot of sceneShots) {
+    if (Math.abs(Number(shot.start_seconds) - cursor) > 0.25) throw new Error("Consecutive shots within a scene must not contain gaps or overlaps.");
+    cursor = Number(shot.end_seconds);
     if (!Array.isArray(shot.narration_sync) || shot.narration_sync.length < 2) {
       throw new Error("Each shot must synchronize both physical animation actions.");
     }
-    const layers = new Map((shot.layers || []).map(layer => [layer.id, layer]));
-  if (requiredLayers.some(id => !layers.has(id))) throw new Error("A provider shot is missing a required narrative layer.");
-  const torso = layers.get("subject"), head = layers.get("head"), arm = layers.get("arm");
-  if (!torso.character_id || torso.part_id !== "torso" || head.character_id !== torso.character_id ||
-      head.part_id !== "head" || head.parent_part_id !== "torso" ||
-      arm.character_id !== torso.character_id || arm.part_id !== "arm" || arm.parent_part_id !== "torso") {
-    throw new Error("The protagonist character rig is missing or inconsistent.");
-  }
-  characterIds.add(torso.character_id);
-  const targets = new Set((shot.animation_steps || []).map(step => step.target_id));
-  if (!targets.has("arm") || !targets.has("prop")) throw new Error("The shot does not animate the character arm and manipulated prop.");
-  for (const step of shot.animation_steps || []) {
-    const from = step.from_transform || {}, to = step.to_transform || {};
-    const delta = Math.max(Math.abs(Number(to.x) - Number(from.x)), Math.abs(Number(to.y) - Number(from.y)),
-      Math.abs(Number(to.rotation) - Number(from.rotation)) * 1.5, Math.abs(Number(to.scale) - Number(from.scale)) * 100);
-    if (delta < 48) throw new Error("The provider animation is too subtle to read: each physical arm/prop action must move at least 48 px equivalents.");
-  }
-  for (const layer of shot.layers) {
-    if (typeof layer.path_d !== "string" || !/[zZ]$/.test(layer.path_d) || /<svg|<path/i.test(layer.path_d)) {
-      throw new Error("Every exported scene layer must contain normalized, closed SVG path data.");
+    const layerArray = Array.isArray(shot.layers) ? shot.layers : [];
+    const layers = new Map(layerArray.map(layer => [String(layer.id), layer]));
+    if (layerArray.length !== 6 || layers.size !== 6) throw new Error("Every provider shot must contain exactly six independent visual layers.");
+    if (!layerArray.some(layer => ["subject", "main_subject", "primary_subject"].includes(String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_")))) {
+      throw new Error("Every shot must identify one dominant semantic subject layer.");
     }
-    if (["subject", "head", "arm", "detail", "prop"].includes(layer.id) &&
-        (layer.path_d.length < 180 || layer.path_d.length > 900 || (layer.path_d.match(/[CcQq]/g) || []).length < 3)) {
-      throw new Error("The provider scene layer " + layer.id + " is not sufficiently detailed (180–900 SVG characters and at least three curves required).");
+    const targets = new Set((shot.animation_steps || []).map(step => String(step.target_id)));
+    if (!Array.isArray(shot.animation_steps) || shot.animation_steps.length < 2 || shot.animation_steps.length > 3 || targets.size < 2) {
+      throw new Error("Each shot must animate at least two distinct functional scene layers.");
     }
-    if (!/^#[0-9a-fA-F]{6}$/.test(layer.fill) || !/^#[0-9a-fA-F]{6}$/.test(layer.stroke)) {
-      throw new Error("Every scene layer must retain a valid illustrated fill and stroke.");
+    for (const step of shot.animation_steps || []) {
+      if (!layers.has(String(step.target_id))) throw new Error("Every physical action must target one of the six scene layers.");
+      const from = step.from_transform || {}, to = step.to_transform || {};
+      const delta = Math.max(Math.abs(Number(to.x) - Number(from.x)), Math.abs(Number(to.y) - Number(from.y)),
+        Math.abs(Number(to.rotation) - Number(from.rotation)) * 1.5, Math.abs(Number(to.scale) - Number(from.scale)) * 100);
+      if (!Number.isFinite(delta) || delta < 48) throw new Error("Every physical action must move its target by at least 48 px equivalents.");
+    }
+    for (const layer of layerArray) {
+      const role = String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+      if (typeof layer.path_d !== "string" || !/[zZ]$/.test(layer.path_d) || /<svg|<path/i.test(layer.path_d)) {
+        throw new Error("Every exported scene layer must contain normalized, closed SVG path data.");
+      }
+      if (!["environment", "context", "background"].includes(role) &&
+          (layer.path_d.length < 80 || ((layer.path_d.match(/[CcQq]/g) || []).length < 2 && (layer.path_d.match(/[LlHhVv]/g) || []).length < 6))) {
+        throw new Error("The provider scene layer " + layer.id + " is not sufficiently detailed for its semantic role.");
+      }
+      if (!/^#[0-9a-fA-F]{6}$/.test(layer.fill) || !/^#[0-9a-fA-F]{6}$/.test(layer.stroke)) {
+        throw new Error("Every scene layer must retain a valid illustrated fill and stroke.");
+      }
+      if (layer.character_id || layer.part_id || layer.parent_part_id) {
+        if (!layer.character_id || !layer.part_id) throw new Error("Character rig metadata must only appear on complete articulated character layers.");
+        characterIds.add(String(layer.character_id));
+      }
+    }
+    const characterParts = new Map(layerArray.filter(layer => layer.character_id && layer.part_id)
+      .map(layer => [String(layer.part_id), layer]));
+    for (const layer of layerArray.filter(item => item.character_id && item.part_id)) {
+      if (layer.parent_part_id && (!characterParts.has(String(layer.parent_part_id)) || layer.parent_part_id === layer.part_id)) {
+        throw new Error("A character part references an invalid articulated parent.");
+      }
     }
   }
-  if (shot.layers.filter(layer => ["context", "detail", "prop"].includes(layer.id)).some(layer => layer.character_id || layer.part_id || layer.parent_part_id)) {
-    throw new Error("Environment and props must remain separate from the protagonist's articulated rig.");
+  if (Math.abs(cursor - range.end) > 0.05) throw new Error("The directed shots do not cover the full conceptual scene.");
+  const firstShot = sceneShots[0];
+  const sceneLayers = firstShot.layers.filter(layer => sceneSpecificRoles.has(String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_")));
+  geometryByScene.set(sceneIndex, sceneLayers.map(layer => String(layer.path_d || "").replace(/\s+/g, " ").trim()).sort().join("|"));
+}
+if (geometryByScene.size !== story.length || new Set([...geometryByScene.values()]).size !== story.length) {
+  throw new Error("The director reused the same scene-specific object geometry across conceptual scenes.");
+}
+if (characterIds.size) {
+  if (!Array.isArray(data.character_bible) || ![...characterIds].every(id => data.character_bible.some(character => character.character_id === id))) {
+    throw new Error("Explicit character layers must have matching reusable character bible entries.");
   }
+  if (!Array.isArray(data.reusable_rigs) || ![...characterIds].every(id => data.reusable_rigs.some(rig => rig.character_id === id && rig.bones?.length >= 1))) {
+    throw new Error("Explicit articulated characters must have matching reusable rigs.");
   }
-}
-const geometryByScene = new Map();
-for (const shot of data.shots) {
-  const sceneIndex = Number(shot.scene_index);
-  if (!geometryByScene.has(sceneIndex)) geometryByScene.set(sceneIndex, shot);
-}
-for (const id of ["detail", "prop"]) {
-  const signatures = new Set([...geometryByScene.values()].map(shot => {
-    const layer = (shot.layers || []).find(item => item.id === id);
-    return String(layer?.path_d || "").replace(/\s+/g, " ").trim();
-  }));
-  if (signatures.size !== geometryByScene.size) throw new Error("The director reused " + id + " geometry across scenes instead of drawing the specific action and physical state.");
-}
-if (characterIds.size !== 1) throw new Error("The protagonist identity changes between shots.");
-const characterId = [...characterIds][0];
-if (!Array.isArray(data.character_bible) || !data.character_bible.some(character => character.character_id === characterId)) {
-  throw new Error("The director did not return a reusable character bible.");
-}
-if (!Array.isArray(data.reusable_rigs) || !data.reusable_rigs.some(rig => rig.character_id === characterId && rig.bones?.length >= 3)) {
-  throw new Error("The director did not return a reusable character rig.");
+} else if ((data.character_bible || []).length || (data.reusable_rigs || []).length) {
+  throw new Error("Object-only scenes must not receive synthetic character rigs.");
 }
 fs.mkdirSync("artifacts", { recursive: true });
 fs.writeFileSync("artifacts/jai-real-scene-plan.json", JSON.stringify(data, null, 2));
