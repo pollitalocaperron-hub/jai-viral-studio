@@ -38,6 +38,7 @@ assert.match(direct, /zero-opacity transforms silently erased real actions/);
 
 assert.match(direct, /fallbackProgress = stepIndex === 0/);
 assert.match(direct, /No devuelvas character_rig global/);
+assert.match(direct, /const isMainSubject = \["subject", "main_subject", "primary_subject"\]/, "Semantic main subjects must be fitted by role, not a fixed subject layer ID.");
 
 assert.match(direct, /exactamente seis capas independientes/);
 assert.match(direct, /m contiene dos o tres pasos/);
