@@ -186,10 +186,13 @@ function ensureDistinctSceneMotionTargets(shots) {
     const layers = Array.isArray(shot.layers) ? shot.layers : [];
     if (steps.length < 2 || new Set(steps.map(step => String(step.target_id))).size >= 2) continue;
     const activeTarget = String(steps[0].target_id || "");
-    const candidate = layers.find(layer => {
-      const role = String(layer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
-      return String(layer.id) !== activeTarget && !["environment", "context", "background"].includes(role) &&
-        ["tool", "utensil", "appliance", "appliance_component", "ingredient", "object", "prop", "detail", "subject", "main_subject"].includes(role);
+    const isFunctional = layer => {
+      const role = String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+      return String(layer.id) !== activeTarget && ["tool", "utensil", "appliance", "appliance_component", "ingredient", "object", "prop", "detail"].includes(role);
+    };
+    const candidate = layers.find(isFunctional) || layers.find(layer => {
+      const role = String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+      return String(layer.id) !== activeTarget && ["subject", "main_subject", "primary_subject"].includes(role);
     });
     if (candidate) {
       const step = steps[steps.length - 1];
