@@ -736,6 +736,7 @@ export default async function handler(req, res) {
     Boolean(req.headers?.["x-vercel-protection-bypass"]);
   const isolatedGeminiPreviewTest = protectedPreviewProviderTest && req.body?.preview_provider_test === "gemini";
   const isolatedGroqPreviewTest = protectedPreviewProviderTest && req.body?.preview_provider_test === "groq";
+  const preferGeminiDirector = req.body?.provider_preference === "gemini";
   if (typeof topic !== "string" || !topic.trim() || topic.length > 500 || typeof script !== "string" || !script.trim() || script.length > 8000) {
     return res.status(400).json({ error: "Se requiere un tema y una narración válidos." });
   }
@@ -807,7 +808,7 @@ export default async function handler(req, res) {
   let geminiResponseMeta = null;
   // Groq es el motor primario; Gemini es respaldo solo ante fallos que no sean de cuota.
   // Ante HTTP 429 se pausa para no gastar una segunda cuota gratuita.
-  if (!output && process.env.GROQ_API_KEY && !isolatedGeminiPreviewTest && !visualRepairMode) {
+  if (!output && process.env.GROQ_API_KEY && !isolatedGeminiPreviewTest && !visualRepairMode && !preferGeminiDirector) {
     try {
       const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
@@ -832,7 +833,7 @@ export default async function handler(req, res) {
       console.warn(groqFailure.status === 429 ? "[JAI][Scene Director] Cuota de Groq limitada; se pausa sin activar otro proveedor:" : "[JAI][Scene Director] Groq no disponible; se evalúa el respaldo gratuito:", groqFailure.message);
     }
   }
-  if (!output && (groqFailure?.status !== 429 || visualRepairMode) && process.env.GEMINI_API_KEY && !isolatedGroqPreviewTest) {
+  if (!output && (groqFailure?.status !== 429 || visualRepairMode || preferGeminiDirector) && process.env.GEMINI_API_KEY && !isolatedGroqPreviewTest) {
     try {
       const requestGemini = timeoutMs => fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
         method: "POST",
