@@ -327,6 +327,20 @@ function alignSingleShotScenesToStoryboard(shots, story) {
         layer.parent_part_id = null;
       }
     }
+    // A scene has one dominant subject. When the chef and the narrated
+    // ingredient both arrive as subject aliases, prioritize the narrated
+    // object and keep the chef as a supporting character layer.
+    const subjectLayers = (shot.layers || []).filter(layer =>
+      ["subject", "main_subject", "primary_subject"].includes(String(layer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_")));
+    if (subjectLayers.length > 1) {
+      const preferred = subjectLayers.find(layer => ["main_subject", "primary_subject"].includes(String(layer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_"))) || subjectLayers[0];
+      preferred.role = "subject";
+      for (const layer of subjectLayers) {
+        if (layer === preferred) continue;
+        const description = String(layer.description || "").toLowerCase();
+        layer.role = /chef|person|character|human|protagonist|host|cook/.test(description) ? "character" : "detail";
+      }
+    }
   }
 }
 function isDetailedVectorPath(path, role = "") {
