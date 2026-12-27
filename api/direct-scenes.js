@@ -615,10 +615,10 @@ export default async function handler(req, res) {
     "OBLIGATORIO: cada toma layers contiene SIEMPRE seis capas subject,head,arm,context,detail,prop; nunca entregues solo tres. Cada objeto de capa usa únicamente id,description,path_d,fill,stroke,stroke_width,pivot_x,pivot_y; el servidor añadirá role y metadatos de rig. No devuelvas character_rig global. path_d debe ser SVG cerrado; subject/head/arm/detail/prop miden 180–500 caracteres y contienen al menos tres curvas C/Q; context al menos 60 caracteres; d 2–4 palabras. Las rutas detail y prop deben ser distintas entre escenas y representar el objeto/estado físico de cada acción.",
     "Cada p debe ser una ilustración vectorial elaborada, cerrada y reconocible: usa múltiples curvas C/Q, contornos orgánicos, volúmenes, detalles internos y proporciones anatómicas. Está prohibido resolver una pieza con rectángulos, rombos, trapecios, óvalos o polígonos básicos. La cabeza incluye gorro de chef, rostro, ojos, nariz y boca; el torso incluye cuello, solapas, botones y pliegues de chaqueta; el brazo incluye manga, antebrazo y mano con dedos; context incluye encimera y cocina; detail incluye utensilio con mango y cabeza funcional; prop incluye alimento con textura, bordes y marcas de cocción pertinentes. Las capas deben verse como una escena cartoon 2D profesional, no iconos geométricos.",
     "Dibuja el mismo protagonista cartoon detallado: cabeza completa con gorro de chef, rostro expresivo y cuello; torso con chaqueta crema, cuello, solapas, botones y pliegues; brazo articulado con manga, mano y dedos. En cocina, añade cocina equipada, sartén, ingredientes y espátula reconocibles, cada uno con silueta funcional y detalles internos. En otros temas adapta guía y entorno al contenido. Conserva rostro, ropa, proporciones y colores en todas las tomas.",
-    "subject es torso legible, centrado y sin recorte; su silueta debe ocupar al menos 6% del lienzo 720x1280 y preferentemente 20–30%, con ancho visible mínimo 180 px y alto mínimo 260 px. Si es pequeño, redibújalo grande; head y arm separados. El entorno y los detalles no cubren al personaje.",
+    "La capa principal debe ser dominante y ocupar entre 6% y 78% del lienzo. Puede ser ingrediente, utensilio, electrodoméstico, personaje estilizado o combinación según la acción narrada.",
     "Cada toma avanza el proceso con un estado o acción diferente; conserva personaje, utilería, materiales, dirección de luz y paleta. La composición debe tener sujeto dominante, contexto secundario y detalles funcionales; nunca una pantalla casi vacía.",
-    "GEOMETRÍA ÚNICA POR ESCENA: subject/head/arm conservan el mismo rig del personaje, pero detail y prop deben redibujarse para la acción concreta de cada escena. Sus rutas path_d no pueden repetirse ni reutilizarse entre escenas. Para cocina: escena 1 carne cruda y tabla; escena 2 salero/especias y sartén; escena 3 espátula funcional y carne dorada en giro; escena 4 queso fundido, pan y plato. Cada detail/prop debe tener una silueta reconocible distinta, con al menos 180 caracteres y tres curvas C/Q. El contexto puede conservar la misma cocina; los objetos y estados físicos no.",
-    "m es un objeto con step_1 y step_2. Cada paso usa i,a,f,t,s,e,from,to; step_1 apunta arm y step_2 prop. s y e: step_1 0–0.45; step_2 0.55–1. Describe dos acciones físicas distintas y coordinadas. from/to son [x,y,rotation,scale,opacity]. Cambia al menos 48 px equivalentes (48 px o 32 grados); nunca uses hold ni solo cámara.",
+    "Las seis capas representan componentes visuales distintos, no partes corporales obligatorias. Los objetos importantes muestran forma funcional, detalles, textura y relación espacial. Mantén continuidad solo de elementos que reaparecen; cada escena tiene estado y geometría propios.",
+    "m contiene dos o tres pasos con target_id exacto de cualquiera de las seis capas. Cada paso describe movimiento físico del objeto, personaje o ingrediente; usa from/to [x,y,rotation,scale,opacity], progresión temporal válida y al menos 48 px equivalentes. No uses solo opacidad ni cámara como sustituto.",
     "Lienzo 720x1280. No incrustes títulos, texto repetido, marcas de agua ni logos. Reserva espacio limpio solo para los subtítulos añadidos por el editor.",
     "ESTILO FIJO J.A.I.: " + styleProfile.label + ". " + styleProfile.prompt + " Paleta: " + styleProfile.palette + ". Movimiento: " + styleProfile.motion,
     "Storyboard compacto aprobado: " + JSON.stringify(directorStoryboard),
@@ -636,7 +636,7 @@ export default async function handler(req, res) {
       const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
         headers: { Authorization: "Bearer " + process.env.GROQ_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "openai/gpt-oss-120b", messages: [{ role: "system", content: "Eres director de arte senior de animación 2D. Devuelve JSON válido con cuatro escenas conceptuales y una o dos tomas por escena (4–8 tomas en total), con seis capas por toma. No incluyas character_rig global ni dupliques rutas. PROHIBIDO usar rectángulos, rombos, triángulos, polígonos simples o formas geométricas como piezas finales. Cada ruta p de subject, head, arm, detail y prop debe medir 180–500 caracteres e incluir al menos tres comandos C/Q para siluetas orgánicas elaboradas. Las rutas de detail y prop deben ser geométricamente distintas en cada escena; no reutilices la misma forma entre tomas. La cabeza debe dibujar gorro de chef, cara, ojos, nariz y boca; torso con chaqueta, cuello, solapas, botones y pliegues; brazo articulado con mano y dedos; utensilios con mango y cabeza funcional; alimento con textura y bordes cocinados. Contexto puede usar líneas de entorno. No uses iconos ni placeholders. El servidor asignará metadatos de rig; mantén el mismo chef y continuidad visual. Cada toma anima brazo y objeto con acciones físicas visibles." }, { role: "user", content: prompt }], response_format: { type: "json_object" }, temperature: 0.25, reasoning_effort: "low", max_completion_tokens: 10000 }),
+        body: JSON.stringify({ model: "openai/gpt-oss-120b", messages: [{ role: "system", content: "Eres director de arte senior de animación 2D ilustrada. Devuelve JSON válido con cuatro escenas conceptuales y una o dos tomas por escena (4–8 tomas), con exactamente seis capas visuales independientes por toma. Elige las capas según la narración: objetos, ingredientes, herramientas, maquinaria, entorno, efectos y, solo cuando sea necesario, personajes estilizados articulados. NO fuerces chef, cabeza, torso ni brazos en escenas de objetos. Usa IDs semánticos únicos y roles claros (subject, ingredient, tool, appliance, environment, detail, effect, character, etc.); una capa debe ser el sujeto principal grande y legible. Cada capa tiene path_d cerrado, silueta reconocible y detalles internos; evita placeholders y formas geométricas genéricas. Usa curvas C/Q cuando la forma lo requiera y líneas L/H/V para piezas técnicas. Estilo 2D ilustrado rico: volumen por sombreado, contornos limpios, textura, iluminación direccional y sombras. Anima al menos dos capas funcionales distintas con movimiento físico visible de 48 px equivalentes. Añade metadatos de rig únicamente a partes de personajes reales; nunca inventes un rig para objetos." }, { role: "user", content: prompt }], response_format: { type: "json_object" }, temperature: 0.25, reasoning_effort: "low", max_completion_tokens: 10000 }),
         signal: AbortSignal.timeout(24000)
       });
       const raw = await response.text();
@@ -853,38 +853,13 @@ export default async function handler(req, res) {
               if (typeof layer === "string") return { id: canonicalDirectorLayerId(layer) };
               return layer && typeof layer === "object" ? { ...layer, id: canonicalDirectorLayerId(layer.id ?? layer.i ?? layer.name) } : layer;
             });
-            if (sharedRigLayers.length) {
-              const byId = new Map([...sharedRigLayers, ...(Array.isArray(normalized.layers) ? normalized.layers : [])].map(layer => [layer.id, layer]));
-              normalized.layers = ["subject", "head", "arm", "context", "detail", "prop"].map(id => byId.get(id)).filter(Boolean);
-            }
-            const subjectLayer = normalized.layers?.find(layer => String(layer.id) === "subject");
-            const protagonistId = subjectLayer?.character_id == null ? "jai-protagonist" : clean(subjectLayer.character_id, 80);
-            const roleByLayer = { subject: "subject", head: "character", arm: "character", context: "environment", detail: "detail", prop: "prop" };
-            normalized.layers = (Array.isArray(normalized.layers) ? normalized.layers : []).map(layer => {
-              const id = String(layer.id || "");
-              if (id === "subject") return {
-                ...layer, role: layer.role || "subject",
-                character_id: layer.character_id == null ? protagonistId : layer.character_id,
-                part_id: layer.part_id == null ? "torso" : layer.part_id,
-                parent_part_id: layer.parent_part_id ?? null
-              };
-              if (id === "head" || id === "arm") return {
-                ...layer, role: layer.role || "character",
-                character_id: layer.character_id == null ? protagonistId : layer.character_id,
-                part_id: layer.part_id == null ? id : layer.part_id,
-                parent_part_id: layer.parent_part_id == null ? "torso" : layer.parent_part_id
-              };
-              if (["context", "detail", "prop"].includes(id)) {
-                const customRigPart = !!clean(layer.character_id, 80) && !!clean(layer.part_id, 80) && clean(layer.part_id, 80) !== id;
-                return {
-                  ...layer, role: customRigPart ? "character" : (layer.role || roleByLayer[id]),
-                  character_id: customRigPart ? layer.character_id : null,
-                  part_id: customRigPart ? layer.part_id : null,
-                  parent_part_id: customRigPart ? (layer.parent_part_id ?? null) : null
-                };
-              }
-              return layer;
-            });
+            // Character rigs are opt-in: object-led scenes do not inherit a synthetic chef or anatomy.
+            normalized.layers = (Array.isArray(normalized.layers) ? normalized.layers : []).map(layer => ({
+              ...layer,
+              character_id: clean(layer.character_id, 80) || null,
+              part_id: clean(layer.part_id, 80) || null,
+              parent_part_id: clean(layer.parent_part_id, 80) || null
+            }));
             if (!Array.isArray(normalized.animation_steps) && normalized.m && typeof normalized.m === "object" && !Array.isArray(normalized.m)) {
               normalized.animation_steps = ["step_1", "step_2"].map(key => normalized.m[key]).filter(Boolean).map(step => ({
                 ...step, target_id: step.target_id ?? step.i, action: step.action ?? step.a,
@@ -1003,7 +978,7 @@ export default async function handler(req, res) {
       const geometryError = /path_d|ruta|curva|geometría|geometry|detail|prop|vector/i.test(String(validationError || ""));
       const useFullPlanRepair = !parsed || !repairTargets.length || !geometryError;
       if (useFullPlanRepair) {
-        const legacyRepairPrompt = prompt + "\n\nREPARACIÓN OBLIGATORIA: el plan anterior no superó la validación. Devuelve un arreglo shots JSON completo válido, con una o dos tomas por cada escena conceptual y seis capas por toma. No incluyas character_rig global; el servidor añadirá metadatos de rig. Cada path_d de subject/head/arm/detail/prop debe tener 180–500 caracteres y al menos tres curvas C/Q; detail y prop deben tener geometría distinta por escena. Conserva las acciones, tiempos y narración. Responde solo JSON.";
+        const legacyRepairPrompt = prompt + "\n\nREPARACIÓN OBLIGATORIA: el plan anterior no superó la validación. Devuelve shots JSON completo con exactamente seis capas semánticas independientes por toma. No fuerces chef, cabeza, torso ni brazo: usa objetos, ingredientes, herramientas, maquinaria, entorno o personajes solo si el guion lo requiere. Cada capa debe tener silueta propia detallada, sin placeholders ni duplicados. Anima físicamente al menos dos capas funcionales distintas con desplazamiento visible de 48 px equivalentes. Conserva acciones, tiempos y narración. Responde solo JSON.";
         const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
           method: "POST",
           headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
