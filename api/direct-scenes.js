@@ -886,6 +886,37 @@ export default async function handler(req, res) {
               part_id: clean(layer.part_id, 80) || null,
               parent_part_id: clean(layer.parent_part_id, 80) || null
             }));
+            // Optional rigs are kept only when every referenced parent exists in the same shot.
+            // An isolated hand/arm can remain a standalone semantic layer; it must not poison the whole plan.
+            const rigPartsByCharacter = new Map();
+            for (const layer of normalized.layers) {
+              const characterId = clean(layer.character_id, 80), partId = clean(layer.part_id, 80);
+              if (!characterId || !partId) continue;
+              if (!rigPartsByCharacter.has(characterId)) rigPartsByCharacter.set(characterId, new Set());
+              rigPartsByCharacter.get(characterId).add(partId);
+            }
+            const invalidRigCharacters = new Set();
+            const invalidStandaloneRigLayers = new Set();
+            for (const layer of normalized.layers) {
+              const characterId = clean(layer.character_id, 80), partId = clean(layer.part_id, 80);
+              const parentPartId = clean(layer.parent_part_id, 80);
+              const hasRigMetadata = !!(characterId || partId || parentPartId);
+              if (!hasRigMetadata) continue;
+              const invalid = !characterId || !partId || (parentPartId && (parentPartId === partId || !rigPartsByCharacter.get(characterId)?.has(parentPartId)));
+              if (invalid) {
+                if (characterId) invalidRigCharacters.add(characterId);
+                else invalidStandaloneRigLayers.add(layer);
+              }
+            }
+            if (invalidRigCharacters.size || invalidStandaloneRigLayers.size) {
+              for (const layer of normalized.layers) {
+                if (invalidRigCharacters.has(clean(layer.character_id, 80)) || invalidStandaloneRigLayers.has(layer)) {
+                  layer.character_id = null;
+                  layer.part_id = null;
+                  layer.parent_part_id = null;
+                }
+              }
+            }
             if (!Array.isArray(normalized.animation_steps) && normalized.m && typeof normalized.m === "object" && !Array.isArray(normalized.m)) {
               normalized.animation_steps = ["step_1", "step_2"].map(key => normalized.m[key]).filter(Boolean).map(step => ({
                 ...step, target_id: step.target_id ?? step.i, action: step.action ?? step.a,
