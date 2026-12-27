@@ -527,6 +527,53 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
       return "La toma " + (index + 1) + " no tiene un sujeto principal con tamaño legible: la silueta debe ocupar entre 6% y 78% del lienzo.";
     }
     if (requireNarrativeCharacter) {
+      for (const layer of shot.layers) {
+        const role = String(layer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+        const description = String(layer.description || "").toLowerCase();
+        const bounds = getVectorPathBounds(layer.path_d);
+        const part = String(layer.part_id || "").toLowerCase().replace(/[ -]+/g, "_");
+        if ((role === "ingredient" || /\\b(beef|steak|patty|burger|meat|cheese|bun|vegetable)\\b/.test(description)) &&
+            bounds && bounds.areaRatio < 0.004) {
+          return "La capa " + layer.id + " de la toma " + (index + 1) + " es un ingrediente demasiado pequeño para reconocerse (área " + bounds.areaRatio.toFixed(4) + ").";
+        }
+        if ((["tool", "utensil", "appliance", "appliance_component"].includes(role) ||
+            /\\b(knife|spatula|skillet|pan|pot|shaker|utensil)\\b/.test(description)) &&
+            bounds && bounds.areaRatio < 0.0025) {
+          return "La herramienta " + layer.id + " de la toma " + (index + 1) + " no tiene tamaño funcional legible (área " + bounds.areaRatio.toFixed(4) + ").";
+        }
+        if (/\\b(cutting board|chopping board|wooden board)\\b/.test(description) &&
+            bounds && (bounds.areaRatio < 0.02 || bounds.width < bounds.height * 1.2)) {
+          return "La tabla de trabajo " + layer.id + " de la toma " + (index + 1) + " debe ser una superficie horizontal amplia y legible.";
+        }
+        if (part === "torso_head" || part === "head_torso") {
+          return "La capa " + layer.id + " fusiona cabeza y torso; separa anatomía en capas independientes para proteger rostro y proporciones.";
+        }
+      }
+      const characterLayers = shot.layers.filter(layer => clean(layer.character_id, 80));
+      if (characterLayers.length) {
+        const partIds = new Set(characterLayers.map(layer => String(layer.part_id || "").toLowerCase().replace(/[ -]+/g, "_")));
+        const hasHead = [...partIds].some(part => part === "head" || part.endsWith("_head") || part.includes("head"));
+        const hasTorso = [...partIds].some(part => part.includes("torso") || part.includes("body"));
+        const hasArmOrHand = [...partIds].some(part => /arm|hand/.test(part));
+        if (!hasHead || !hasTorso || !hasArmOrHand) {
+          return "El personaje de la toma " + (index + 1) + " está incompleto: requiere cabeza, torso y al menos un brazo/mano en capas separadas.";
+        }
+        const headLayer = characterLayers.find(layer => /head/.test(String(layer.part_id || "").toLowerCase()));
+        const headBounds = headLayer && getVectorPathBounds(headLayer.path_d);
+        if (headBounds) for (const layer of shot.layers) {
+          if (clean(layer.character_id, 80) === clean(headLayer.character_id, 80)) continue;
+          const role = String(layer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+          if (!["tool", "utensil", "appliance", "ingredient", "prop", "environment"].includes(role)) continue;
+          const bounds = getVectorPathBounds(layer.path_d);
+          if (!bounds) continue;
+          const overlapWidth = Math.max(0, Math.min(headBounds.maxX, bounds.maxX) - Math.max(headBounds.minX, bounds.minX));
+          const overlapHeight = Math.max(0, Math.min(headBounds.maxY, bounds.maxY) - Math.max(headBounds.minY, bounds.minY));
+          const overlapRatio = overlapWidth * overlapHeight / Math.max(1, headBounds.width * headBounds.height);
+          if (overlapRatio > 0.08) return "La capa " + layer.id + " invade la zona de cabeza/cara del personaje en la toma " + (index + 1) + "; conserva el rostro despejado.";
+        }
+      }
+    }
+    if (requireNarrativeCharacter) {
       const characterLayers = shot.layers.filter(layer =>
         clean(layer.character_id, 80) || clean(layer.part_id, 80) || clean(layer.parent_part_id, 80));
       if (characterLayers.length) {
@@ -691,6 +738,8 @@ export default async function handler(req, res) {
     "Cada path_d no ambiental debe medir al menos 60 caracteres y contener dos curvas C/Q o seis segmentos L/H/V; el sujeto principal también cumple este mínimo. Las capas effect pueden ser más concisas: 20 caracteres y una curva o cuatro segmentos. Usa siluetas funcionales cerradas, detalles internos, volumen, textura, iluminación y sombras. Evita placeholders y formas geométricas básicas. Piezas técnicas con partes exactas; ingredientes con textura y estado; personajes estilizados solo si corresponden. Estilo cartoon 2D profesional, no iconos.",
     "Mantén consistencia de estilo, paleta, materiales y luz entre tomas. Conserva identidad y proporciones solo de los elementos que reaparecen. Elige personajes opcionales y estilizados; el relato puede resolverse completamente con objetos, ingredientes y herramientas animados.",
     "La capa principal debe ser dominante y ocupar entre 6% y 78% del lienzo. Puede ser ingrediente, utensilio, electrodoméstico, personaje estilizado o combinación según la acción narrada.",
+    "CONTROL DE PROPORCIONES Y LEGIBILIDAD: no basta con que una ruta sea larga o tenga curvas. Cada ingrediente importante debe ocupar al menos 0.4% del lienzo y tener una silueta completa con textura o marcas propias; herramientas y electrodomésticos deben ocupar al menos 0.25% y mostrar mango, hoja, borde o partes funcionales reconocibles. Una tabla/encimera debe ocupar al menos 2% del lienzo y leerse como superficie horizontal, no como columna vertical. Ningún utensilio puede dominar la toma ni ser varias veces más grande que el ingrediente que manipula.",
+    "ANATOMÍA SI HAY PERSONAJE: nunca combines cabeza y torso en una sola ruta (prohibido part_id=torso_head). Usa capas separadas para head, torso y al menos un brazo/mano, con proporciones humanas estilizadas y pivotes en articulaciones. La cabeza debe estar en el tercio superior y mostrar cara, ojos y boca mediante geometría propia o detalles internos; deja alrededor de la cabeza un margen limpio. Ningún cuchillo, tabla, sartén, brazo de otro personaje, mango, ingrediente ni borde del escenario puede cruzar o tapar la cabeza/cara. Si no puedes dibujar anatomía coherente, cuenta la historia con objetos y no inventes una persona incompleta.",
     "Cada toma avanza el proceso con un estado o acción diferente; conserva los elementos recurrentes, materiales, dirección de luz y paleta. La composición debe tener sujeto dominante, contexto secundario y detalles funcionales; nunca una pantalla casi vacía.",
     "Las seis capas representan componentes visuales distintos, no partes corporales obligatorias. Los objetos importantes muestran forma funcional, detalles, textura y relación espacial. Mantén continuidad solo de elementos que reaparecen; cada escena tiene estado y geometría propios.",
     "m contiene dos o tres pasos. CADA paso debe incluir obligatoriamente target_id exacto, action con una descripción física no vacía, from_state, to_state, start_progress, end_progress, from_transform y to_transform. Cada action explica qué hace físicamente la capa objetivo; nunca omitas action. Usa transformaciones [x,y,rotation,scale,opacity], progresión temporal válida y al menos 48 px equivalentes. No uses solo opacidad ni cámara como sustituto.",
