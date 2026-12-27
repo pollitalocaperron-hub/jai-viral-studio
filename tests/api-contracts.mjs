@@ -15,6 +15,9 @@ assert.match(directScenesSource, /REGLA DE RIG CONDICIONAL/, "A complete human c
 assert.match(directScenesSource, /character_id estable y part_id exacto/, "Gemini instructions must align with strict character anatomy validation.");
 assert.match(directScenesSource, /zona de trabajo .*y=780\.\.1120/, "Gemini must keep boards, cookware and food below the protected face zone.");
 assert.match(directScenesSource, /head\.parent_part_id=torso/, "Gemini must assign the torso as the actual parent of the head.");
+assert.match(directScenesSource, /face_overlap_head/, "Face-occluding geometry must become a focused repair target, including environment layers.");
+assert.match(directScenesSource, /por debajo de y=780/, "Gemini geometry repair must move a face-occluding workspace layer into the lower work zone.");
+assert.match(directScenesSource, /zona de cabeza\\\/cara/, "Face-overlap validation errors must enter the geometry repair path.");
 assert.match(frontendSource, /motionEngine\?\.resolveLayerMotionChain/, "Character rendering must delegate hierarchical bone transforms to the shared 2D motion engine.");
 assert.match(frontendSource, /Number\.isFinite\(rawX\)\?rawX:360,py=Number\.isFinite\(rawY\)\?rawY:640/, "A valid zero-valued bone pivot must be preserved instead of being replaced by the canvas center.");
 assert.match(frontendSource, /motionEngine\.resolveLayerMotionChain\(layer,layers,shot\.animation_steps,p,rigParentsForCharacter\)/, "Each character layer must resolve the matching reusable rig for its own character ID.");
