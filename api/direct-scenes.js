@@ -550,15 +550,15 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
         }
       }
       const humanRequested = shot.layers.some(layer => {
-        const role = String(layer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+        const role = String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
         const description = String(layer.description || "").toLowerCase();
         return ["subject", "main_subject", "primary_subject", "character"].includes(role) &&
-          /\\b(chef|person|human|protagonist|host|cook)\\b/.test(description);
+          /\b(chef|person|human|protagonist|host|cook)\b/.test(description);
       });
       const characterLayers = shot.layers.filter(layer =>
         clean(layer.character_id, 80) || clean(layer.part_id, 80) ||
         String(layer.role || "").trim().toLowerCase() === "character" ||
-        (humanRequested && /\\b(chef|person|human|protagonist|host|cook|head|torso|arm|hand)\\b/.test(String(layer.description || "").toLowerCase())));
+        (humanRequested && /\b(chef|person|human|protagonist|host|cook|head|torso|arm|hand)\b/.test(String(layer.description || "").toLowerCase())));
       if (humanRequested && !characterLayers.length) {
         return "La toma " + (index + 1) + " describe una persona, pero no incluye capas anatómicas identificables.";
       }
@@ -574,7 +574,7 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
         const headBounds = headLayer && getVectorPathBounds(headLayer.path_d);
         if (headBounds) for (const layer of shot.layers) {
           if (clean(layer.character_id, 80) === clean(headLayer.character_id, 80)) continue;
-          const role = String(layer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+          const role = String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
           if (!["tool", "utensil", "appliance", "ingredient", "prop", "environment"].includes(role)) continue;
           const bounds = getVectorPathBounds(layer.path_d);
           if (!bounds) continue;
