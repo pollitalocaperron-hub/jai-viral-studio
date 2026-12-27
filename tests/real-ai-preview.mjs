@@ -63,7 +63,7 @@ if (process.env.JAI_WORKER_API_URL) {
   const workerResponse = await fetch(process.env.JAI_WORKER_API_URL.replace(/\/+$/, "") + "/api/direct-scenes", {
     method: "POST",
     headers: { "content-type": "application/json", "origin": "https://pollitalocaperron-hub.github.io" },
-    body: JSON.stringify({ topic, script: narration, story, retention_map: [], style_profile_id: "cinematic-cartoon-story" }),
+    body: JSON.stringify({ topic, script: narration, story, retention_map: [], style_profile_id: "cinematic-cartoon-story", provider_preference: "gemini" }),
     signal: AbortSignal.timeout(65000)
   });
   responseStatus = workerResponse.status;
@@ -73,7 +73,7 @@ if (process.env.JAI_WORKER_API_URL) {
   const response = apiResponse();
   await directScenesHandler({
     method: "POST", headers: {},
-    body: { topic, script: narration, story, retention_map: [], style_profile_id: "cinematic-cartoon-story" }
+    body: { topic, script: narration, story, retention_map: [], style_profile_id: "cinematic-cartoon-story", provider_preference: "gemini" }
   }, response);
   responseStatus = response.statusCode;
   data = response.body || {};
