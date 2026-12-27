@@ -311,7 +311,7 @@ function alignSingleShotScenesToStoryboard(shots, story) {
 }
 function isDetailedVectorPath(path) {
   const value = String(path || "").trim();
-  return value.length >= 120 && value.length <= 4000 && (value.match(/[CcQq]/g) || []).length >= 2 && /[Zz]$/.test(value);
+  return value.length >= 120 && value.length <= 4000 && ((value.match(/[CcQq]/g) || []).length >= 2 || (value.match(/[LlHhVv]/g) || []).length >= 6) && /[Zz]$/.test(value);
 }
 function buildGeometryRepairTargets(shots) {
   const representatives = new Map();
@@ -322,6 +322,8 @@ function buildGeometryRepairTargets(shots) {
   const duplicateScenes = new Map();
   for (const [sceneIndex, shot] of representatives) {
     for (const layer of Array.isArray(shot?.layers) ? shot.layers : []) {
+      const role = String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+      if (["environment", "context", "background"].includes(role)) continue;
       const id = String(layer.id), signature = String(layer.path_d || "").replace(/\s+/g, " ").trim();
       if (!duplicateScenes.has(id)) duplicateScenes.set(id, new Map());
       const groups = duplicateScenes.get(id);
@@ -342,7 +344,8 @@ function buildGeometryRepairTargets(shots) {
     const required = new Set();
     for (const layer of Array.isArray(shot?.layers) ? shot.layers : []) {
       const id = String(layer.id);
-      if (!isDetailedVectorPath(layer.path_d) || duplicateScenes.get(id)?.duplicateSceneIndexes?.has(sceneIndex)) required.add(id);
+      const role = String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+      if (!["environment", "context", "background"].includes(role) && (!isDetailedVectorPath(layer.path_d) || duplicateScenes.get(id)?.duplicateSceneIndexes?.has(sceneIndex))) required.add(id);
     }
     if (!required.size) return null;
     return {
