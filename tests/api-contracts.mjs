@@ -342,7 +342,9 @@ try {
       const target=String(url), payload=JSON.parse(options.body||"{}");
       if(target.includes("api.groq.com")){
         assert.match(payload.messages?.[1]?.content||"",/una o dos tomas visuales por escena/);
-        assert.match(payload.messages?.[1]?.content||"",/exactamente seis capas independientes/);\n        assert.match(payload.messages?.[1]?.content||"",/NO fuerces chef, cabeza, torso ni brazos/);\n        assert.match(payload.messages?.[1]?.content||"",/Las seis capas representan componentes visuales distintos/);
+        assert.match(payload.messages?.[1]?.content||"",/exactamente seis capas independientes/);
+        assert.match(payload.messages?.[1]?.content||"",/NO fuerces chef, cabeza, torso ni brazos/);
+        assert.match(payload.messages?.[1]?.content||"",/Las seis capas representan componentes visuales distintos/);
         return response({choices:[{message:{content:JSON.stringify({shots:providerShots})}}]});
       }
       if(target.includes("generativelanguage.googleapis.com")){
