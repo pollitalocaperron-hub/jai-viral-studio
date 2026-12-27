@@ -947,11 +947,19 @@ export default async function handler(req, res) {
               const role = String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
               const isMainSubject = ["subject", "main_subject", "primary_subject"].includes(role);
               const isCharacterPart = role === "character" && layer.character_id && layer.part_id && ["head", "arm"].includes(String(layer.id));
-              const semanticRoleProfile = ["detail", "evidence"].includes(role)
-                ? layerProfiles.detail
-                : ["prop", "object", "tool", "utensil", "ingredient", "appliance", "appliance_component"].includes(role)
-                  ? { ...layerProfiles.prop, role: null }
-                  : null;
+              const currentBounds = getVectorPathBounds(layer.path_d);
+              const currentCenterX = currentBounds ? Math.min(640, Math.max(80, (currentBounds.minX + currentBounds.maxX) / 2)) : 360;
+              const currentCenterY = currentBounds ? Math.min(1200, Math.max(80, (currentBounds.minY + currentBounds.maxY) / 2)) : 640;
+              const tinyEffect = role === "effect" && currentBounds &&
+                (currentBounds.width < 12 || currentBounds.height < 12 || currentBounds.areaRatio < 0.00015);
+              const semanticRoleProfile = tinyEffect
+                ? { role: null, options: { targetAreaRatio: 0.0003, minAreaRatio: 0.00015, maxAreaRatio: 0.08,
+                    maxWidth: 120, maxHeight: 120, centerX: currentCenterX, centerY: currentCenterY, minWidth: 12, minHeight: 12 } }
+                : ["detail", "evidence"].includes(role)
+                  ? layerProfiles.detail
+                  : ["prop", "object", "tool", "utensil", "ingredient", "appliance", "appliance_component"].includes(role)
+                    ? { ...layerProfiles.prop, role: null }
+                    : null;
               const profile = isMainSubject ? layerProfiles.subject : isCharacterPart ? {
                 role: "character", options: String(layer.id) === "head"
                   ? { targetAreaRatio: 0.045, minAreaRatio: 0.001, maxAreaRatio: 0.18, maxWidth: 260, maxHeight: 280, centerX: 360, centerY: 340 }
@@ -961,15 +969,16 @@ export default async function handler(req, res) {
                 (layer.id === "detail" && ["detail", "evidence", "effect"].includes(role)) ||
                 (layer.id === "prop" && ["prop", "object", "tool", "utensil", "ingredient", "appliance", "appliance_component"].includes(role))
               ) ? layerProfiles[layer.id] : null);
-              const currentBounds = getVectorPathBounds(layer.path_d);
               const outsidePortrait = currentBounds && (currentBounds.minX < -72 || currentBounds.maxX > 792 || currentBounds.minY < -128 || currentBounds.maxY > 1408);
               if (!profile && !outsidePortrait) continue;
               if (profile?.role && !isMainSubject && !isCharacterPart && layer.role !== profile.role) layer.role = profile.role;
-              const fitOptions = profile?.options || {
-                targetAreaRatio: Math.min(0.55, Math.max(0.005, currentBounds?.areaRatio || 0.08)),
-                minAreaRatio: 0.0005, maxAreaRatio: 0.78, maxWidth: 640, maxHeight: 1080,
-                centerX: 360, centerY: 640, minWidth: 12, minHeight: 12
-              };
+              const fitOptions = profile?.options
+                ? semanticRoleProfile ? { ...profile.options, centerX: currentCenterX, centerY: currentCenterY } : profile.options
+                : {
+                    targetAreaRatio: Math.min(0.55, Math.max(0.005, currentBounds?.areaRatio || 0.08)),
+                    minAreaRatio: 0.0005, maxAreaRatio: 0.78, maxWidth: 640, maxHeight: 1080,
+                    centerX: 360, centerY: 640, minWidth: 12, minHeight: 12
+                  };
               layer.path_d = fitVectorPathToPortrait(layer.path_d, fitOptions);
               const fittedBounds = getVectorPathBounds(layer.path_d);
               if (fittedBounds) { layer.pivot_x = (fittedBounds.minX + fittedBounds.maxX) / 2; layer.pivot_y = (fittedBounds.minY + fittedBounds.maxY) / 2; }
