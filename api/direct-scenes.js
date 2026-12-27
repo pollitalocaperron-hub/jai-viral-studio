@@ -973,6 +973,7 @@ export default async function handler(req, res) {
   }));
   if (parsed && !reusableShotPlan) {
     alignSingleShotScenesToStoryboard(parsed.shots, story);
+    ensureDistinctSceneMotionTargets(parsed.shots);
     applyMinimumVisibleActionMotion(parsed.shots);
   }
   let validationError = parsed ? validateShots(parsed?.shots, story) : "El director no devolvió JSON válido. Metadatos Gemini: " + JSON.stringify(geminiResponseMeta);
