@@ -403,7 +403,7 @@ try {
   // La producción visual debe usar las capas vectoriales validadas del director, no fotos externas.
   const directedVectorAudit = await page.evaluate(() => currentShotPlan.map(shot => {
     const layers = Array.isArray(shot.layers) ? shot.layers : [];
-    const roleOf = layer => String(layer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+    const roleOf = layer => String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
     const functionalLayers = layers.filter(layer => !["environment","context","background"].includes(roleOf(layer)));
     const detailedLayers = functionalLayers.filter(layer => {
       const role = roleOf(layer), path = String(layer.path_d || "");
