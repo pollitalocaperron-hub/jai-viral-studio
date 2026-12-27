@@ -378,7 +378,7 @@ try {
         const offset = ["detail", "prop"].includes(layer.id) ? Number(shot.scene_index) * 3 : 0;
         const shiftPath = value => offset ? value.replace(/-?\d+(?:\.\d+)?/g, number => String(Number(number) + offset)) : value;
         const pathMarkup = layer.id === "context"
-          ? `<svg><rect x="100" y="900" width="520" height="100" fill="#D8E1E8" stroke="#25364A" stroke-width="6"/></svg>`
+          ? `<svg><path d="M 100 950 L 620 950 L 620 1100 L 100 1100 Z" fill="#D8E1E8" stroke="#25364A" stroke-width="6"/></svg>`
           : layer.id === "detail"
             ? `<svg><path d="${shiftPath("M 250 500 C 270 470 300 465 325 485 C 350 505 350 545 335 575 C 320 605 280 610 255 590 C 230 570 230 530 250 500 Z M 270 540 C 285 525 305 525 318 540 C 330 555 315 570 300 570 C 285 570 265 555 270 540 Z")}" fill="#E9D16C" stroke="#25364A" stroke-width="5"/></svg>`
             : layer.id === "prop"
