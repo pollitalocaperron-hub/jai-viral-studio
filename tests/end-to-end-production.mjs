@@ -458,9 +458,10 @@ try {
     const context=canvas.getContext("2d",{willReadFrequently:true});context.drawImage(image,0,0);
     const data=context.getImageData(0,0,canvas.width,canvas.height).data;let opaque=0,transparent=0;
     for(let i=3;i<data.length;i+=4){if(data[i]>0)opaque++;else transparent++;}
-    return {type:link.href.slice(5,link.href.indexOf(";")),width:image.naturalWidth,height:image.naturalHeight,opaque,transparent};
+    return {type:link.href.slice(5,link.href.indexOf(";")),width:image.naturalWidth,height:image.naturalHeight,opaque,transparent,role:link.dataset.role,transparentRequired:link.dataset.transparentRequired==="true"};
   })));
-  assert.ok(pngAudit.every(item=>item.type==="image/png"&&item.width===720&&item.height===1280&&item.opaque>0&&item.transparent>0),"Every PNG must decode at 720×1280 with visible pixels and preserved alpha.");
+  assert.ok(pngAudit.every(item=>item.type==="image/png"&&item.width===720&&item.height===1280&&item.opaque>0&&(!item.transparentRequired||item.transparent>0)),"Every semantic PNG must decode at 720×1280 with visible pixels; foreground parts preserve alpha while full-frame environments may be opaque.");
+  assert.ok(pngAudit.some(item=>["environment","context","background","backdrop"].includes(item.role)&&!item.transparentRequired),"The layer bank must preserve full-frame environment layers without falsely requiring transparent pixels.");
   assert.equal(await page.evaluate(()=>collectJaiSoundEvents(timelineState.items).length),8,"The directed timeline must schedule both physical action cues for each of four real scenes.");
   const soundOffsetAudit=await page.evaluate(()=>{
     const base=collectJaiSoundEvents(timelineState.items),shifted=collectJaiSoundEvents(timelineState.items,1.25);
