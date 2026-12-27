@@ -64,6 +64,9 @@ assert.match(renderer, /delta>=48/, "The browser must reject motion that does no
 assert.match(direct, /Evita placeholders y formas geométricas básicas/);
 assert.match(direct, /Las seis capas representan componentes visuales distintos/);
 assert.match(direct, /Cada ruta debe ser una silueta reconocible y funcional/);
+assert.match(direct, /const isNonObjectRole = \["environment", "context", "background"\]\.includes\(role\)/, "Undersized character parts must be included in Gemini geometry repair rather than silently excluded.");
+assert.match(direct, /Las piezas articuladas de personaje también deben superar el área visible mínima de 0\.001 del lienzo/);
+
 assert.match(renderer, /minLength=effect\?20:60/);
 assert.match(renderer, /distinctSceneGeometry/);
 assert.match(renderer, /flipAngle=p\*Math\.PI/, "The patty must visibly flip during the turning scene.");
