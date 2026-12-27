@@ -373,6 +373,26 @@ try {
     assert.equal(res.body.vector_preview_ready, true, "Validated independent vector layers and transforms must be renderable as a vector preview");
     assert.equal(res.body.animation_ready, false, "Vector layer transforms must not be advertised as cinematic animation readiness");
 
+    // An explicit Gemini-only preview must skip Groq entirely when its free quota is exhausted.
+    {
+      const calls = [];
+      globalThis.fetch = async (url, options = {}) => {
+        calls.push(String(url));
+        assert.ok(String(url).includes("generativelanguage.googleapis.com"), "Gemini preference must not probe Groq.");
+        const prompt = JSON.parse(options.body || "{}").contents?.[0]?.parts?.[0]?.text || "";
+        assert.match(prompt, /Storyboard compacto aprobado/);
+        return response({ candidates: [{ content: { parts: [{ text: JSON.stringify({ shots: makeValidDirectorShots(story) }) }] } }] });
+      };
+      const preferred = mockResponse();
+      await directScenesHandler({ method: "POST", body: {
+        topic: "Proceso de prueba", script: "Una narración breve.", story, retention_map: [], provider_preference: "gemini"
+      } }, preferred);
+      assert.equal(preferred.statusCode, 200, JSON.stringify(preferred.body));
+      assert.equal(preferred.body.provider, "Gemini 3.5 Flash-Lite");
+      assert.equal(preferred.body.fallback_mode, false);
+      assert.equal(calls.length, 1);
+    }
+
     // Gemini Vision feedback must force a focused Gemini repair, preserve shot identity,
     // and never fall back to generic local geometry when its free quota is unavailable.
     {
