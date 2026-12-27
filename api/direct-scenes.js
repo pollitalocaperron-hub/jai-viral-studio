@@ -197,7 +197,9 @@ function applyMinimumVisibleActionMotion(shots) {
       const current = Number(value) || 0;
       return Math.max(-360, Math.min(360, current + (current >= 328 ? -32 : current <= -328 ? 32 : current >= 0 ? 32 : -32)));
     };
-    const candidates = [{ x: shift(from.x) }, { y: shift(from.y) }, { rotation: rotate(from.rotation) }];
+    const candidates = String(step.target_id) === "arm"
+      ? [{ y: shift(from.y) }, { rotation: rotate(from.rotation) }, { x: shift(from.x) }]
+      : [{ x: shift(from.x) }, { y: shift(from.y) }, { rotation: rotate(from.rotation) }];
     const to = { ...originalTo };
     const visibleCandidate = candidates.find(change => {
       const candidate = { ...to, ...change };
