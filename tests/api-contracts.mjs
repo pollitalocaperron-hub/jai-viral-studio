@@ -461,7 +461,7 @@ try {
         }
         if (target.includes("generativelanguage.googleapis.com")) {
           const repairPrompt = JSON.parse(options.body || "{}").contents?.[0]?.parts?.[0]?.text || "";
-          assert.match(repairPrompt, /detail y prop deben ser geométricamente distintas entre escenas/);
+          assert.match(repairPrompt, /No reutilices una silueta de objeto para representar otro objeto distinto/);
           const repairs = validShots.map((shot, shotIndex) => ({
             shot_index: shotIndex,
             shot_id: shot.shot_id,
