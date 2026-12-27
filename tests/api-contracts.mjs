@@ -21,11 +21,11 @@ assert.match(frontendSource, /status:"revise",score:null,reason:"Revisión estru
 assert.match(frontendSource, /Requiere inspección humana/, "Local preflight must explicitly require human review.");
 assert.match(frontendSource, /localResults\.length/, "Provider failure must report the locally inspected shot count.");
 assert.match(frontendSource, /sin consumir otro proveedor/, "Local fallback must not call a second AI provider.");
-assert.match(frontendSource, /async function repairRejectedVisualShots\\(feedback\\)/, "Visual inspection defects must be sent back to the scene director.");
+assert.match(frontendSource, /async function repairRejectedVisualShots\(feedback\)/, "Visual inspection defects must be sent back to the scene director.");
 assert.match(frontendSource, /layer_manifest:/, "Every audited frame must carry its exact vector-layer manifest.");
 assert.match(frontendSource, /MAX_REPAIR_ROUNDS=2/, "Visual correction must be bounded to protect free provider quotas.");
 assert.match(frontendSource, /Rondas de reparación aplicadas:/, "The visual audit must report actual completed repair rounds.");
-assert.match(frontendSource, /targetIds\\.some\\(id=>before\\.layers\\.find\\(layer=>layer\\.id===id\\)\\?\\.path_d!==after\\.layers\\.find\\(layer=>layer\\.id===id\\)\\?\\.path_d\\)/, "A repair is accepted only when the specifically flagged layer geometry changes.");
+assert.match(frontendSource, /targetIds\.some\(id=>before\.layers\.find\(layer=>layer\.id===id\)\?\.path_d!==after\.layers\.find\(layer=>layer\.id===id\)\?\.path_d\)/, "A repair is accepted only when the specifically flagged layer geometry changes.");
 assert.match(frontendSource, /Composición vectorial J\.A\.I\. lista/, "The UI must identify director-authored vector scene compositions as the primary visual assets.");
 assert.match(frontendSource, /Sin sustitución fotográfica de Openverse/, "Scene production must use the director layers instead of external stock photographs.");
 assert.match(frontendSource, /const hasDirectedVector=shot=>/, "The render gate must require validated director-authored vector layers for every shot.");
