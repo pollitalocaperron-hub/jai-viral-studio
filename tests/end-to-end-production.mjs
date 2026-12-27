@@ -401,14 +401,35 @@ try {
   assert.equal(repeatedPlaceholderPixels,0,"Repeated PALABRA placeholders must never be painted as titles or subtitles.");
   assert.equal(counters.directScenes, 1, "Visual production must automatically request and validate the directed shot plan");
   // La producción visual debe usar las capas vectoriales validadas del director, no fotos externas.
-  const directedVectorAudit = await page.evaluate(() => currentShotPlan.map(shot => ({
-    shot_id: shot.shot_id,
-    layer_count: shot.layers?.length || 0,
-    detailed_layers: (shot.layers || []).filter(layer => ["subject","head","arm","detail","prop"].includes(layer.id) && layer.path_d?.length >= 180).length,
-    animation_steps: shot.animation_steps?.length || 0
-  })));
+  const directedVectorAudit = await page.evaluate(() => currentShotPlan.map(shot => {
+    const layers = Array.isArray(shot.layers) ? shot.layers : [];
+    const roleOf = layer => String(layer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+    const functionalLayers = layers.filter(layer => !["environment","context","background"].includes(roleOf(layer)));
+    const detailedLayers = functionalLayers.filter(layer => {
+      const role = roleOf(layer), path = String(layer.path_d || "");
+      const curves = (path.match(/[CcQq]/g) || []).length;
+      const lines = (path.match(/[LlHhVv]/g) || []).length;
+      const effect = role === "effect";
+      return path.length >= (effect ? 20 : 60) && (curves >= (effect ? 1 : 2) || lines >= (effect ? 4 : 6));
+    });
+    const steps = Array.isArray(shot.animation_steps) ? shot.animation_steps : [];
+    return {
+      shot_id: shot.shot_id,
+      layer_count: layers.length,
+      functional_layers: functionalLayers.length,
+      detailed_layers: detailedLayers.length,
+      subject_layers: layers.filter(layer => ["subject","main_subject","primary_subject"].includes(roleOf(layer))).length,
+      animation_steps: steps.length,
+      distinct_animation_targets: new Set(steps.map(step => String(step.target_id || ""))).size,
+      described_actions: steps.filter(step => typeof step.action === "string" && step.action.trim().length > 0).length
+    };
+  }));
   assert.equal(directedVectorAudit.length, realScenePlan ? realScenePlan.shots.length : 8);
-  assert.ok(directedVectorAudit.every(item => item.layer_count >= 6 && item.detailed_layers === 5 && item.animation_steps >= 2), "Every shot must contain curved organic base parts and visible motion.");
+  assert.ok(directedVectorAudit.every(item =>
+    item.layer_count === 6 && item.functional_layers >= 4 && item.detailed_layers === item.functional_layers &&
+    item.subject_layers === 1 && item.animation_steps >= 2 &&
+    item.distinct_animation_targets >= 2 && item.described_actions === item.animation_steps
+  ), "Every shot must contain six semantic layers, a dominant subject, detailed functional geometry and two described physical actions.");
   assert.ok(await page.evaluate(() => typeof paintChefSceneEnhancements === "function"), "Culinary scenes must render the detailed chef, kitchen, cookware, food and utensil illustration layers.");
   assert.equal(counters.assetSearch, 0, "The directed-scene pipeline must not substitute Openverse photos for authored scene layers.");
   assert.equal(await page.locator("#timelineTracks .scene").count(), realScenePlan ? realScenePlan.shots.length : 8, "The editable timeline must contain one full-duration shot per real conceptual scene.");
@@ -423,7 +444,14 @@ try {
   assert.equal(counters.inspect, localPreflightCallsBefore, "Local visual preflight must not call Gemini or any other provider.");
   await page.locator("#exportCharacterLayers").click();
   const pngCount=await page.locator('#characterLayerExports a[data-png-validated="true"]').count();
-  assert.equal(pngCount,realScenePlan ? 15 : 27,"The PNG exporter must create three shared character parts plus three scene layers per shot.");
+  const expectedPngCount = realScenePlan
+    ? new Set(realScenePlan.shots.flatMap((shot, shotIndex) => (shot.layers || []).map((layer, layerIndex) =>
+        layer.character_id && layer.part_id
+          ? String(layer.character_id) + ":" + String(layer.part_id)
+          : String(shot.shot_id || shotIndex) + ":" + String(layer.id || layerIndex)
+      ))).size
+    : 27;
+  assert.equal(pngCount,expectedPngCount,"The PNG exporter must create one verified transparent PNG per unique semantic layer or reusable articulated part.");
   const pngAudit=await page.locator('#characterLayerExports a[data-png-validated="true"]').evaluateAll(async links=>Promise.all(links.map(async link=>{
     const image=new Image();image.src=link.href;await image.decode();
     const canvas=document.createElement("canvas");canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
@@ -579,7 +607,7 @@ try {
       const prior=motionFrames[index].bytes;
       return prior.reduce((sum,value,pixel)=>sum+Math.abs(value-frame.bytes[pixel]),0)/prior.length;
     });
-    assert.ok(differences.every(value=>value>0.25),"The final MP4 must preserve visible frame-to-frame character/prop movement, not only a static image.");
+    assert.ok(differences.every(value=>value>0.25),"The final MP4 must preserve visible frame-to-frame semantic subject, ingredient and tool movement, not only a static image.");
     const visionImages=[];
     for(let sceneIndex=0;sceneIndex<4;sceneIndex++){
       const time=6+sceneIndex*9, framePath=path.join(root,"artifacts","jai-final-scene-"+(sceneIndex+1)+".jpg");
@@ -598,7 +626,7 @@ try {
     assert.equal(visionData.results?.length,4,"Gemini Vision must inspect one frame from each conceptual scene.");
     assert.ok(visionData.results.every(item=>item.status==="pass"&&Number(item.score)>=80&&(item.issues||[]).length===0),"Every final MP4 scene must pass independent Gemini Vision inspection: "+JSON.stringify(visionData.results));
     fs.writeFileSync(path.join(root,"artifacts","jai-final-mp4-vision-report.json"),JSON.stringify({model:visionData.model,results:visionData.results,motionFrames:motionFrames.map(({bytes,...rest})=>rest),frameDifferences:differences},null,2));
-    console.log("PASS real Groq-directed character animation exported to MP4; FFmpeg verified visible motion and Gemini Vision approved all four final scenes.");
+    console.log("PASS real Groq-directed semantic scenes exported to MP4; FFmpeg verified visible motion and Gemini Vision approved all four final scenes.");
   }
   // Exercise the app-integrated orchestrator and durable resume after a simulated QA rejection.
   const autoScrollTransitions = await page.evaluate(() => {
