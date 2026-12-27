@@ -136,6 +136,7 @@ for (let sceneIndex = 0; sceneIndex < story.length; sceneIndex++) {
     }
     for (const step of shot.animation_steps || []) {
       if (!layers.has(String(step.target_id))) throw new Error("Every physical action must target one of the six scene layers.");
+      if (typeof step.action !== "string" || step.action.trim().length < 8) throw new Error("Every physical animation step must include a meaningful action description.");
       const from = step.from_transform || {}, to = step.to_transform || {};
       const delta = Math.max(Math.abs(Number(to.x) - Number(from.x)), Math.abs(Number(to.y) - Number(from.y)),
         Math.abs(Number(to.rotation) - Number(from.rotation)) * 1.5, Math.abs(Number(to.scale) - Number(from.scale)) * 100);
