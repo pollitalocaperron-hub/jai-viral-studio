@@ -365,6 +365,20 @@ function buildGeometryRepairTargets(shots) {
     const sceneIndex = Number(shot?.scene_index);
     if (!representatives.has(sceneIndex)) representatives.set(sceneIndex, shot);
   }
+  const duplicateLayersByShot = new Map();
+  for (let shotIndex = 0; shotIndex < (Array.isArray(shots) ? shots.length : 0); shotIndex++) {
+    const shot = shots[shotIndex], signatures = new Map();
+    for (const layer of Array.isArray(shot?.layers) ? shot.layers : []) {
+      const role = String(layer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+      if (["environment", "context", "background", "subject", "main_subject", "primary_subject", "character", "character_part"].includes(role)) continue;
+      const signature = String(layer.path_d || "").replace(/\\s+/g, " ").trim();
+      if (!signatures.has(signature)) signatures.set(signature, []);
+      signatures.get(signature).push(String(layer.id));
+    }
+    const duplicates = new Set();
+    for (const ids of signatures.values()) if (ids.length > 1) for (const id of ids) duplicates.add(id);
+    if (duplicates.size) duplicateLayersByShot.set(shotIndex, duplicates);
+  }
   const duplicateScenes = new Map();
   for (const [sceneIndex, shot] of representatives) {
     for (const layer of Array.isArray(shot?.layers) ? shot.layers : []) {
@@ -393,7 +407,8 @@ function buildGeometryRepairTargets(shots) {
       const role = String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
       const isNonObjectRole = ["environment", "context", "background", "character", "character_part"].includes(role);
       const isReusableRole = ["subject", "main_subject", "primary_subject"].includes(role);
-      if (!isNonObjectRole && (!isDetailedVectorPath(layer.path_d, role) || (!isReusableRole && duplicateScenes.get(id)?.duplicateSceneIndexes?.has(sceneIndex)))) required.add(id);
+      const duplicatedInsideShot = duplicateLayersByShot.get(shotIndex)?.has(id) || false;
+      if (!isNonObjectRole && (!isDetailedVectorPath(layer.path_d, role) || duplicatedInsideShot || (!isReusableRole && duplicateScenes.get(id)?.duplicateSceneIndexes?.has(sceneIndex)))) required.add(id);
     }
     if (!required.size) return null;
     return {
