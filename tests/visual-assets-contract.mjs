@@ -42,6 +42,13 @@ assert.match(direct, /SEGURIDAD DE COMPOSICIÓN Y ANATOMÍA/);
 assert.match(direct, /Ninguna herramienta, sartén, encimera, mango, brazo, vapor, texto ni objeto de primer plano puede cruzar ojos, nariz, boca o gorro/);
 assert.match(direct, /SEPARACIÓN DE CAPAS/);
 assert.match(direct, /MOVIMIENTO CON SENTIDO/);
+assert.match(direct, /CONTROL DE PROPORCIONES Y LEGIBILIDAD/);
+assert.match(direct, /ANATOMÍA SI HAY PERSONAJE/);
+assert.match(direct, /fusiona cabeza y torso/);
+assert.match(direct, /invade la zona de cabeza\/cara/);
+assert.match(direct, /bounds\.areaRatio < 0\.004/);
+assert.match(direct, /bounds\.areaRatio < 0\.0025/);
+
 
 assert.match(direct, /zero-opacity transforms silently erased real actions/);
 
