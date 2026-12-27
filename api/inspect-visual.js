@@ -119,7 +119,7 @@ Aprueba solo si la imagen comunica correctamente la escena. Si falta evidencia o
       }) : [];
       return {
         scene_index: index,
-        status,
+        status: layerFeedback.length ? "revise" : status,
         score,
         reason: (reason || "No se pudo justificar la evaluación.").slice(0, 500),
         issues,
