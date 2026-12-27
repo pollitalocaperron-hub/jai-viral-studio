@@ -368,6 +368,45 @@ try {
     assert.equal(res.body.vector_preview_ready, true, "Validated independent vector layers and transforms must be renderable as a vector preview");
     assert.equal(res.body.animation_ready, false, "Vector layer transforms must not be advertised as cinematic animation readiness");
 
+    // Gemini Vision feedback must force a focused Gemini repair, preserve shot identity,
+    // and never fall back to generic local geometry when its free quota is unavailable.
+    {
+      const previousShots = makeValidDirectorShots(story);
+      const revisedShots = structuredClone(previousShots);
+      const oldPath = revisedShots[0].layers.find(layer => layer.id === "prop").path_d;
+      revisedShots[0].layers.find(layer => layer.id === "prop").path_d =
+        oldPath.replace(/-?\\d+(?:\\.\\d+)?/g, value => String(Number(value) + 8));
+      const calls = [];
+      globalThis.fetch = async (url, options = {}) => {
+        calls.push(String(url));
+        if (!String(url).includes("generativelanguage.googleapis.com")) throw new Error("Visual repair must use Gemini directly, not retry Groq.");
+        const prompt = JSON.parse(options.body || "{}").contents?.[0]?.parts?.[0]?.text || "";
+        assert.match(prompt, /REPARACIÓN VISUAL DIRIGIDA POR GEMINI VISION/);
+        assert.match(prompt, /"layer_id":"prop"/);
+        assert.match(prompt, /Mueve el utensilio al lateral/);
+        return response({ candidates: [{ content: { parts: [{ text: JSON.stringify({ shots: revisedShots }) }] } }] });
+      };
+      const repairResponse = mockResponse();
+      await directScenesHandler({ method: "POST", body: {
+        topic: "Proceso de prueba", script: "Una narración breve.", story, retention_map: [],
+        previous_shots: previousShots,
+        repair_feedback: [{
+          shot_id: previousShots[0].shot_id, scene_index: 0,
+          reason: "El utensilio tapa el ingrediente.",
+          issues: ["El utensilio tapa el ingrediente."],
+          layer_feedback: [{ layer_id: "prop", reason: "Tapa el ingrediente", repair_instruction: "Mueve el utensilio al lateral y deja visible el ingrediente." }]
+        }]
+      } }, repairResponse);
+      assert.equal(repairResponse.statusCode, 200, JSON.stringify(repairResponse.body));
+      assert.equal(calls.length, 1);
+      assert.ok(calls[0].includes("generativelanguage.googleapis.com"));
+      assert.equal(repairResponse.body.repair_mode, true);
+      assert.deepEqual(repairResponse.body.repair_feedback_applied, [previousShots[0].shot_id]);
+      assert.equal(repairResponse.body.shots[0].shot_id, previousShots[0].shot_id);
+      assert.notEqual(repairResponse.body.shots[0].layers.find(layer => layer.id === "prop").path_d, oldPath,
+        "The affected layer geometry must actually change after visual feedback.");
+    }
+
     const oneShotPerScene = shots.filter((shot, index) => index % 5 === 0).map(shot => ({
       ...shot, start_seconds: 0, end_seconds: 4.5, animation_steps: undefined,
       m: {
@@ -1123,7 +1162,7 @@ try {
             text: JSON.stringify({
               results: [
                 { scene_index: 0, status: "pass", score: 96, reason: "El sujeto y la acción coinciden con la escena.", issues: [] },
-                { scene_index: 1, status: "pass", score: 98, reason: "La imagen es nítida pero incluye un objeto ajeno.", issues: ["Objeto ajeno al tema"] }
+                { scene_index: 1, status: "pass", score: 98, reason: "La imagen es nítida pero incluye un objeto ajeno.", issues: ["Objeto ajeno al tema"], layer_feedback: [{ layer_id: "unknown-layer", reason: "Objeto fuera de lugar", repair_instruction: "Retira el objeto ajeno." }, { layer_id: "prop", reason: "El utensilio tapa el ingrediente", repair_instruction: "Mueve el utensilio al lateral y deja visible el ingrediente." }] }
               ]
             })
           }]
@@ -1133,11 +1172,18 @@ try {
     const res = mockResponse();
     await inspectVisualHandler({
       method: "POST",
-      body: { images: [{ image_base64: "AQID" }, { image_base64: "BAUG" }] }
+      body: { images: [
+        { image_base64: "AQID", shot_id: "shot-0", layer_manifest: [{ id: "subject", role: "subject", description: "Ingrediente" }] },
+        { image_base64: "BAUG", shot_id: "shot-1", layer_manifest: [{ id: "prop", role: "tool", description: "Espátula" }] }
+      ] }
     }, res);
     assert.equal(res.statusCode, 200);
     assert.equal(res.body.results[0].status, "pass");
     assert.equal(res.body.results[1].status, "revise");
+    assert.deepEqual(res.body.results[1].layer_feedback, [{
+      layer_id: "prop", reason: "El utensilio tapa el ingrediente",
+      repair_instruction: "Mueve el utensilio al lateral y deja visible el ingrediente."
+    }], "Vision feedback must be tied only to layer IDs present in the corresponding shot manifest.");
   }
 
   // Duplicate scene indexes must never be accepted as a complete visual audit.
