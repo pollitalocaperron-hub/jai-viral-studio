@@ -55,7 +55,7 @@ assert.match(renderer, /distinctSceneGeometry/);
 assert.match(renderer, /flipAngle=p\*Math\.PI/, "The patty must visibly flip during the turning scene.");
 assert.match(renderer, /fall=\(p\*155\+i\*19\)%155/, "Seasoning particles must travel through the frame.");
 assert.match(renderer, /translate\(\(1-p\)\*95,0\)/, "Cheese must slide onto the burger during assembly.");
-assert.match(direct, /path.length < 120/);
+assert.match(direct, /path.length < 80/);
 
 assert.ok(direct.includes("path.match(/[CcQq]/g)"));
 assert.match(direct, /shot\.layers\.length !== 6/, "The director contract requires exactly six semantic vector layers");
