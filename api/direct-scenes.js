@@ -356,7 +356,10 @@ function isDetailedVectorPath(path, role = "") {
   const value = String(path || "").trim();
   const effect = String(role || "").trim().toLowerCase() === "effect";
   const minLength = effect ? 20 : 60, minCurves = effect ? 1 : 2, minLines = effect ? 4 : 6;
-  return value.length >= minLength && value.length <= 4000 &&
+  const bounds = getVectorPathBounds(value);
+  const minimumVisibleArea = effect ? 0.00015 : 0.001;
+  const visibleGeometry = !!bounds && bounds.width >= 12 && bounds.height >= 12 && bounds.areaRatio >= minimumVisibleArea;
+  return value.length >= minLength && value.length <= 4000 && visibleGeometry &&
     ((value.match(/[CcQq]/g) || []).length >= minCurves || (value.match(/[LlHhVv]/g) || []).length >= minLines) && /[Zz]$/.test(value);
 }
 function buildGeometryRepairTargets(shots) {
