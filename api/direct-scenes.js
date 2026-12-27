@@ -1080,22 +1080,62 @@ export default async function handler(req, res) {
           totalTokenCount: data.usageMetadata?.totalTokenCount ?? null
         };
         output = data.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "";
-        const repair = parseGeometryRepairOutput(output);
-        const repairedLayerCount = mergeGeometryRepairPaths(parsed.shots, repair);
-        const requiredLayerCount = repairTargets.reduce((sum, target) => sum + target.layers.length, 0);
+        let repair = parseGeometryRepairOutput(output);
+        let repairedLayerCount = mergeGeometryRepairPaths(parsed.shots, repair);
+        let requiredLayerCount = repairTargets.reduce((sum, target) => sum + target.layers.length, 0);
+        const summarizeRepairTargets = targets => targets.map(target => ({
+          shot_index: target.shot_index,
+          layers: target.layers.map(layer => layer.id)
+        }));
+        const retryGeometryRepair = async (targets, reason) => {
+          if (!targets.length) return false;
+          const retryPrompt = [
+            "La reparación geométrica anterior no superó la validación. Repara TODAS las capas de esta lista; no omitas ninguna.",
+            "Error exacto de validación: " + String(reason || "geometría insuficiente").slice(0, 260),
+            "Devuelve SOLO JSON válido: {\"repairs\":[{\"shot_index\":0,\"shot_id\":\"shot_0_1\",\"scene_index\":0,\"layers\":[{\"id\":\"layer_tool\",\"path_d\":\"M ... Z\"}]}]}.",
+            "Cada ruta no ambiental debe medir al menos 60 caracteres y contener dos curvas C/Q o seis comandos L/H/V. Las rutas effect deben medir al menos 20 caracteres y contener una curva o cuatro comandos L/H/V. No repitas la ruta anterior ni uses triángulos, rectángulos o rombos como sustitutos de objetos reconocibles.",
+            "Herramientas: dibuja mango, unión y cabeza funcional con contorno propio. Ingredientes: contorno orgánico y detalles de textura. Detalles: silueta identificable y líneas internas. Conserva la posición original y usa coordenadas dentro de 0..720 por 0..1280.",
+            "Objetivos exactos: " + JSON.stringify(targets)
+          ].join("\n");
+          const retryResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
+            method: "POST",
+            headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
+            body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: retryPrompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.1, maxOutputTokens: 4500 } }),
+            signal: AbortSignal.timeout(45000)
+          });
+          const retryRaw = await retryResponse.text();
+          const retryData = parseProviderPayload(retryRaw, retryResponse, "Gemini");
+          geminiResponseMeta = {
+            finishReason: retryData.candidates?.[0]?.finishReason || null,
+            promptTokenCount: retryData.usageMetadata?.promptTokenCount ?? null,
+            candidatesTokenCount: retryData.usageMetadata?.candidatesTokenCount ?? null,
+            totalTokenCount: retryData.usageMetadata?.totalTokenCount ?? null,
+            repairRetry: true
+          };
+          const retryOutput = retryData.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "";
+          const retry = parseGeometryRepairOutput(retryOutput);
+          const updated = mergeGeometryRepairPaths(parsed.shots, retry);
+          const required = targets.reduce((sum, target) => sum + target.layers.length, 0);
+          if (!retry || updated < required) {
+            throw new Error("La segunda reparación geométrica quedó incompleta: repaired=" + updated + "/" + required +
+              ", targets=" + JSON.stringify(summarizeRepairTargets(targets)) + ", response=" + retryOutput.slice(0, 600));
+          }
+          output = retryOutput;
+          return true;
+        };
         if (!repair || repairedLayerCount < requiredLayerCount) {
-          const targetSummary = repairTargets.map(target => ({
-            shot_index: target.shot_index,
-            layers: target.layers.map(layer => layer.id)
-          }));
-          throw new Error("Gemini no devolvió todas las rutas SVG solicitadas para la reparación geométrica: repaired=" +
-            repairedLayerCount + "/" + requiredLayerCount + ", targets=" + JSON.stringify(targetSummary) +
-            ", response=" + String(output || "").slice(0, 700));
+          await retryGeometryRepair(repairTargets, "respuesta geométrica incompleta");
         }
         validationError = validateShots(parsed.shots, story);
         if (validationError) {
+          const remainingTargets = buildGeometryRepairTargets(parsed.shots);
+          if (remainingTargets.length) await retryGeometryRepair(remainingTargets, validationError);
+          validationError = validateShots(parsed.shots, story);
+        }
+        if (validationError) {
           if (/articulación sin padre válido|metadatos de personaje incompletos|rig.*inconsistente|target_id|IDs válidos|coincide exactamente/i.test(String(validationError))) failClosedValidation = true;
-          throw new Error(validationError);
+          throw new Error("La geometría sigue inválida después de la reparación dirigida: " + validationError +
+            "; respuesta=" + String(output || "").slice(0, 600));
         }
         directorOutputSummary = (Array.isArray(parsed.shots) ? parsed.shots : []).slice(0, 2).map(shot => ({
           shot_id: clean(shot?.shot_id, 80), scene_index: shot?.scene_index, start_seconds: shot?.start_seconds, end_seconds: shot?.end_seconds,
