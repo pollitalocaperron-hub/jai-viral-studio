@@ -1108,7 +1108,7 @@ export default async function handler(req, res) {
         const requestGeometryRepair = async (targets, attempt) => {
           const repairPrompt = [
             "Eres un ilustrador vectorial 2D profesional. Repara todas y solo las capas enumeradas.",
-            "Devuelve exclusivamente JSON válido: {\\"repairs\\":[{\\"shot_index\\":0,\\"shot_id\\":\\"ID\\",\\"scene_index\\":0,\\"layers\\":[{\\"id\\":\\"ID_EXACTO\\",\\"path_d\\":\\"M ... Z\\"}]}]}.",
+            "Devuelve únicamente un objeto JSON con una propiedad repairs; cada elemento debe incluir shot_index, shot_id, scene_index y layers, y cada capa debe incluir id y path_d.",
             "Incluye exactamente una ruta por cada ID solicitado, sin omitir ni inventar IDs. shot_index, shot_id y scene_index deben copiarse exactamente.",
             "Cada ruta debe ser una silueta reconocible y funcional según su descripción y rol, no un placeholder geométrico. Herramientas: mango, unión y cabeza; ingredientes: contorno orgánico y textura; efectos: trazos legibles.",
             "Rutas no ambientales: mínimo 60 caracteres, dos curvas C/Q o seis segmentos L/H/V. Efectos: mínimo 20 caracteres y una curva o tres segmentos. Cierra cada ruta con Z y conserva el área/posición semántica. Coordenadas en 0..720 x 0..1280.",
