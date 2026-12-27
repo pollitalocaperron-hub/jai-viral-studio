@@ -389,7 +389,7 @@ try {
         assert.match(prompt, /REPARACIÓN VISUAL DIRIGIDA POR GEMINI VISION/);
         assert.match(prompt, /"layer_id":"prop"/);
         assert.match(prompt, /Mueve el utensilio al lateral/);
-        return response({ candidates: [{ content: { parts: [{ text: JSON.stringify({ shots: revisedShots }) }] } }] });
+        return response({ candidates: [{ content: { parts: [{ text: JSON.stringify({ shots: [revisedShots[0]] }) }] } }] });
       };
       const repairResponse = mockResponse();
       await directScenesHandler({ method: "POST", body: {
@@ -407,7 +407,10 @@ try {
       assert.ok(calls[0].includes("generativelanguage.googleapis.com"));
       assert.equal(repairResponse.body.repair_mode, true);
       assert.deepEqual(repairResponse.body.repair_feedback_applied, [previousShots[0].shot_id]);
+      assert.equal(repairResponse.body.shots.length, previousShots.length, "The API must merge the repaired shot with untouched shots.");
       assert.equal(repairResponse.body.shots[0].shot_id, previousShots[0].shot_id);
+      assert.equal(repairResponse.body.shots[1].layers.find(layer => layer.id === "prop").path_d, previousShots[1].layers.find(layer => layer.id === "prop").path_d,
+        "Unflagged shots must remain byte-for-byte geometrically unchanged.");
       assert.notEqual(repairResponse.body.shots[0].layers.find(layer => layer.id === "prop").path_d, oldPath,
         "The affected layer geometry must actually change after visual feedback.");
     }
