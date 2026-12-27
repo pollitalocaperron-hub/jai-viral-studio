@@ -479,7 +479,7 @@ try {
       assert.equal(res.body.fallback_mode, false);
       assert.equal(res.body.shot_count, 4);
       assert.equal(res.body.geminiResponseMeta?.finishReason, "STOP", "Gemini repair completion metadata must be preserved.");
-      assert.equal(calls.length, 2, "Repeated scene geometry must be repaired by Gemini rather than accepted or replaced locally.");
+      assert.equal(calls.length, 5, "Repeated scene geometry must use one Groq direction request and four bounded Gemini shot-repair batches rather than one oversized repair.");
     }
 
     // A non-quota Groq outage must route to Gemini and accept a complete, validated real-format shot payload.
