@@ -1084,7 +1084,13 @@ export default async function handler(req, res) {
         const repairedLayerCount = mergeGeometryRepairPaths(parsed.shots, repair);
         const requiredLayerCount = repairTargets.reduce((sum, target) => sum + target.layers.length, 0);
         if (!repair || repairedLayerCount < requiredLayerCount) {
-          throw new Error("Gemini no devolvió todas las rutas SVG solicitadas para la reparación geométrica.");
+          const targetSummary = repairTargets.map(target => ({
+            shot_index: target.shot_index,
+            layers: target.layers.map(layer => layer.id)
+          }));
+          throw new Error("Gemini no devolvió todas las rutas SVG solicitadas para la reparación geométrica: repaired=" +
+            repairedLayerCount + "/" + requiredLayerCount + ", targets=" + JSON.stringify(targetSummary) +
+            ", response=" + String(output || "").slice(0, 700));
         }
         validationError = validateShots(parsed.shots, story);
         if (validationError) {
