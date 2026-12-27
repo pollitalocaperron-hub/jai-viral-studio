@@ -1322,6 +1322,29 @@ try {
     assert.equal(calls.length, 2);
   }
 
+  // Particle layers must use the effect geometry contract instead of being rejected as full-size props.
+  {
+    const story = makeValidPlan().story;
+    const effectShots = shots.map(shot => ({
+      ...shot,
+      layers: shot.layers.map(layer => layer.id === "detail" ? {
+        ...layer,
+        id: "spice_particles",
+        role: "detail",
+        description: "Fine spice particles floating above the hot pan",
+        path_d: "M 300 240 L 320 165 L 360 185 L 340 225 Z"
+      } : { ...layer })
+    }));
+    globalThis.fetch = async url => String(url).includes("api.groq.com")
+      ? response({ choices: [{ message: { content: JSON.stringify({ shots: effectShots }) }, finish_reason: "stop" }] })
+      : response({ candidates: [{ content: { parts: [{ text: JSON.stringify({ shots: effectShots }) }] } }] });
+    const res = mockResponse();
+    await directScenesHandler({ method: "POST", body: { topic: "Sazonar la carne", script: "Las especias caen sobre la carne caliente.", story, retention_map: [] } }, res);
+    assert.equal(res.statusCode, 200, JSON.stringify(res.body));
+    assert.equal(res.body.shots[0].layers.find(layer => layer.id === "spice_particles").role, "effect",
+      "Particle identifiers/descriptions must be semantically classified as effects.");
+  }
+
   console.log("PASS: editorial generation contract, chronology validation, narration validation/PCM response, and fail-closed visual audit contracts.");
 } finally {
   globalThis.fetch = originalFetch;
