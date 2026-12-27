@@ -47,7 +47,7 @@ assert.match(direct, /layer.character_id \?\? layer.c/);
 assert.match(direct, /debe animar físicamente al menos dos capas funcionales distintas/);
 assert.match(renderer, /sceneSpecificRoles=new Set/);
 assert.match(renderer, /delta>=48/, "The browser must reject motion that does not visibly change the character or prop.");
-assert.match(direct, /evita placeholders y formas geométricas básicas/);
+assert.match(direct, /Evita placeholders y formas geométricas básicas/);
 assert.match(direct, /Las seis capas representan componentes visuales distintos/);
 assert.match(direct, /Cada reparación debe representar el objeto/);
 assert.match(renderer, /layer\.path_d\.length>=120/);
