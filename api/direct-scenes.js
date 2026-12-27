@@ -299,6 +299,11 @@ function alignSingleShotScenesToStoryboard(shots, story) {
         if (String(layer[key] ?? "").trim().toLowerCase() === "null") layer[key] = null;
       }
 
+      if (["context", "detail", "prop"].includes(String(layer.id))) {
+        layer.character_id = null;
+        layer.part_id = null;
+        layer.parent_part_id = null;
+      }
     }
   }
 }
