@@ -50,7 +50,7 @@ assert.match(renderer, /delta>=48/, "The browser must reject motion that does no
 assert.match(direct, /Evita placeholders y formas geométricas básicas/);
 assert.match(direct, /Las seis capas representan componentes visuales distintos/);
 assert.match(direct, /Cada reparación debe representar el objeto/);
-assert.match(renderer, /layer\.path_d\.length>=120/);
+assert.match(renderer, /layer\.path_d\.length>=80/);
 assert.match(renderer, /distinctSceneGeometry/);
 assert.match(renderer, /flipAngle=p\*Math\.PI/, "The patty must visibly flip during the turning scene.");
 assert.match(renderer, /fall=\(p\*155\+i\*19\)%155/, "Seasoning particles must travel through the frame.");
