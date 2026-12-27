@@ -1151,8 +1151,17 @@ export default async function handler(req, res) {
           const responseText = data.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "";
           const repair = parseGeometryRepairOutput(responseText);
           const expected = targets.flatMap(target => target.layers.map(layer => target.shot_index + ":" + layer.id));
-          const returned = (repair?.repairs || []).flatMap(item => (item.layers || []).map(layer => Number(item.shot_index) + ":" + String(layer.id || "")));
-          const updated = mergeGeometryRepairPaths(parsed.shots, repair);
+          const expectedSet = new Set(expected);
+          // Providers may return a superset of the requested repairs. Scope the merge to
+          // this exact batch so extra valid paths cannot overwrite unrelated shots.
+          const scopedRepair = {
+            repairs: (repair?.repairs || []).map(item => ({
+              ...item,
+              layers: (item.layers || []).filter(layer => expectedSet.has(Number(item.shot_index) + ":" + String(layer.id || "")))
+            })).filter(item => (item.layers || []).length > 0)
+          };
+          const returned = scopedRepair.repairs.flatMap(item => (item.layers || []).map(layer => Number(item.shot_index) + ":" + String(layer.id || "")));
+          const updated = mergeGeometryRepairPaths(parsed.shots, scopedRepair);
           const missing = expected.filter(key => !returned.includes(key));
           if (missing.length || updated !== expected.length) {
             throw new Error("Reparación geométrica incompleta: merged=" + updated + "/" + expected.length +
