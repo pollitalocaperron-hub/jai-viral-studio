@@ -657,6 +657,7 @@ export default async function handler(req, res) {
       ? "free_provider_quota"
       : (!process.env.GROQ_API_KEY && !process.env.GEMINI_API_KEY ? "no_ai_provider_configured" : "free_provider_unavailable");
     const localShots = buildLocalFallbackShots(topic, script, story);
+    applyMinimumVisibleActionMotion(localShots);
     const localValidationError = validateShots(localShots, story, { requireNarrativeCharacter: false });
     if (!localValidationError) {
       output = JSON.stringify({ shots: localShots });
