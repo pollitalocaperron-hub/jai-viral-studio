@@ -411,6 +411,28 @@ try {
       assert.notEqual(repairResponse.body.shots[0].layers.find(layer => layer.id === "prop").path_d, oldPath,
         "The affected layer geometry must actually change after visual feedback.");
     }
+    {
+      const previousShots = makeValidDirectorShots(story);
+      let providerCalls = 0;
+      globalThis.fetch = async url => {
+        providerCalls++;
+        assert.ok(String(url).includes("generativelanguage.googleapis.com"), "Quota-limited repair must not retry Groq.");
+        return response({ error: { message: "Gemini free quota exhausted" } }, 429, { "Retry-After": "900" });
+      };
+      const blockedRepair = mockResponse();
+      await directScenesHandler({ method: "POST", body: {
+        topic: "Proceso de prueba", script: "Una narración breve.", story, retention_map: [],
+        previous_shots: previousShots,
+        repair_feedback: [{ shot_id: previousShots[0].shot_id, scene_index: 0, issues: ["La cara está tapada."] }]
+      } }, blockedRepair);
+      assert.equal(providerCalls, 1);
+      assert.equal(blockedRepair.statusCode, 429);
+      assert.equal(blockedRepair.body.diagnosticCode, "VISUAL_REPAIR_QUOTA_EXHAUSTED");
+      assert.equal(blockedRepair.body.checkpointPreserved, true);
+      assert.equal(blockedRepair.body.repair_mode, true);
+      assert.equal(blockedRepair.body.fallback_mode, undefined,
+        "A quota-limited visual repair must not substitute generic local drawings.");
+    }
 
     const oneShotPerScene = shots.filter((shot, index) => index % 5 === 0).map(shot => ({
       ...shot, start_seconds: 0, end_seconds: 4.5, animation_steps: undefined,
