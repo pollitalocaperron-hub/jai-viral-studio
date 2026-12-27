@@ -1326,7 +1326,8 @@ function paintReferenceBackdrop(ctx,w,h,shot){
 }
 function paintChefSceneEnhancements(ctx,progress,shot){
  const source=[shot?.subject,shot?.visual_prompt_en,shot?.visual_action,shot?.narration_segment].filter(Boolean).join(" ");
- if(!/chef|cook|cocin|kitchen|hamburgues|carne|sart[eé]n|esp[aá]tula|cuchill/i.test(source))return;
+ const hasDirectedCharacter=Array.isArray(shot?.layers)&&shot.layers.some(layer=>layer?.character_id&&layer?.part_id);
+ if(!hasDirectedCharacter||!/chef|cook|cocin|kitchen|hamburgues|carne|sart[eé]n|esp[aá]tula|cuchill/i.test(source))return;
  const p=Math.max(0,Math.min(1,Number(progress)||0));
  const sceneIndex=Math.max(0,Math.floor(Number(shot?.scene_index)||0));
  const action=String(shot?.visual_action||shot?.visual_state||"").toLowerCase();
