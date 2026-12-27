@@ -894,11 +894,15 @@ export default async function handler(req, res) {
               return layer && typeof layer === "object" ? { ...layer, id: canonicalDirectorLayerId(layer.id ?? layer.i ?? layer.name) } : layer;
             });
             // Character rigs are opt-in: object-led scenes do not inherit a synthetic chef or anatomy.
+            const cleanRigReference = value => {
+              const normalized = clean(value, 80);
+              return !normalized || ["null", "undefined", "none"].includes(normalized.toLowerCase()) ? null : normalized;
+            };
             normalized.layers = (Array.isArray(normalized.layers) ? normalized.layers : []).map(layer => ({
               ...layer,
-              character_id: clean(layer.character_id, 80) || null,
-              part_id: clean(layer.part_id, 80) || null,
-              parent_part_id: clean(layer.parent_part_id, 80) || null
+              character_id: cleanRigReference(layer.character_id),
+              part_id: cleanRigReference(layer.part_id),
+              parent_part_id: cleanRigReference(layer.parent_part_id)
             }));
             // Optional rigs are kept only when every referenced parent exists in the same shot.
             // An isolated hand/arm can remain a standalone semantic layer; it must not poison the whole plan.
@@ -921,14 +925,6 @@ export default async function handler(req, res) {
                 if (characterId) invalidRigCharacters.add(characterId);
                 else invalidStandaloneRigLayers.add(layer);
               }
-            }
-            if (normalized.layers.some(layer => clean(layer.character_id, 80) === "hero")) {
-              console.log("[JAI][RigDiagnostic]", JSON.stringify({
-                parts: [...rigPartsByCharacter.entries()].map(([id, parts]) => [id, [...parts]]),
-                invalidCharacters: [...invalidRigCharacters],
-                invalidStandalone: [...invalidStandaloneRigLayers].map(layer => layer.id),
-                layers: normalized.layers.filter(layer => clean(layer.character_id, 80) === "hero").map(layer => ({id:layer.id,part:layer.part_id,parent:layer.parent_part_id}))
-              }));
             }
             if (invalidRigCharacters.size || invalidStandaloneRigLayers.size) {
               for (const layer of normalized.layers) {
