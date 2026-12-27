@@ -934,7 +934,9 @@ export default async function handler(req, res) {
               const isMainSubject = ["subject", "main_subject", "primary_subject"].includes(role);
               const isCharacterPart = role === "character" && layer.character_id && layer.part_id && ["head", "arm"].includes(String(layer.id));
               const profile = isMainSubject ? layerProfiles.subject : isCharacterPart ? {
-                role: "character", options: { targetAreaRatio: 0.045, minAreaRatio: 0.001, maxAreaRatio: 0.2, maxWidth: 340, maxHeight: 420, centerX: 430, centerY: 610 }
+                role: "character", options: String(layer.id) === "head"
+                  ? { targetAreaRatio: 0.045, minAreaRatio: 0.001, maxAreaRatio: 0.18, maxWidth: 260, maxHeight: 280, centerX: 360, centerY: 340 }
+                  : { targetAreaRatio: 0.045, minAreaRatio: 0.001, maxAreaRatio: 0.2, maxWidth: 340, maxHeight: 420, centerX: 430, centerY: 610 }
               } : layerProfiles[layer.id] && (
                 (layer.id === "context" && ["environment", "context", "background"].includes(role)) ||
                 (layer.id === "detail" && ["detail", "evidence", "effect"].includes(role)) ||
