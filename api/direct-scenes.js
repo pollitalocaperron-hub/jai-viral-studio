@@ -947,15 +947,20 @@ export default async function handler(req, res) {
               const role = String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
               const isMainSubject = ["subject", "main_subject", "primary_subject"].includes(role);
               const isCharacterPart = role === "character" && layer.character_id && layer.part_id && ["head", "arm"].includes(String(layer.id));
+              const semanticRoleProfile = ["detail", "evidence"].includes(role)
+                ? layerProfiles.detail
+                : ["prop", "object", "tool", "utensil", "ingredient", "appliance", "appliance_component"].includes(role)
+                  ? { ...layerProfiles.prop, role: null }
+                  : null;
               const profile = isMainSubject ? layerProfiles.subject : isCharacterPart ? {
                 role: "character", options: String(layer.id) === "head"
                   ? { targetAreaRatio: 0.045, minAreaRatio: 0.001, maxAreaRatio: 0.18, maxWidth: 260, maxHeight: 280, centerX: 360, centerY: 340 }
                   : { targetAreaRatio: 0.045, minAreaRatio: 0.001, maxAreaRatio: 0.2, maxWidth: 340, maxHeight: 420, centerX: 430, centerY: 610 }
-              } : layerProfiles[layer.id] && (
+              } : semanticRoleProfile || (layerProfiles[layer.id] && (
                 (layer.id === "context" && ["environment", "context", "background"].includes(role)) ||
                 (layer.id === "detail" && ["detail", "evidence", "effect"].includes(role)) ||
-                (layer.id === "prop" && ["prop", "object", "tool", "utensil", "ingredient"].includes(role))
-              ) ? layerProfiles[layer.id] : null;
+                (layer.id === "prop" && ["prop", "object", "tool", "utensil", "ingredient", "appliance", "appliance_component"].includes(role))
+              ) ? layerProfiles[layer.id] : null);
               const currentBounds = getVectorPathBounds(layer.path_d);
               const outsidePortrait = currentBounds && (currentBounds.minX < -72 || currentBounds.maxX > 792 || currentBounds.minY < -128 || currentBounds.maxY > 1408);
               if (!profile && !outsidePortrait) continue;
