@@ -549,7 +549,19 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
           return "La capa " + layer.id + " fusiona cabeza y torso; separa anatomía en capas independientes para proteger rostro y proporciones.";
         }
       }
-      const characterLayers = shot.layers.filter(layer => clean(layer.character_id, 80));
+      const humanRequested = shot.layers.some(layer => {
+        const role = String(layer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+        const description = String(layer.description || "").toLowerCase();
+        return ["subject", "main_subject", "primary_subject", "character"].includes(role) &&
+          /\\b(chef|person|human|protagonist|host|cook)\\b/.test(description);
+      });
+      const characterLayers = shot.layers.filter(layer =>
+        clean(layer.character_id, 80) || clean(layer.part_id, 80) ||
+        String(layer.role || "").trim().toLowerCase() === "character" ||
+        (humanRequested && /\\b(chef|person|human|protagonist|host|cook|head|torso|arm|hand)\\b/.test(String(layer.description || "").toLowerCase())));
+      if (humanRequested && !characterLayers.length) {
+        return "La toma " + (index + 1) + " describe una persona, pero no incluye capas anatómicas identificables.";
+      }
       if (characterLayers.length) {
         const partIds = new Set(characterLayers.map(layer => String(layer.part_id || "").toLowerCase().replace(/[ -]+/g, "_")));
         const hasHead = [...partIds].some(part => part === "head" || part.endsWith("_head") || part.includes("head"));
