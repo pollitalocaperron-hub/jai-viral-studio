@@ -721,7 +721,7 @@ export default async function handler(req, res) {
     if (!Array.isArray(repair_feedback) || repair_feedback.length > 8) {
       return res.status(400).json({ error: "La retroalimentación visual debe incluir entre 1 y 8 tomas.", diagnosticCode: "VISUAL_REPAIR_FEEDBACK_INVALID" });
     }
-    const previousPlanError = validateShots(previous_shots, story);
+    const previousPlanError = validateShots(previous_shots, story, { requireNarrativeCharacter: false });
     if (previousPlanError) return res.status(400).json({ error: "El plan anterior no es válido para una reparación: " + previousPlanError, diagnosticCode: "VISUAL_REPAIR_SOURCE_INVALID" });
     const previousShotIds = new Set(previous_shots.map(shot => String(shot.shot_id || "")));
     if (repair_feedback.some(item => !item || !previousShotIds.has(String(item.shot_id || "")) ||
