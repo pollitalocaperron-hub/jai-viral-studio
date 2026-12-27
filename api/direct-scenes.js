@@ -1020,7 +1020,7 @@ export default async function handler(req, res) {
         throw new Error("La estructura del rig o los destinos de animación del director son incompletos o inconsistentes.");
       }
       const repairTargets = parsed ? buildGeometryRepairTargets(parsed.shots) : [];
-      const geometryError = /path_d|ruta|curva|geometría|geometry|detail|prop|vector/i.test(String(validationError || ""));
+      const geometryError = /path_d|ruta|curva|geometría|geometry|detail|prop|vector|silueta|detallad|placeholder|fuera del lienzo|geometría vectorial visible/i.test(String(validationError || ""));
       const useFullPlanRepair = !parsed || !repairTargets.length || !geometryError;
       if (useFullPlanRepair) {
         const legacyRepairPrompt = prompt + "\n\nREPARACIÓN OBLIGATORIA: el plan anterior no superó la validación. Devuelve shots JSON completo con exactamente seis capas semánticas independientes por toma. No fuerces chef, cabeza, torso ni brazo: usa objetos, ingredientes, herramientas, maquinaria, entorno o personajes solo si el guion lo requiere. Cada capa debe tener silueta propia detallada, sin placeholders ni duplicados. Anima físicamente al menos dos capas funcionales distintas con desplazamiento visible de 48 px equivalentes. Conserva acciones, tiempos y narración. Responde solo JSON.";
