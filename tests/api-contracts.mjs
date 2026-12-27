@@ -1336,6 +1336,14 @@ try {
         role: "detail",
         description: "Fine spice particles floating above the hot pan",
         path_d: "M 300 240 C 280 210 295 180 320 165 L 360 185 L 340 225 Z"
+      } : layer.id === "prop" ? {
+        ...layer,
+        role: "effect",
+        description: "Steel kitchen knife with a shaped handle and blade"
+      } : layer.id === "context" ? {
+        ...layer,
+        role: "effect",
+        description: "Glass spice jar with a shaker lid"
       } : { ...layer })
     }));
     globalThis.fetch = async url => String(url).includes("api.groq.com")
@@ -1346,6 +1354,10 @@ try {
     assert.equal(res.statusCode, 200, JSON.stringify(res.body));
     assert.equal(res.body.shots[0].layers.find(layer => layer.id === "spice_particles").role, "effect",
       "Particle identifiers/descriptions must be semantically classified as effects.");
+    assert.equal(res.body.shots[0].layers.find(layer => layer.id === "prop").role, "tool",
+      "A functional kitchen knife must not be misclassified as a transient effect.");
+    assert.equal(res.body.shots[0].layers.find(layer => layer.id === "context").role, "tool",
+      "A spice jar must remain a functional prop, not a particle effect.");
   }
 
   console.log("PASS: editorial generation contract, chronology validation, narration validation/PCM response, and fail-closed visual audit contracts.");
