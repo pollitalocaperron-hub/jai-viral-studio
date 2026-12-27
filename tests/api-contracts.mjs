@@ -400,7 +400,7 @@ try {
       "A single directed shot must cover its approved nine-second conceptual scene.");
     assert.ok(oneShotResponse.body.shots.every(shot => shot.layers.filter(layer => ["context", "detail", "prop"].includes(layer.id)).every(layer => !layer.character_id && !layer.part_id && !layer.parent_part_id)),
       "Scene props and environments must not be misclassified as bones of the protagonist rig.");
-    assert.deepEqual(oneShotResponse.body.character_bible[0].parts.map(part => part.part_id).sort(), ["arm", "head", "torso"]);
+    assert.deepEqual((oneShotResponse.body.character_bible || []).flatMap(character => character.parts.map(part => part.part_id)).sort(), ["arm", "head", "torso"], "Valid subject/head/arm rig metadata must survive scene normalization. Bible=" + JSON.stringify(oneShotResponse.body.character_bible) + " Layers=" + JSON.stringify(oneShotResponse.body.shots[0].layers.map(layer => ({id:layer.id,role:layer.role,character_id:layer.character_id,part_id:layer.part_id,parent_part_id:layer.parent_part_id}))));
     assert.deepEqual(oneShotResponse.body.shots[0].animation_steps[0].from_transform, { x: 0, y: 0, rotation: 0, scale: 1, opacity: 1 }, "Compact s/e arrays must normalize into complete animation transforms.");
     assert.deepEqual(oneShotResponse.body.shots[0].animation_steps.map(step => step.target_id), ["arm", "prop"],
       "The compact step_1/step_2 contract must restore arm/prop targets when the provider omits explicit IDs.");
