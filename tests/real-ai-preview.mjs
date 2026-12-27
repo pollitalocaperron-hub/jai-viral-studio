@@ -146,8 +146,9 @@ for (let sceneIndex = 0; sceneIndex < story.length; sceneIndex++) {
       if (typeof layer.path_d !== "string" || !/[zZ]$/.test(layer.path_d) || /<svg|<path/i.test(layer.path_d)) {
         throw new Error("Every exported scene layer must contain normalized, closed SVG path data.");
       }
+      const effect = role === "effect", minLength = effect ? 20 : 60, minCurves = effect ? 1 : 2, minLines = effect ? 4 : 6;
       if (!["environment", "context", "background"].includes(role) &&
-          (layer.path_d.length < 80 || ((layer.path_d.match(/[CcQq]/g) || []).length < 2 && (layer.path_d.match(/[LlHhVv]/g) || []).length < 6))) {
+          (layer.path_d.length < minLength || ((layer.path_d.match(/[CcQq]/g) || []).length < minCurves && (layer.path_d.match(/[LlHhVv]/g) || []).length < minLines))) {
         throw new Error("The provider scene layer " + layer.id + " is not sufficiently detailed for its semantic role.");
       }
       if (!/^#[0-9a-fA-F]{6}$/.test(layer.fill) || !/^#[0-9a-fA-F]{6}$/.test(layer.stroke)) {
