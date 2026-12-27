@@ -50,7 +50,7 @@ assert.match(renderer, /sceneSpecificRoles=new Set/);
 assert.match(renderer, /delta>=48/, "The browser must reject motion that does not visibly change the character or prop.");
 assert.match(direct, /Evita placeholders y formas geométricas básicas/);
 assert.match(direct, /Las seis capas representan componentes visuales distintos/);
-assert.match(direct, /Cada reparación debe representar el objeto/);
+assert.match(direct, /Cada ruta debe ser una silueta reconocible y funcional/);
 assert.match(renderer, /minLength=effect\?20:60/);
 assert.match(renderer, /distinctSceneGeometry/);
 assert.match(renderer, /flipAngle=p\*Math\.PI/, "The patty must visibly flip during the turning scene.");
