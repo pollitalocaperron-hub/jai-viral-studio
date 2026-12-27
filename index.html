@@ -823,7 +823,7 @@ async function inspectVisuals(internal=false){
  $("visualAuditStatus").textContent="Gemini inspeccionará cada toma y asociará defectos visibles con sus capas vectoriales. Las tomas rechazadas podrán repararse hasta dos rondas; ninguna se aprobará por puntuación solamente.";
  setTaskProgress("visualAuditStatus",0,"Inspección visual · preparando tomas","indeterminate");
  try{
-  let finalFailed=[];
+  let finalFailed=[],repairRoundsCompleted=0;
   for(let round=0;round<=MAX_REPAIR_ROUNDS;round++){
    const auditUnits=currentShotPlan.map((shot,index)=>({shot,sceneIndex:Number(shot.scene_index),auditIndex:index}));
    const total=auditUnits.length;visualAuditResults=Array.from({length:total},()=>null);
@@ -866,7 +866,7 @@ async function inspectVisuals(internal=false){
    if(feedback.some(item=>!item.shot_id||!item.issues.length))throw new Error("La inspección no produjo objetivos de reparación trazables.");
    $("visualAuditStatus").textContent="Gemini rechazó "+feedback.length+" toma(s). Enviando defectos y capas responsables al director para reparación "+(round+1)+"/"+MAX_REPAIR_ROUNDS+"…";
    setPipelineStage("audit",Math.round((round+1)/(MAX_REPAIR_ROUNDS+1)*100),"Reparando geometría de "+feedback.length+" toma(s) con Gemini…","running");
-   const repaired=await repairRejectedVisualShots(feedback);
+   const repaired=await repairRejectedVisualShots(feedback);repairRoundsCompleted++;
    $("visualAuditStatus").textContent="Reparación aplicada por "+repaired.provider+". Volviendo a inspeccionar las tomas modificadas y su continuidad…";
   }
   const passed=visualAuditResults.filter(item=>item?.status==="pass").length,failed=visualAuditResults.length-passed;
