@@ -1325,7 +1325,7 @@ try {
   // Particle layers must use the effect geometry contract instead of being rejected as full-size props.
   {
     const story = makeValidPlan().story;
-    const effectShots = shots.map(shot => ({
+    const effectShots = makeValidDirectorShots(story).map(shot => ({
       ...shot,
       layers: shot.layers.map(layer => layer.id === "detail" ? {
         ...layer,
