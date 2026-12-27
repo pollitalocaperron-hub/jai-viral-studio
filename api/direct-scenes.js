@@ -1087,8 +1087,10 @@ export default async function handler(req, res) {
           shot_index: target.shot_index,
           layers: target.layers.map(layer => layer.id)
         }));
+        let geometryRepairRetryUsed = false;
         const retryGeometryRepair = async (targets, reason) => {
-          if (!targets.length) return false;
+          if (!targets.length || geometryRepairRetryUsed) return false;
+          geometryRepairRetryUsed = true;
           const retryPrompt = [
             "La reparación geométrica anterior no superó la validación. Repara TODAS las capas de esta lista; no omitas ninguna.",
             "Error exacto de validación: " + String(reason || "geometría insuficiente").slice(0, 260),
