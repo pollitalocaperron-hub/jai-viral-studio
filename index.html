@@ -787,7 +787,7 @@ async function repairRejectedVisualShots(feedback){
   if(!Array.isArray(after.layers)||after.layers.length!==6)throw new Error("La toma reparada "+item.shot_id+" no conserva sus seis capas.");
   const targetIds=(item.layer_feedback||[]).map(layer=>layer.layer_id).filter(Boolean);
   const changed=targetIds.length
-   ? targetIds.some(id=>before.layers.find(layer=>layer.id===id)?.path_d!==after.layers.find(layer=>layer.id===id)?.path_d)
+   ? targetIds.every(id=>before.layers.find(layer=>layer.id===id)&&after.layers.find(layer=>layer.id===id)&&before.layers.find(layer=>layer.id===id).path_d!==after.layers.find(layer=>layer.id===id).path_d)
    : before.layers.some(layer=>layer.path_d!==after.layers.find(next=>next.id===layer.id)?.path_d);
   if(!changed)throw new Error("Gemini no modificó geometría de la toma rechazada "+item.shot_id+"; no se aceptó una reparación cosmética.");
  }
