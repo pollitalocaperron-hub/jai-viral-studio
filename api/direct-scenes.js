@@ -287,9 +287,15 @@ function normalizeDirectorLayer(layer) {
   // Fine particles, steam, smoke and other transient visual phenomena are effects,
   // not full-size props. Classify them semantically so strict geometry checks use
   // the effect silhouette contract and Gemini repairs them with effect-specific paths.
-  if (/particle|spark|steam|smoke|spice|droplet|splash|flame|glow|vapor|vapour|dust|ember/.test(semanticLayerText) &&
-      !["subject", "main_subject", "primary_subject", "character", "prop", "environment", "context", "background"].includes(currentRole)) {
+  const transientEffect = /particle|spark|steam|smoke|droplet|splash|flame|glow|vapor|vapour|dust|ember|falling\s+spice|spice\s+particles|spice\s+grains/.test(semanticLayerText);
+  const functionalProp = /knife|spatula|shaker|jar|skillet|pan|pot|board|plate|utensil|appliance/.test(semanticLayerText);
+  const ingredientSubject = /patty|burger|meat|ingredient|food|cheese|bun|vegetable/.test(semanticLayerText);
+  if (transientEffect && !["subject", "main_subject", "primary_subject", "character", "prop", "environment", "context", "background"].includes(currentRole)) {
     layer.role = "effect";
+  } else if (functionalProp && currentRole === "effect") {
+    layer.role = /skillet|pan|pot|appliance/.test(semanticLayerText) ? "appliance" : "tool";
+  } else if (ingredientSubject && currentRole === "effect") {
+    layer.role = "ingredient";
   }
   const raw = String(layer?.path_d ?? "");
   const palette = { subject:"#E7A65A", head:"#F0C49A", arm:"#E7A65A", context:"#D8E1E8", detail:"#E9D16C", prop:"#8FA9C4" };
@@ -352,13 +358,16 @@ function alignSingleShotScenesToStoryboard(shots, story) {
     }
   }
 }
-function isDetailedVectorPath(path, role = "") {
+function isDetailedVectorPath(path, role = "", partId = "") {
   const value = String(path || "").trim();
   const effect = String(role || "").trim().toLowerCase() === "effect";
+  const articulatedPart = /hand|finger|thumb|eye|ear|nose|mouth|small_detail/i.test(String(partId || ""));
   const minLength = effect ? 20 : 60, minCurves = effect ? 1 : 2, minLines = effect ? 4 : 6;
   const bounds = getVectorPathBounds(value);
-  const minimumVisibleArea = effect ? 0.00015 : 0.001;
-  const visibleGeometry = !!bounds && bounds.width >= 12 && bounds.height >= 12 && bounds.areaRatio >= minimumVisibleArea;
+  // Small anatomical pieces occupy less canvas area by design; keep the same curve/segment
+  // complexity checks while using a proportionate visibility floor for those parts.
+  const minimumVisibleArea = effect ? 0.00015 : articulatedPart ? 0.0005 : 0.001;
+  const visibleGeometry = !!bounds && bounds.width >= (articulatedPart ? 10 : 12) && bounds.height >= (articulatedPart ? 10 : 12) && bounds.areaRatio >= minimumVisibleArea;
   return value.length >= minLength && value.length <= 4000 && visibleGeometry &&
     ((value.match(/[CcQq]/g) || []).length >= minCurves || (value.match(/[LlHhVv]/g) || []).length >= minLines) && /[Zz]$/.test(value);
 }
@@ -411,7 +420,7 @@ function buildGeometryRepairTargets(shots) {
       const isNonObjectRole = ["environment", "context", "background"].includes(role);
       const isReusableRole = ["subject", "main_subject", "primary_subject"].includes(role);
       const duplicatedInsideShot = duplicateLayersByShot.get(shotIndex)?.has(id) || false;
-      if (!isNonObjectRole && (!isDetailedVectorPath(layer.path_d, role) || duplicatedInsideShot || (!isReusableRole && duplicateScenes.get(id)?.duplicateSceneIndexes?.has(sceneIndex)))) required.add(id);
+      if (!isNonObjectRole && (!isDetailedVectorPath(layer.path_d, role, layer.part_id) || duplicatedInsideShot || (!isReusableRole && duplicateScenes.get(id)?.duplicateSceneIndexes?.has(sceneIndex)))) required.add(id);
     }
     if (!required.size) return null;
     return {
