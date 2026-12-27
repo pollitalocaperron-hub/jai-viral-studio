@@ -722,7 +722,7 @@ try {
       if (target.includes("api.groq.com")) {
         const directorPrompt = payload.messages?.[1]?.content || "";
         assert.match(directorPrompt, /exactamente seis capas independientes/);
-        assert.match(directorPrompt, /NO fuerces chef, cabeza, torso ni brazos/);
+        assert.match(directorPrompt, /Incluye un personaje solo si la acción necesita mostrar una interacción humana/);
         return response({ choices: [{ message: { content: JSON.stringify({ shots: objectShots }) } }] });
       }
       throw new Error("Object-led scene test must not need a repair provider: " + target);
