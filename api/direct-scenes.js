@@ -1462,7 +1462,7 @@ export default async function handler(req, res) {
       provider, providerFailures: [groqFailure, geminiFailure].filter(Boolean), groqResponseMeta, geminiResponseMeta, directorOutputSummary, validationError: providerValidationError, fallbackReason });
   }
   const normalized = shots.map((shot, index) => ({
-    ...shot, shot_id: "shot-" + String(index + 1).padStart(2, "0"), style_profile_id: styleProfile.id,
+    ...shot, shot_id: clean(shot.shot_id, 80) || "shot-" + String(index + 1).padStart(2, "0"), style_profile_id: styleProfile.id,
     scene_index: Number(shot.scene_index), start_seconds: Number(shot.start_seconds), end_seconds: Number(shot.end_seconds),
     background_color: clean(shot.background_color, 16),
     layers: shot.layers.map((layer, layerIndex) => ({
