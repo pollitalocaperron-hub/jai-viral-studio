@@ -958,6 +958,15 @@ try {
       const validLineTarget = validTargets.find(item => item.shot_index === 0)?.layers.find(layer => layer.id === "vein_1");
       assert.equal(Boolean(validLineTarget), false,
         "A valid open stroke must not be selected again by the geometry repair selector: " + JSON.stringify(validLineTarget));
+
+      vein.id = "glucose_product";
+      vein.description = "Molécula de glucosa esencial";
+      vein.role = "detail";
+      vein.path_d = "M 40 300 C 45 290 55 290 60 300 C 65 310 55 320 50 325 C 45 320 35 310 40 300 Z";
+      vein.fill = "#E9D16C";
+      const semanticIngredientTargets = buildGeometryRepairTargets(shots);
+      assert.ok(semanticIngredientTargets.find(item => item.shot_index === 0)?.layers.some(layer => layer.id === "glucose_product"),
+        "A small glucose molecule must be selected for repair even when the provider mislabeled its role as detail.");
     }
 
     // A non-quota Groq outage must route to Gemini and accept a complete, validated real-format shot payload.
