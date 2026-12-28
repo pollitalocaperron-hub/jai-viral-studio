@@ -1293,6 +1293,35 @@ try {
     assert.equal(placeholderRepairResponse.body.shots[0].layers.find(layer => layer.id === "prop").path_d, repairedPath);
   }
 
+  // A JSON-valid plan with a vertically oriented cutting board must route through focused semantic geometry repair.
+  {
+    const story = makeValidPlan().story;
+    const shots = makeValidDirectorShots(story);
+    const board = shots[0].layers.find(layer => layer.id === "prop");
+    board.description = "Tabla de cortar de madera";
+    board.role = "prop";
+    board.path_d = "M 260 650 H 440 V 1050 H 260 Z";
+    const repairedBoard = "M 110 900 C 115 875 135 860 165 865 L 555 865 C 590 865 615 885 620 915 L 610 985 C 605 1010 580 1025 550 1025 L 150 1025 C 120 1025 100 1005 100 980 Z M 150 930 C 210 905 270 905 320 930 C 380 955 440 955 560 925 Z";
+    let geminiCalls = 0;
+    globalThis.fetch = async url => {
+      const target = String(url);
+      if (target.includes("api.groq.com")) return response({ error: { message: "Temporary Groq service unavailable" } }, 503);
+      if (target.includes("generativelanguage.googleapis.com")) {
+        geminiCalls++;
+        const text = geminiCalls === 1 ? JSON.stringify(shots) : JSON.stringify({
+          repairs: [{ shot_index: 0, shot_id: shots[0].shot_id, scene_index: 0, layers: [{ id: "prop", path_d: repairedBoard }] }]
+        });
+        return response({ candidates: [{ content: { parts: [{ text }] } }] });
+      }
+      throw new Error("Unexpected provider in cutting-board orientation repair regression: " + target);
+    };
+    const boardResponse = mockResponse();
+    await directScenesHandler({ method: "POST", body: { topic: "Preparación de ingredientes", script: "La tabla sostiene los ingredientes.", story, retention_map: [] } }, boardResponse);
+    assert.equal(boardResponse.statusCode, 200, JSON.stringify(boardResponse.body));
+    assert.equal(geminiCalls, 2, "A rejected vertical cutting board must trigger one targeted Gemini geometry repair");
+    assert.equal(boardResponse.body.shots[0].layers.find(layer => layer.id === "prop").path_d, repairedBoard);
+  }
+
   // A first geometry repair that remains invalid must trigger one strict retry, not a false pass.
   {
     const story = makeValidPlan().story;
