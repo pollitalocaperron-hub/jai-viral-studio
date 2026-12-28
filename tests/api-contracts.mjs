@@ -563,6 +563,57 @@ try {
       assert.equal(repaired.body.fallback_mode, false);
       assert.equal(repaired.body.shots[0].layers.find(layer => layer.id === "prop").path_d === oldPath, false);
     }
+    // If Gemini's directed visual retry returns truncated JSON, Groq must complete the exact requested geometry.
+    {
+      const previousShots = makeValidDirectorShots(story);
+      const revisedShots = structuredClone(previousShots);
+      const oldPath = previousShots[0].layers.find(layer => layer.id === "prop").path_d;
+      const newPath = oldPath.replace(/-?\d+(?:\.\d+)?/g, value => String(Number(value) + 18));
+      revisedShots[0].layers.find(layer => layer.id === "prop").path_d = newPath;
+      const calls = [];
+      globalThis.fetch = async (url, options = {}) => {
+        calls.push(String(url));
+        const requestBody = JSON.parse(options.body || "{}");
+        if (String(url).includes("generativelanguage.googleapis.com")) {
+          const prompt = requestBody.contents?.[0]?.parts?.[0]?.text || "";
+          if (calls.length === 1) {
+            assert.match(prompt, /REPARACIÓN VISUAL DIRIGIDA POR GEMINI VISION/);
+            return response({ candidates: [{ content: { parts: [{ text: JSON.stringify({ shots: [previousShots[0]] }) }] } }] });
+          }
+          assert.match(prompt, /REINTENTO GEOMÉTRICO OBLIGATORIO/);
+          return response({ candidates: [{ content: { parts: [{ text: '{"shots":[' }] } }] });
+        }
+        assert.ok(String(url).includes("api.groq.com"));
+        const prompt = requestBody.messages?.[1]?.content || "";
+        assert.match(prompt, /REINTENTO GEOMÉTRICO OBLIGATORIO/);
+        assert.match(prompt, /"target_layer_ids":\["prop"\]/);
+        return response({ choices: [{
+          finish_reason: "stop",
+          message: { content: JSON.stringify({ shots: [revisedShots[0]] }) }
+        }] });
+      };
+      const repaired = mockResponse();
+      await directScenesHandler({ method: "POST", body: {
+        topic: "Proceso de prueba", script: "Una narración breve.", story, retention_map: [],
+        previous_shots: previousShots,
+        repair_feedback: [{
+          shot_id: previousShots[0].shot_id, scene_index: 0,
+          reason: "El utensilio tapa el ingrediente.",
+          issues: ["El utensilio tapa el ingrediente."],
+          layer_feedback: [{ layer_id: "prop", reason: "Tapa el ingrediente", repair_instruction: "Mueve el utensilio al lateral y deja visible el ingrediente." }]
+        }]
+      } }, repaired);
+      assert.equal(repaired.statusCode, 200, JSON.stringify(repaired.body));
+      assert.equal(calls.length, 3);
+      assert.ok(calls[0].includes("generativelanguage.googleapis.com"));
+      assert.ok(calls[1].includes("generativelanguage.googleapis.com"));
+      assert.ok(calls[2].includes("api.groq.com"));
+      assert.match(repaired.body.provider, /Groq GPT-OSS 120B.*reintento geométrico/i);
+      assert.equal(repaired.body.repair_mode, true);
+      assert.equal(repaired.body.fallback_mode, false);
+      assert.notEqual(repaired.body.shots[0].layers.find(layer => layer.id === "prop").path_d, oldPath);
+    }
+
     // Two unchanged Gemini responses must fail closed and preserve the previous plan.
     {
       const previousShots = makeValidDirectorShots(story);
