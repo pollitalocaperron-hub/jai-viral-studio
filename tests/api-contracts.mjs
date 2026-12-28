@@ -1079,7 +1079,7 @@ try {
       const target = String(url);
       if (target.includes("api.groq.com")) return response({ error: { message: "Temporary Groq service unavailable" } }, 503);
       if (target.includes("generativelanguage.googleapis.com")) return response({
-        candidates: [{ content: { parts: [{ text: JSON.stringify({ scenes: sceneMap }) }] } }]
+        candidates: [{ content: { parts: [{ text: JSON.stringify(sceneMap) }] } }]
       });
       throw new Error("Unexpected provider in one-based Gemini scene-map test: " + target);
     };
