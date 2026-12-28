@@ -1159,6 +1159,7 @@ try {
       shot.subject = "Chef cartoon que realiza el proceso";
       const [torso, head, arm] = shot.layers;
       torso.description = "Torso del chef guía";
+      torso.role = "torso";
       head.description = "Cabeza del chef con rostro reconocible";
       arm.description = "Brazo articulado del chef";
       for (const layer of [torso, head, arm]) {
@@ -1182,6 +1183,7 @@ try {
     for (const shot of rigInferenceResponse.body.shots) {
       const parts = new Map(shot.layers.filter(layer => layer.character_id === "main_character").map(layer => [layer.part_id, layer]));
       assert.ok(parts.has("torso") && parts.has("head") && parts.has("arm"), "The normalized shot must retain separate torso, head and arm layers");
+      assert.equal(parts.get("torso").role, "subject", "The articulated torso must be recognized as the dominant visual subject");
       assert.equal(parts.get("head").parent_part_id, "torso");
       assert.equal(parts.get("arm").parent_part_id, "torso");
     }
