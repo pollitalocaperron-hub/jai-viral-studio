@@ -1,8 +1,9 @@
 name: Real AI provider and MP4 validation (Free local runner)
 
 concurrency:
-  group: jai-real-ai-preview-${{ github.ref }}
-  cancel-in-progress: true
+  # This workflow and cloudflare-credentials-check both mutate the same isolated dev Worker.
+  group: jai-dev-worker-settings
+  cancel-in-progress: false
 
 on:
   push:
