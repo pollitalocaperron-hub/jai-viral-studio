@@ -1158,6 +1158,34 @@ try {
     assert.deepEqual([...new Set(responseWithDelimiterNoise.body.shots.map(shot => shot.scene_index))], [0, 1, 2, 3]);
   }
 
+  // If Gemini stops mid-document, the director retries once with a compact completion prompt instead of silently falling back.
+  {
+    const story = makeValidPlan().story;
+    const shots = makeValidDirectorShots(story);
+    const incomplete = JSON.stringify({ shots }).slice(0, -1);
+    let geminiCalls = 0;
+    globalThis.fetch = async url => {
+      const target = String(url);
+      if (target.includes("api.groq.com")) return response({ error: { message: "Temporary Groq service unavailable" } }, 503);
+      if (target.includes("generativelanguage.googleapis.com")) {
+        geminiCalls++;
+        const text = geminiCalls === 1 ? incomplete : JSON.stringify({ shots });
+        return response({
+          candidates: [{ finishReason: "STOP", content: { parts: [{ text }] } }],
+          usageMetadata: { promptTokenCount: 1200, candidatesTokenCount: 900, totalTokenCount: 2100 }
+        });
+      }
+      throw new Error("Unexpected provider in Gemini incomplete JSON retry regression: " + target);
+    };
+    const retriedDirectorResponse = mockResponse();
+    await directScenesHandler({ method: "POST", body: { topic: "Completar salida Gemini", script: "Cuatro escenas completas.", story, retention_map: [] } }, retriedDirectorResponse);
+    assert.equal(retriedDirectorResponse.statusCode, 200, JSON.stringify(retriedDirectorResponse.body));
+    assert.equal(retriedDirectorResponse.body.fallback_mode, false);
+    assert.equal(retriedDirectorResponse.body.shot_count, shots.length);
+    assert.equal(geminiCalls, 2, "Only one bounded Gemini retry is allowed for incomplete JSON.");
+    assert.equal(retriedDirectorResponse.body.geminiResponseMeta.retryAttempt, true);
+  }
+
   // Gemini must repair a valid JSON plan when every conceptual scene reuses the same subject geometry.
   {
     const story = makeValidPlan().story;
