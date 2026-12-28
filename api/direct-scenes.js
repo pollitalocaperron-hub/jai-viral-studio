@@ -1187,14 +1187,14 @@ export default async function handler(req, res) {
             // separately identifiable human anatomy. Never synthesize a partial character.
             const anatomyPart = layer => {
               const text = [layer?.id, layer?.part_id, layer?.role, layer?.description].join(" ").toLowerCase().replace(/[_-]+/g, " ");
-              if (/\\b(head|cabeza)\\b/.test(text)) return "head";
-              if (/\\b(torso|body|cuerpo|chest)\\b/.test(text)) return "torso";
-              if (/\\b(hand|mano)\\b/.test(text)) return "hand";
-              if (/\\b(arm|brazo)\\b/.test(text)) return "arm";
+              if (/\b(head|cabeza)\b/.test(text)) return "head";
+              if (/\b(torso|body|cuerpo|chest)\b/.test(text)) return "torso";
+              if (/\b(hand|mano)\b/.test(text)) return "hand";
+              if (/\b(arm|brazo)\b/.test(text)) return "arm";
               return "";
             };
-            const humanContext = /\\b(chef|person|human|protagonist|host|cook|persona|humano)\\b/i.test(clean(normalized.subject, 180)) ||
-              normalized.layers.some(layer => /\\b(chef|person|human|protagonist|host|cook|persona|humano)\\b/i.test(clean(layer.description, 180)));
+            const humanContext = /\b(chef|person|human|protagonist|host|cook|persona|humano)\b/i.test(clean(normalized.subject, 180)) ||
+              normalized.layers.some(layer => /\b(chef|person|human|protagonist|host|cook|persona|humano)\b/i.test(clean(layer.description, 180)));
             if (humanContext) {
               const anatomy = normalized.layers.map(layer => ({ layer, part: clean(layer.part_id, 80) || anatomyPart(layer) })).filter(item => item.part);
               const parts = new Set(anatomy.map(item => item.part.toLowerCase().replace(/[ -]+/g, "_")));
