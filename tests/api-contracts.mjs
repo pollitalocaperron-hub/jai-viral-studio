@@ -457,6 +457,32 @@ try {
       assert.equal(repaired.body.provider, "Gemini 3.5 Flash-Lite (reparación estructural dirigida)");
     }
 
+    // A structural repair quota response must stop immediately, preserve the project, and never fall back locally.
+    {
+      const quotaShots = makeValidDirectorShots(story);
+      quotaShots[0].layers.push({
+        id: "extra_background", description: "Fondo decorativo adicional", role: "background",
+        path_d: "M 0 0 H 720 V 1280 H 0 Z", fill: "#F2EEE4", stroke: "#25364A",
+        stroke_width: 2, pivot_x: 360, pivot_y: 640
+      });
+      const calls = [];
+      globalThis.fetch = async url => {
+        calls.push(String(url));
+        assert.ok(String(url).includes("generativelanguage.googleapis.com"), "Quota-safe structural repair must remain on Gemini only.");
+        if (calls.length === 1) return response({ candidates: [{ content: { parts: [{ text: JSON.stringify({ shots: quotaShots }) }] } }] });
+        return response({ error: { message: "Gemini free quota exhausted during structural repair" } }, 429, { "Retry-After": "600" });
+      };
+      const blocked = mockResponse();
+      await directScenesHandler({ method: "POST", body: {
+        topic: "Proceso de prueba", script: "Una narración breve.", story, retention_map: [], provider_preference: "gemini"
+      } }, blocked);
+      assert.equal(blocked.statusCode, 429);
+      assert.equal(blocked.body.diagnosticCode, "SCENE_DIRECTOR_REPAIR_QUOTA_EXHAUSTED");
+      assert.equal(blocked.body.checkpointPreserved, true);
+      assert.equal(blocked.body.fallback_mode, undefined, "A quota-limited structural repair must not substitute local vector scenes.");
+      assert.equal(calls.length, 2, "A quota response must stop the structural repair without further provider calls.");
+    }
+
     // Gemini Vision feedback must force a focused Gemini repair, preserve shot identity,
     // and never fall back to generic local geometry when its free quota is unavailable.
     {
