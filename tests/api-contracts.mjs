@@ -1069,6 +1069,8 @@ try {
 
   // Gemini scene maps using one-based keys must normalize without dropping scene 1 or shifting scene ownership.
   {
+    const story = makeValidPlan().story;
+    const shots = makeValidDirectorShots(story);
     const sceneMap = Object.fromEntries(story.map((scene, sceneIndex) => [
       "scene_" + (sceneIndex + 1),
       { shots: shots.filter(shot => shot.scene_index === sceneIndex).map(({ scene_index, ...shot }) => shot) }
