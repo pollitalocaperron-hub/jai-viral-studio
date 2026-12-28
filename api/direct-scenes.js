@@ -1003,9 +1003,18 @@ export default async function handler(req, res) {
           });
           parsed.shots = shots;
         }
-        if (!Array.isArray(parsed?.shots) && parsed?.scenes && typeof parsed.scenes === "object") {
+        const rootHasSceneMap = parsed && typeof parsed === "object" && (
+          Object.prototype.hasOwnProperty.call(parsed, "scene_0") ||
+          Object.prototype.hasOwnProperty.call(parsed, "scene_1") ||
+          Object.prototype.hasOwnProperty.call(parsed, "scene0") ||
+          Object.prototype.hasOwnProperty.call(parsed, "scene1")
+        );
+        const sceneMapCandidate = parsed?.scenes && typeof parsed.scenes === "object"
+          ? parsed.scenes
+          : rootHasSceneMap ? parsed : null;
+        if (!Array.isArray(parsed?.shots) && sceneMapCandidate) {
           const shots = [];
-          const sceneMap = parsed.scenes;
+          const sceneMap = sceneMapCandidate;
           // Providers may serialize scene maps as scene_0..scene_n or scene_1..scene_n.
           // Detect the index convention once; mixing both conventions can silently skip or duplicate scenes.
           const oneBasedSceneKeys = Object.prototype.hasOwnProperty.call(sceneMap, "scene_1")
