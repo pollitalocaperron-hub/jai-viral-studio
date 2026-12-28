@@ -1494,9 +1494,9 @@ try {
       hand.id = "chef_hand";
       hand.description = "Mano derecha manipulando carne";
       hand.role = "detail";
-      hand.character_id = "main_character";
-      hand.part_id = "hand";
-      hand.parent_part_id = "torso";
+      delete hand.character_id;
+      delete hand.part_id;
+      delete hand.parent_part_id;
     }
     let geminiCalls = 0;
     globalThis.fetch = async url => {
@@ -1520,9 +1520,9 @@ try {
     assert.equal(geminiCalls, 1, "A complete hand must pass normalization without a quota-consuming repair call.");
     for (const shot of responseWithHand.body.shots) {
       const hand = shot.layers.find(layer => layer.id === "chef_hand");
-      assert.equal(hand?.part_id, "chef_hand");
+      assert.equal(hand?.part_id, "hand", "Anatomical identity must be inferred from the explicit hand ID and Spanish description.");
       assert.equal(hand?.role, "subject", "The explicitly anatomical hand must remain part of the character rig.");
-      assert.equal(hand?.character_id, "main_character");
+      assert.equal(hand?.character_id, "hero", "The hand must inherit the stable character ID from its head/torso rig.");
       assert.equal(hand?.parent_part_id, "torso");
     }
   }
