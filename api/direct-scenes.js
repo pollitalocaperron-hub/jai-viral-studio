@@ -666,7 +666,69 @@ function parseGeometryRepairOutput(raw) {
   }
   return null;
 }
-export function mergeGeometryRepairPaths(shots, repair) {
+export async function requestGeminiGeometryRepairWithGroqFallback(prompt, timeoutMs = 26000, maxTokens = 3200) {
+  try {
+    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
+      method: "POST",
+      headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.1, maxOutputTokens: maxTokens } }),
+      signal: AbortSignal.timeout(timeoutMs)
+    });
+    const raw = await response.text();
+    const data = parseProviderPayload(raw, response, "Gemini geometry repair");
+    const output = data?.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "";
+    if (!output) throw new Error("Gemini no devolvió contenido para reparar la geometría.");
+    return { output, provider: "Gemini 3.5 Flash-Lite" };
+  } catch (geminiError) {
+    if (Number(geminiError?.status) !== 429 || !process.env.GROQ_API_KEY) throw geminiError;
+    console.warn("[JAI][Scene Director] Gemini agotó la cuota gratuita durante la reparación; se intenta Groq sin coste adicional.");
+    try {
+      const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + process.env.GROQ_API_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: "openai/gpt-oss-120b",
+          messages: [
+            { role: "system", content: "Eres un especialista en reparación de geometría vectorial 2D. Devuelve exclusivamente JSON válido con la propiedad repairs solicitada. Conserva los IDs y modifica solo las capas enumeradas." },
+            { role: "user", content: prompt }
+          ],
+          response_format: { type: "json_object" },
+          temperature: 0.1,
+          reasoning_effort: "low",
+          max_completion_tokens: maxTokens
+        }),
+        signal: AbortSignal.timeout(timeoutMs)
+      });
+      const raw = await response.text();
+      const data = parseProviderPayload(raw, response, "Groq geometry repair");
+      const finishReason = data.choices?.[0]?.finish_reason || null;
+      if (finishReason === "length") {
+        const error = new Error("Groq truncó la reparación geométrica por el límite de tokens.");
+        error.status = 502;
+        throw error;
+      }
+      const output = data.choices?.[0]?.message?.content || "";
+      if (!output) throw new Error("Groq no devolvió contenido para reparar la geometría.");
+      return { output, provider: "Groq GPT-OSS 120B" };
+    } catch (groqError) {
+      if (Number(groqError?.status) === 429) {
+        const error = new Error("Gemini y Groq agotaron sus cuotas gratuitas durante la reparación geométrica. El plan original y el checkpoint se conservan.");
+        error.status = 429;
+        error.providerFailures = [
+          { provider: "Gemini 3.5 Flash-Lite", status: 429, message: String(geminiError?.message || "Cuota agotada").slice(0, 220), retryAfterSeconds: Number(geminiError?.retryAfterSeconds) || null },
+          { provider: "Groq GPT-OSS 120B", status: 429, message: String(groqError?.message || "Cuota agotada").slice(0, 220), retryAfterSeconds: Number(groqError?.retryAfterSeconds) || null }
+        ];
+        throw error;
+      }
+      groqError.providerFailures = [
+        { provider: "Gemini 3.5 Flash-Lite", status: 429, message: String(geminiError?.message || "Cuota agotada").slice(0, 220), retryAfterSeconds: Number(geminiError?.retryAfterSeconds) || null },
+        { provider: "Groq GPT-OSS 120B", status: Number(groqError?.status || 502), message: String(groqError?.message || "Error de Groq").slice(0, 220) }
+      ];
+      throw groqError;
+    }
+  }
+}
+function mergeGeometryRepairPaths(shots, repair) {
   if (!Array.isArray(repair?.repairs)) return 0;
   let updated = 0;
   for (const item of repair.repairs) {
@@ -1835,6 +1897,7 @@ export default async function handler(req, res) {
       }
     }
   }
+  let geometryRepairProviderUsed = null;
   for (let geometryRepairRound = 0; geometryRepairRound < 12 && parsed && validationError && provider.startsWith("Gemini"); geometryRepairRound++) {
     const duplicateCompositionError = /reutilizó la misma composición completa en escenas distintas/i.test(String(validationError || ""));
     const duplicatePathError = /repite una ruta vectorial/i.test(String(validationError || ""));
@@ -1884,16 +1947,9 @@ export default async function handler(req, res) {
         "Devuelve SOLO un objeto JSON con una propiedad repairs (arreglo). Cada elemento incluye shot_index, shot_id, scene_index y layers; cada capa incluye id y path_d. Incluye exactamente una reparación por cada ID solicitado y ninguna capa adicional.",
         "Objetivos: " + JSON.stringify(targets)
       ].join("\n\n");
-      const repairResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
-        method: "POST",
-        headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: repairPrompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.1, maxOutputTokens: 3200 } }),
-        signal: AbortSignal.timeout(26000)
-      });
-      const repairRaw = await repairResponse.text();
-      const repairData = parseProviderPayload(repairRaw, repairResponse, "Gemini geometry repair");
-      const repairText = repairData?.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "";
-      const repair = parseGeometryRepairOutput(repairText);
+      const repairResult = await requestGeminiGeometryRepairWithGroqFallback(repairPrompt, 26000, 3200);
+      geometryRepairProviderUsed = repairResult.provider;
+      const repair = parseGeometryRepairOutput(repairResult.output);
       const returned = (repair?.repairs || []).flatMap(item => (item.layers || []).map(layer => Number(item.shot_index) + ":" + String(layer.id || "")));
       if (returned.length !== expected.length || new Set(returned).size !== expected.length || expected.some(key => !returned.includes(key))) {
         throw new Error("Gemini no devolvió exactamente las capas requeridas para la reparación geométrica.");
@@ -1917,16 +1973,9 @@ export default async function handler(req, res) {
         }));
         const retryPrompt = repairPrompt + "\n\nSEGUNDO INTENTO OBLIGATORIO: la primera ruta fue rechazada por el validador con este error: " + validationError +
           ". Corrige específicamente ese defecto. La ruta debe cumplir todos los mínimos de longitud, curvas, cierre Z y área visible; no repitas la geometría rechazada. Objetivos actuales: " + JSON.stringify(retryTargets);
-        const retryResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
-          method: "POST",
-          headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
-          body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: retryPrompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.1, maxOutputTokens: 3200 } }),
-          signal: AbortSignal.timeout(24000)
-        });
-        const retryRaw = await retryResponse.text();
-        const retryData = parseProviderPayload(retryRaw, retryResponse, "Gemini geometry repair retry");
-        const retryText = retryData?.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "";
-        const retryRepair = parseGeometryRepairOutput(retryText);
+        const retryResult = await requestGeminiGeometryRepairWithGroqFallback(retryPrompt, 24000, 3200);
+        geometryRepairProviderUsed = retryResult.provider;
+        const retryRepair = parseGeometryRepairOutput(retryResult.output);
         const retryReturned = (retryRepair?.repairs || []).flatMap(item => (item.layers || []).map(layer => Number(item.shot_index) + ":" + String(layer.id || "")));
         if (retryReturned.length !== expected.length || new Set(retryReturned).size !== expected.length || expected.some(key => !retryReturned.includes(key))) {
           throw new Error("Gemini no devolvió exactamente las capas requeridas en el segundo intento geométrico.");
@@ -1966,9 +2015,17 @@ export default async function handler(req, res) {
         console.warn("[JAI][Scene Director] La reparación corrigió una capa, pero queda otro defecto visual; se continúa con el siguiente objetivo:", validationError);
         continue;
       }
-      provider = "Gemini 3.5 Flash-Lite (reparación geométrica dirigida)";
+      provider = (geometryRepairProviderUsed || "Gemini 3.5 Flash-Lite") + " (reparación geométrica dirigida)";
       console.info("[JAI][Scene Director] Gemini reparó geometría dirigida:", JSON.stringify({ repairedLayers: updated, scenes: targets.map(item => item.scene_index) }));
     } catch (repairError) {
+      if (Number(repairError?.status) === 429) {
+        return res.status(429).json({
+          error: "Los proveedores gratuitos agotaron su cuota durante la reparación geométrica. No se aplicó una reparación parcial; el proyecto y el checkpoint se conservan.",
+          diagnosticCode: "FREE_QUOTA_EXHAUSTED",
+          checkpointPreserved: true,
+          providerFailures: repairError.providerFailures || [{ provider: "Geometry repair", status: 429, message: String(repairError?.message || repairError).slice(0, 240), retryAfterSeconds: Number(repairError?.retryAfterSeconds) || null }]
+        });
+      }
       validationError = "La reparación geométrica dirigida no pudo completarse sin relajar la validación: " + String(repairError?.message || repairError).slice(0, 420);
       console.error("[JAI][Scene Director] Falló la reparación geométrica dirigida:", String(repairError?.message || repairError).slice(0, 500));
       break;
