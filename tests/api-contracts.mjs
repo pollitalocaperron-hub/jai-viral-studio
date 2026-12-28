@@ -1267,6 +1267,39 @@ try {
     assert.equal(retryResponse.body.shots[0].layers.find(layer => layer.id === "prop").path_d, acceptedPath);
   }
 
+  // If Gemini leaves a work surface across the chef's face, preserve its shape and move it below the face zone.
+  {
+    const story = makeValidPlan().story;
+    const shots = makeValidDirectorShots(story);
+    const board = shots[0].layers.find(layer => layer.id === "prop");
+    board.description = "Tabla de cortar de madera con borde biselado";
+    board.role = "prop";
+    board.path_d = "M 160 300 C 180 280 210 275 240 285 L 470 285 C 495 290 510 310 505 335 L 485 420 C 475 445 450 455 425 450 L 205 450 C 180 445 155 425 150 400 Z";
+    const overlappingPath = board.path_d;
+    let geminiCalls = 0;
+    globalThis.fetch = async url => {
+      const target = String(url);
+      if (target.includes("api.groq.com")) return response({ error: { message: "Temporary Groq service unavailable" } }, 503);
+      if (target.includes("generativelanguage.googleapis.com")) {
+        geminiCalls++;
+        const text = geminiCalls === 1 ? JSON.stringify(shots) : JSON.stringify({
+          repairs: [{ shot_index: 0, shot_id: shots[0].shot_id, scene_index: 0, layers: [{ id: "prop", path_d: overlappingPath }] }]
+        });
+        return response({ candidates: [{ content: { parts: [{ text }] } }] });
+      }
+      throw new Error("Unexpected provider in face-clearance geometry regression: " + target);
+    };
+    const faceClearanceResponse = mockResponse();
+    await directScenesHandler({ method: "POST", body: { topic: "Chef y tabla de trabajo", script: "El chef coloca ingredientes en la tabla.", story, retention_map: [] } }, faceClearanceResponse);
+    assert.equal(faceClearanceResponse.statusCode, 200, JSON.stringify(faceClearanceResponse.body));
+    assert.equal(geminiCalls, 3, "The overlap fixture exercises both focused repair attempts before deterministic spatial fitting");
+    const repairedShot = faceClearanceResponse.body.shots[0];
+    const repairedBoard = repairedShot.layers.find(layer => layer.id === "prop");
+    const repairedHead = repairedShot.layers.find(layer => layer.part_id === "head");
+    assert.ok(repairedBoard.pivot_y > repairedHead.pivot_y + 300, "The board must be repositioned below the chef's face without deleting or simplifying its vector shape");
+    assert.notEqual(repairedBoard.path_d, overlappingPath);
+  }
+
   // Groq compact JSON mode is expanded and fully validated by the application.
   {
     const story = makeValidPlan().story;
