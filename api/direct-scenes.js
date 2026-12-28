@@ -1183,6 +1183,33 @@ export default async function handler(req, res) {
               part_id: cleanRigReference(layer.part_id),
               parent_part_id: cleanRigReference(layer.parent_part_id)
             }));
+            // Recover omitted rig metadata only when the provider clearly supplied a complete,
+            // separately identifiable human anatomy. Never synthesize a partial character.
+            const anatomyPart = layer => {
+              const text = [layer?.id, layer?.part_id, layer?.role, layer?.description].join(" ").toLowerCase().replace(/[_-]+/g, " ");
+              if (/\\b(head|cabeza)\\b/.test(text)) return "head";
+              if (/\\b(torso|body|cuerpo|chest)\\b/.test(text)) return "torso";
+              if (/\\b(hand|mano)\\b/.test(text)) return "hand";
+              if (/\\b(arm|brazo)\\b/.test(text)) return "arm";
+              return "";
+            };
+            const humanContext = /\\b(chef|person|human|protagonist|host|cook|persona|humano)\\b/i.test(clean(normalized.subject, 180)) ||
+              normalized.layers.some(layer => /\\b(chef|person|human|protagonist|host|cook|persona|humano)\\b/i.test(clean(layer.description, 180)));
+            if (humanContext) {
+              const anatomy = normalized.layers.map(layer => ({ layer, part: clean(layer.part_id, 80) || anatomyPart(layer) })).filter(item => item.part);
+              const parts = new Set(anatomy.map(item => item.part.toLowerCase().replace(/[ -]+/g, "_")));
+              if (parts.has("head") && parts.has("torso") && [...parts].some(part => /arm|hand/.test(part))) {
+                const inferredCharacterId = anatomy.map(item => clean(item.layer.character_id, 80)).find(Boolean) || "main_character";
+                const hasArm = parts.has("arm");
+                for (const item of anatomy) {
+                  item.layer.character_id = clean(item.layer.character_id, 80) || inferredCharacterId;
+                  item.layer.part_id = clean(item.layer.part_id, 80) || item.part;
+                  if (!clean(item.layer.parent_part_id, 80) && item.part !== "torso") {
+                    item.layer.parent_part_id = item.part === "hand" && hasArm ? "arm" : "torso";
+                  }
+                }
+              }
+            }
             // Optional rigs are kept only when every referenced parent exists in the same shot.
             // An isolated hand/arm can remain a standalone semantic layer; it must not poison the whole plan.
             const rigPartsByCharacter = new Map();
