@@ -618,8 +618,8 @@ export function buildGeometryRepairTargets(shots) {
       const faceOverlapHead = Boolean(headBounds && bounds && overlapWidth * overlapHeight / Math.max(1, headBounds.width * headBounds.height) > 0.08);
       const visibleBounds = getVectorPathBounds(layer.path_d);
       const fineLineDetail = isFineLineDetailLayer(layer);
-      const minimumVisibleArea = role === "effect" ? 0.00015 : isEssentialIngredientLayer(layer) ? 0.004 :
-        isFunctionalToolLayer(layer) ? 0.0025 : 0.001;
+      const minimumVisibleArea = isEssentialIngredientLayer(layer) ? 0.004 :
+        isFunctionalToolLayer(layer) ? 0.0025 : role === "effect" ? 0.00015 : 0.001;
       const hasInsufficientVisibleArea = fineLineDetail ? !isValidFineLineDetail(layer) :
         (!visibleBounds || visibleBounds.width < 12 || visibleBounds.height < 12 || visibleBounds.areaRatio < minimumVisibleArea);
       const hasUnclearSubjectScale = isMainSubject && visibleBounds &&
