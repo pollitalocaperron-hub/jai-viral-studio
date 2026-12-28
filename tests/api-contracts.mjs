@@ -1182,6 +1182,16 @@ try {
         const malformedResult = await requestGeminiGeometryRepairWithGroqFallback("repair only vein_1");
         assert.equal(malformedResult.provider, "Groq GPT-OSS 120B");
 
+        const forcedCalls = [];
+        globalThis.fetch = async url => {
+          forcedCalls.push(String(url));
+          return groqSuccess();
+        };
+        const forcedGroqResult = await requestGeminiGeometryRepairWithGroqFallback("repair only vein_1", 26000, 3200, true);
+        assert.equal(forcedGroqResult.provider, "Groq GPT-OSS 120B");
+        assert.equal(forcedCalls.length, 1);
+        assert.match(forcedCalls[0], /api\.groq\.com/);
+
         globalThis.fetch = async () => new Response(JSON.stringify({ error: { message: "free quota exhausted" } }), { status: 429 });
         await assert.rejects(
           requestGeminiGeometryRepairWithGroqFallback("repair only vein_1"),
