@@ -528,7 +528,14 @@ try {
           return response({ choices: [{ message: { content: '{"shots":[{"scene_index":0' }, finish_reason: "length" }], usage: { completion_tokens: 6300 } });
         }
         if (target.includes("generativelanguage.googleapis.com")) {
-          return response({ candidates: [{ content: { parts: [{ text: JSON.stringify({ scenes: shots.map(shot => ({ ...shot })) }) }] } }] });
+          const malformedScenes = shots.map(shot => ({
+            ...shot,
+            animation_steps: shot.animation_steps.map(step => ({
+              ...step, from_transform: Object.values(step.from_transform), to_transform: Object.values(step.to_transform)
+            }))
+          }));
+          const malformedJson = JSON.stringify({ scenes: malformedScenes }).replace(/("from_transform":\\[[^\\]]+\\]),"to_transform":(\\[[^\\]]+\\])/g, "$1,$2");
+          return response({ candidates: [{ content: { parts: [{ text: malformedJson }] } }] });
         }
         throw new Error("Unexpected provider in truncated Groq fallback test: " + target);
       };
