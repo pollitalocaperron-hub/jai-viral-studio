@@ -666,7 +666,7 @@ function parseGeometryRepairOutput(raw) {
   }
   return null;
 }
-export export async function requestGeminiGeometryRepairWithGroqFallback(prompt, timeoutMs = 26000, maxTokens = 3200) {
+export async function requestGeminiGeometryRepairWithGroqFallback(prompt, timeoutMs = 26000, maxTokens = 3200) {
   try {
     const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
       method: "POST",
