@@ -737,6 +737,37 @@ try {
       assert.equal(calls.length, 5, "Repeated scene geometry must use one Groq direction request and four bounded Gemini shot-repair batches rather than one oversized repair.");
     }
 
+    // Multiple subject labels are normalized to one dominant subject; secondary objects retain semantic roles.
+    {
+      const story = makeValidPlan().story;
+      const shots = makeValidDirectorShots(story);
+      const firstShot = shots[0];
+      const detail = firstShot.layers.find(layer => layer.id === "detail");
+      const prop = firstShot.layers.find(layer => layer.id === "prop");
+      detail.role = "subject";
+      prop.role = "main_subject";
+      const calls = [];
+      globalThis.fetch = async url => {
+        calls.push(String(url));
+        assert.ok(String(url).includes("api.groq.com"), "Subject-role normalization should not require a second provider call.");
+        return response({ choices: [{ message: { content: JSON.stringify({ shots }) }, finish_reason: "stop" }] });
+      };
+      const normalized = mockResponse();
+      await directScenesHandler({ method: "POST", body: {
+        topic: "Proceso educativo", script: "El personaje manipula una herramienta.", story, retention_map: []
+      } }, normalized);
+      assert.equal(normalized.statusCode, 200, JSON.stringify(normalized.body));
+      assert.equal(calls.length, 1);
+      for (const shot of normalized.body.shots) {
+        const subjects = shot.layers.filter(layer => ["subject", "main_subject", "primary_subject"].includes(String(layer.role).toLowerCase()));
+        assert.equal(subjects.length, 1, "Every shot must retain exactly one semantic main subject.");
+      }
+      assert.equal(normalized.body.shots[0].layers.find(layer => layer.id === "subject").role, "subject", "The character torso remains the main subject.");
+      assert.equal(normalized.body.shots[0].layers.find(layer => layer.id === "detail").role, "prop");
+      assert.equal(normalized.body.shots[0].layers.find(layer => layer.id === "prop").role, "prop");
+      assert.equal(normalized.body.fallback_mode, false);
+    }
+
     // Duplicate paths involving a subject/background role must still target only the later redundant layer.
     {
       const story = makeValidPlan().story;
