@@ -957,6 +957,7 @@ export default async function handler(req, res) {
   let output = reusableShotPlan ? JSON.stringify({ shots: reusableShotPlan }) : "", provider = reusableShotPlan ? "Plan recuperado (sin IA)" : "", groqFailure = null, geminiFailure = null, fallbackMode = false, fallbackReason = null;
   let groqResponseMeta = null;
   let geminiResponseMeta = null;
+  let geminiRequestStartedAt = 0;
   // Groq es el motor primario; Gemini es respaldo solo ante fallos que no sean de cuota.
   // Ante HTTP 429 se pausa para no gastar una segunda cuota gratuita.
   if (!output && process.env.GROQ_API_KEY && !isolatedGeminiPreviewTest && !visualRepairMode && !preferGeminiDirector) {
@@ -986,6 +987,7 @@ export default async function handler(req, res) {
   }
   if (!output && (groqFailure?.status !== 429 || visualRepairMode || preferGeminiDirector) && process.env.GEMINI_API_KEY && !isolatedGroqPreviewTest) {
     try {
+      geminiRequestStartedAt = Date.now();
       const requestGemini = timeoutMs => fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
         method: "POST",
         headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
@@ -1478,6 +1480,42 @@ export default async function handler(req, res) {
     return null;
   };
   let parsed = parseDirectorOutput(output, story);
+  // Gemini can finish with STOP while returning an incomplete JSON document. Retry once with a
+  // compact, complete-output instruction when enough of the function time budget remains.
+  if (!parsed && provider.startsWith("Gemini") && !visualRepairMode && geminiRequestStartedAt) {
+    const elapsed = Date.now() - geminiRequestStartedAt;
+    const retryBudgetMs = Math.min(16000, Math.max(0, 54000 - elapsed - 1200));
+    if (retryBudgetMs >= 7000) {
+      try {
+        const initialMeta = geminiResponseMeta;
+        const retryPrompt = prompt + "\n\nREINTENTO OBLIGATORIO POR JSON INCOMPLETO: la respuesta anterior terminó antes de cerrar el documento. NO continúes desde el fragmento anterior. Regenera desde cero un único objeto JSON completo con propiedad shots y exactamente una toma para cada escena del storyboard (4–5 tomas). Cada toma debe contener exactamente seis capas independientes y dos pasos de animación. Usa JSON compacto en una sola línea; descriptions de 3–6 palabras; narration_segment de 8–12 palabras; visual_prompt_en de 25–35 palabras; cada path_d cerrado de 80–150 caracteres con detalles funcionales. No omitas escenas, capas ni campos obligatorios. No añadas explicaciones, prefijos, sufijos ni firmas. Verifica mentalmente que todos los corchetes y llaves estén cerrados antes de responder.";
+        const retryRequest = timeoutMs => fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
+          method: "POST",
+          headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
+          body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: retryPrompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.1, maxOutputTokens: 8192, thinkingConfig: { thinkingLevel: "MINIMAL" } } }),
+          signal: AbortSignal.timeout(timeoutMs)
+        });
+        const { response: retryResponse } = await fetchGeminiWithRetry(retryRequest, { timeoutMs: retryBudgetMs, budgetMs: retryBudgetMs, maxAttempts: 1 });
+        const retryRaw = await retryResponse.text();
+        const retryData = parseProviderPayload(retryRaw, retryResponse, "Gemini JSON completion retry");
+        const retryOutput = retryData.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "";
+        const retryMeta = { finishReason: retryData.candidates?.[0]?.finishReason || null, promptTokenCount: retryData.usageMetadata?.promptTokenCount ?? null, candidatesTokenCount: retryData.usageMetadata?.candidatesTokenCount ?? null, totalTokenCount: retryData.usageMetadata?.totalTokenCount ?? null };
+        const retryParsed = retryOutput ? parseDirectorOutput(retryOutput, story) : null;
+        if (retryParsed) {
+          output = retryOutput;
+          parsed = retryParsed;
+          geminiResponseMeta = { ...retryMeta, retryAttempt: true, initialAttempt: initialMeta };
+          console.info("[JAI][Scene Director] Gemini completó el JSON en un segundo intento acotado:", JSON.stringify({ initialFinishReason: initialMeta?.finishReason, retryFinishReason: retryMeta.finishReason, elapsedMs: Date.now() - geminiRequestStartedAt }));
+        } else {
+          geminiResponseMeta = { ...initialMeta, retryAttempt: true, retryFinishReason: retryMeta.finishReason, retryCandidateTokens: retryMeta.candidatesTokenCount };
+          console.warn("[JAI][Scene Director] El segundo intento de Gemini también devolvió JSON incompleto.");
+        }
+      } catch (retryError) {
+        geminiFailure = { status: Number(retryError?.status || 0), message: ("Reintento de JSON Gemini: " + String(retryError?.message || retryError)).slice(0, 260), retryAfterSeconds: Number(retryError?.retryAfterSeconds) || null };
+        console.warn("[JAI][Scene Director] No se pudo completar el reintento JSON:", geminiFailure.message);
+      }
+    }
+  }
   if (visualRepairMode) {
     const requestedIds = new Set(repair_feedback.map(item => String(item.shot_id)));
     const returnedShots = Array.isArray(parsed?.shots) ? parsed.shots : [];
