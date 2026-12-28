@@ -1142,7 +1142,7 @@ try {
     await directScenesHandler({ method: "POST", body: { topic: "Estados físicos distintos", script: "El proceso cambia en cada etapa.", story, retention_map: [] } }, repairedSceneResponse);
     assert.equal(repairedSceneResponse.statusCode, 200, JSON.stringify(repairedSceneResponse.body));
     assert.equal(geminiCalls, 2, "Gemini must perform one focused geometry repair after the duplicate-scene validation fails");
-    assert.match(repairedSceneResponse.body.provider, /reparación de geometría entre escenas/i);
+    assert.match(repairedSceneResponse.body.provider, /reparación geométrica dirigida/i);
     assert.equal(repairedSceneResponse.body.shot_count, shots.length);
     for (let sceneIndex = 1; sceneIndex < story.length; sceneIndex++) {
       const before = shots.find(shot => shot.scene_index === 0).layers.find(layer => layer.id === "subject").path_d;
