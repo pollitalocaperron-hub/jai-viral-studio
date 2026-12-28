@@ -440,6 +440,18 @@ function canonicalDirectorLayerId(value) {
   const match = raw.match(/^(subject|head|arm|context|detail|prop)(?:[_\-\s]?\d+)?$/i);
   return match ? match[1].toLowerCase() : raw;
 }
+function isEssentialIngredientLayer(layer) {
+  const role = String(layer?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  const description = String(layer?.description || "").toLowerCase();
+  return role === "ingredient" ||
+    /\b(beef|steak|patty|burger|meat|cheese|bun|vegetable|water|agua|molecule|molécula|glucose|glucosa|sugar|azucar|azúcar|oxygen|oxigeno|oxígeno|carbon dioxide|dióxido de carbono|co2)\b/.test(description);
+}
+function isFunctionalToolLayer(layer) {
+  const role = String(layer?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  const description = String(layer?.description || "").toLowerCase();
+  return ["tool", "utensil", "appliance", "appliance_component"].includes(role) ||
+    /\b(knife|spatula|skillet|pan|pot|shaker|utensil|herramienta|utensilio)\b/.test(description);
+}
 export function isFineLineDetailLayer(layer) {
   if (String(layer?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_") !== "detail") return false;
   const identity = [layer?.id, layer?.description].map(value => String(value || ""))
@@ -606,8 +618,8 @@ export function buildGeometryRepairTargets(shots) {
       const faceOverlapHead = Boolean(headBounds && bounds && overlapWidth * overlapHeight / Math.max(1, headBounds.width * headBounds.height) > 0.08);
       const visibleBounds = getVectorPathBounds(layer.path_d);
       const fineLineDetail = isFineLineDetailLayer(layer);
-      const minimumVisibleArea = role === "effect" ? 0.00015 : role === "ingredient" ? 0.004 :
-        ["tool", "utensil", "appliance", "appliance_component"].includes(role) ? 0.0025 : 0.001;
+      const minimumVisibleArea = role === "effect" ? 0.00015 : isEssentialIngredientLayer(layer) ? 0.004 :
+        isFunctionalToolLayer(layer) ? 0.0025 : 0.001;
       const hasInsufficientVisibleArea = fineLineDetail ? !isValidFineLineDetail(layer) :
         (!visibleBounds || visibleBounds.width < 12 || visibleBounds.height < 12 || visibleBounds.areaRatio < minimumVisibleArea);
       const hasUnclearSubjectScale = isMainSubject && visibleBounds &&
@@ -785,16 +797,11 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
     // Essential ingredients and functional tools must remain legible in every
     // visual style, including object-only scientific explainers without characters.
     for (const layer of shot.layers) {
-      const role = String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
-      const description = String(layer.description || "").toLowerCase();
       const bounds = getVectorPathBounds(layer.path_d);
-      if ((role === "ingredient" || /\b(beef|steak|patty|burger|meat|cheese|bun|vegetable|water|agua|molecule|molécula)\b/.test(description)) &&
-          bounds && bounds.areaRatio < 0.004) {
+      if (isEssentialIngredientLayer(layer) && bounds && bounds.areaRatio < 0.004) {
         return "La capa " + layer.id + " de la toma " + (index + 1) + " es un ingrediente demasiado pequeño para reconocerse (área " + bounds.areaRatio.toFixed(4) + ").";
       }
-      if ((["tool", "utensil", "appliance", "appliance_component"].includes(role) ||
-          /\b(knife|spatula|skillet|pan|pot|shaker|utensil|herramienta|utensilio)\b/.test(description)) &&
-          bounds && bounds.areaRatio < 0.0025) {
+      if (isFunctionalToolLayer(layer) && bounds && bounds.areaRatio < 0.0025) {
         return "La herramienta " + layer.id + " de la toma " + (index + 1) + " no tiene tamaño funcional legible (área " + bounds.areaRatio.toFixed(4) + ").";
       }
     }
