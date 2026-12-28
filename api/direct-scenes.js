@@ -440,13 +440,13 @@ function canonicalDirectorLayerId(value) {
   const match = raw.match(/^(subject|head|arm|context|detail|prop)(?:[_\-\s]?\d+)?$/i);
   return match ? match[1].toLowerCase() : raw;
 }
-function isFineLineDetailLayer(layer) {
+export function isFineLineDetailLayer(layer) {
   if (String(layer?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_") !== "detail") return false;
   const identity = [layer?.id, layer?.description].map(value => String(value || ""))
     .join(" ").toLowerCase().replace(/[_-]+/g, " ").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   return /\b(vein|veins|vascular|vessel|stoma|stomata|pore|pores|cell.?grid|cell.?wall|membrane|capillary|filament|fiber|fibre|nerve|nervure|nervio|nervadura|estoma|poro|membrana|vaso conductor)\b/.test(identity);
 }
-function isValidFineLineDetail(layer) {
+export function isValidFineLineDetail(layer) {
   const path = String(layer?.path_d || "").trim();
   const bounds = getVectorPathBounds(path);
   const hasSegments = (path.match(/[CcQq]/g) || []).length >= 1 || (path.match(/[LlHhVv]/g) || []).length >= 2;
