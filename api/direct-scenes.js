@@ -480,7 +480,7 @@ function isDetailedVectorPath(path, role = "", partId = "") {
   return value.length >= minLength && value.length <= 4000 && visibleGeometry &&
     ((value.match(/[CcQq]/g) || []).length >= minCurves || (value.match(/[LlHhVv]/g) || []).length >= minLines) && /[Zz]$/.test(value);
 }
-function buildGeometryRepairTargets(shots) {
+export function buildGeometryRepairTargets(shots) {
   const representatives = new Map();
   for (const shot of Array.isArray(shots) ? shots : []) {
     const sceneIndex = Number(shot?.scene_index);
