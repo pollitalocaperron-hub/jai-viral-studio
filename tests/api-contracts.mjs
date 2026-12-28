@@ -2302,7 +2302,7 @@ try {
     }
     drop.description = "Gota de agua reconocible que entra en la hoja";
     drop.role = "ingredient";
-    drop.path_d = "M 340 500 C 350 480 370 480 380 500 C 390 520 370 540 360 550 C 350 540 330 520 340 500 Z";
+    drop.path_d = "M 350 510 C 355 500 365 500 370 510 C 375 520 365 530 360 535 C 355 530 345 520 350 510 Z";
     const repairedPath = "M 300 480 C 315 445 345 430 370 445 C 405 465 410 510 390 540 C 370 570 335 575 310 550 C 290 530 285 500 300 480 Z";
     let calls = 0;
     globalThis.fetch = async (url, options = {}) => {
