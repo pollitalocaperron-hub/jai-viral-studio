@@ -2109,7 +2109,7 @@ export default async function handler(req, res) {
       break;
     }
   }
-  if (!validationError && geometryRepairProviderUsed) {
+  if (geometryRepairProviderUsed) {
     provider = geometryRepairProviderUsed + " (reparación geométrica dirigida)";
   }
   // Gemini may return a parseable plan with a structural contract defect (for example, seven
