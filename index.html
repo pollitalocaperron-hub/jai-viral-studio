@@ -151,8 +151,10 @@ button{border:0;border-radius:12px;padding:13px 16px;font:700 14px system-ui;cur
 <footer>J.A.I. Viral Studio · Memoria editorial acumulativa · Exportación MP4 verificado; sin respaldo WebM.</footer></div>
 
 <script>
-const JAI_API_BASE=location.hostname==="pollitalocaperron-hub.github.io"?"https://jai-viral-studio.vercel.app":"";function jaiApiUrl(path){return JAI_API_BASE+path;}
-const JAI_REMOTE_RECOVERY_BASE=new URLSearchParams(location.search).get("jaiRemoteRecovery")==="1"?"https://jai-viral-studio-api-dev.cesarjulio21hdz.workers.dev":"";const JAI_REMOTE_RUNNER_ENABLED=!!JAI_REMOTE_RECOVERY_BASE&&new URLSearchParams(location.search).get("jaiRemoteRunner")==="1";
+const JAI_API_BASE=location.hostname==="pollitalocaperron-hub.github.io"?"https://jai-viral-studio.vercel.app":"";
+const JAI_REMOTE_RECOVERY_BASE=new URLSearchParams(location.search).get("jaiRemoteRecovery")==="1"?"https://jai-viral-studio-api-dev.cesarjulio21hdz.workers.dev":"";
+const JAI_REMOTE_RUNNER_ENABLED=!!JAI_REMOTE_RECOVERY_BASE&&new URLSearchParams(location.search).get("jaiRemoteRunner")==="1";
+function jaiApiUrl(path){return JAI_REMOTE_RUNNER_ENABLED?JAI_REMOTE_RECOVERY_BASE+path:JAI_API_BASE+path;}
 let jaiRemoteRecoveryClientPromise=null;
 async function getJaiRemoteRecoveryClient(){
  if(!JAI_REMOTE_RECOVERY_BASE)return null;
