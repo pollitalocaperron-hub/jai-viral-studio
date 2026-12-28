@@ -1100,6 +1100,22 @@ try {
         assert.match(requests[0], /generativelanguage\.googleapis\.com/);
         assert.match(requests[1], /api\.groq\.com/);
 
+        const groqSuccess = () => new Response(JSON.stringify({ choices: [{
+          finish_reason: "stop",
+          message: { content: JSON.stringify({ repairs: [{ shot_index: 0, layers: [{ id: "vein_1", path_d: "M 40 220 C 45 400 55 600 60 880", fill: "none", stroke: "#112233", stroke_width: 3 }] }] }) }
+        }] }), { status: 200, headers: { "Content-Type": "application/json" } });
+        globalThis.fetch = async url => String(url).includes("generativelanguage.googleapis.com")
+          ? new Response(JSON.stringify({ error: { message: "Gemini temporary high demand" } }), { status: 503 })
+          : groqSuccess();
+        const highDemandResult = await requestGeminiGeometryRepairWithGroqFallback("repair only vein_1");
+        assert.equal(highDemandResult.provider, "Groq GPT-OSS 120B");
+
+        globalThis.fetch = async url => String(url).includes("generativelanguage.googleapis.com")
+          ? new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: '{"repairs":[' }] } }] }), { status: 200 })
+          : groqSuccess();
+        const malformedResult = await requestGeminiGeometryRepairWithGroqFallback("repair only vein_1");
+        assert.equal(malformedResult.provider, "Groq GPT-OSS 120B");
+
         globalThis.fetch = async () => new Response(JSON.stringify({ error: { message: "free quota exhausted" } }), { status: 429 });
         await assert.rejects(
           requestGeminiGeometryRepairWithGroqFallback("repair only vein_1"),
