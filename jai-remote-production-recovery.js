@@ -51,7 +51,7 @@ export function createRemoteProductionRecovery({
     const key = CREDENTIAL_PREFIX + safeTopicKey(topic);
     let saved = null;
     try { saved = JSON.parse(storage.getItem(key) || "null"); } catch {}
-    if (saved && /^[A-Za-z0-9_-]{8,100}$/.test(saved.id || "") && /^[A-Fa-f0-9]{64}$/.test(saved.token || "")) return saved;
+    if (saved && /^[A-Za-z0-9_-]{8,100}$/.test(saved.id || "") && /^[A-Za-z0-9_-]{64}$/.test(saved.token || "")) return saved;
     const bytes = new Uint8Array(TOKEN_BYTES);
     cryptoImpl.getRandomValues(bytes);
     const created = { id: "jai_" + encodeToken(cryptoImpl.getRandomValues(new Uint8Array(16))), token: encodeToken(bytes) };
