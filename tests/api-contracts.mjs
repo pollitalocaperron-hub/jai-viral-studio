@@ -737,17 +737,28 @@ try {
       assert.equal(calls.length, 5, "Repeated scene geometry must use one Groq direction request and four bounded Gemini shot-repair batches rather than one oversized repair.");
     }
 
-    // Multiple subject labels are normalized to one dominant subject; secondary objects retain semantic roles.
+    // Object-led shots normalize duplicate main-subject labels without inventing a human protagonist.
     {
       const story = makeValidPlan().story;
       const shots = makeValidDirectorShots(story);
       const firstShot = shots[0];
-      const detail = firstShot.layers.find(layer => layer.id === "detail");
-      const prop = firstShot.layers.find(layer => layer.id === "prop");
-      detail.role = "subject";
-      detail.path_d = "M 120 900 C 140 860 190 860 210 900 C 230 940 200 980 165 980 C 130 980 100 940 120 900 Z";
-      prop.role = "main_subject";
-      prop.path_d = "M 500 1000 C 520 960 560 960 590 990 C 620 1020 620 1070 590 1100 C 560 1130 520 1120 500 1090 C 480 1060 480 1020 500 1000 Z M 520 1030 C 535 1015 555 1015 570 1030 C 585 1045 570 1065 550 1065 C 530 1065 510 1045 520 1030 Z";
+      firstShot.subject = "Herramienta principal";
+      firstShot.visual_prompt_en = "A detailed object-only educational illustration of a recognizable metal tool in a clean workshop composition.";
+      for (const layer of firstShot.layers) {
+        delete layer.character_id;
+        delete layer.part_id;
+        delete layer.parent_part_id;
+      }
+      firstShot.layers.find(layer => layer.id === "head").description = "Contorno secundario del objeto";
+      firstShot.layers.find(layer => layer.id === "head").role = "detail";
+      firstShot.layers.find(layer => layer.id === "subject").description = "Soporte estructural secundario";
+      firstShot.layers.find(layer => layer.id === "subject").role = "subject";
+      firstShot.layers.find(layer => layer.id === "arm").description = "Detalle auxiliar del mecanismo";
+      firstShot.layers.find(layer => layer.id === "arm").role = "detail";
+      firstShot.layers.find(layer => layer.id === "detail").description = "Detalle gráfico auxiliar";
+      firstShot.layers.find(layer => layer.id === "detail").role = "subject";
+      firstShot.layers.find(layer => layer.id === "prop").description = "Herramienta principal claramente identificable";
+      firstShot.layers.find(layer => layer.id === "prop").role = "main_subject";
       const calls = [];
       globalThis.fetch = async url => {
         calls.push(String(url));
@@ -756,7 +767,7 @@ try {
       };
       const normalized = mockResponse();
       await directScenesHandler({ method: "POST", body: {
-        topic: "Proceso educativo", script: "El personaje manipula una herramienta.", story, retention_map: []
+        topic: "Proceso educativo", script: "La herramienta transforma el componente de forma observable.", story, retention_map: []
       } }, normalized);
       assert.equal(normalized.statusCode, 200, JSON.stringify(normalized.body));
       assert.equal(calls.length, 1);
@@ -764,9 +775,8 @@ try {
         const subjects = shot.layers.filter(layer => ["subject", "main_subject", "primary_subject"].includes(String(layer.role).toLowerCase()));
         assert.equal(subjects.length, 1, "Every shot must retain exactly one semantic main subject.");
       }
-      assert.equal(normalized.body.shots[0].layers.find(layer => layer.id === "subject").role, "subject", "The character torso remains the main subject.");
-      assert.equal(normalized.body.shots[0].layers.find(layer => layer.id === "detail").role, "detail", "Unclassified detail geometry must not be mislabeled as a physical prop.");
-      assert.equal(normalized.body.shots[0].layers.find(layer => layer.id === "prop").role, "prop");
+      assert.equal(normalized.body.shots[0].layers.find(layer => layer.id === "prop").role, "subject", "The layer matching shot.subject remains the dominant object.");
+      assert.equal(normalized.body.shots[0].layers.find(layer => layer.id === "detail").role, "detail", "Unclassified detail geometry must retain its semantic detail role.");
       assert.equal(normalized.body.fallback_mode, false);
     }
 
