@@ -677,10 +677,16 @@ export async function requestGeminiGeometryRepairWithGroqFallback(prompt, timeou
     const raw = await response.text();
     const data = parseProviderPayload(raw, response, "Gemini geometry repair");
     const output = data?.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "";
-    if (!output) throw new Error("Gemini no devolvió contenido para reparar la geometría.");
-    return { output, provider: "Gemini 3.5 Flash-Lite" };
+    const repair = output ? parseGeometryRepairOutput(output) : null;
+    if (!repair) {
+      const error = new Error("Gemini no devolvió JSON completo de reparación geométrica.");
+      error.status = 502;
+      throw error;
+    }
+    return { output, repair, provider: "Gemini 3.5 Flash-Lite" };
   } catch (geminiError) {
-    if (Number(geminiError?.status) !== 429 || !process.env.GROQ_API_KEY) throw geminiError;
+    const geminiStatus = Number(geminiError?.status || 0);
+    if (![0, 429, 502, 503, 504].includes(geminiStatus) || !process.env.GROQ_API_KEY) throw geminiError;
     console.warn("[JAI][Scene Director] Gemini agotó la cuota gratuita durante la reparación; se intenta Groq sin coste adicional.");
     try {
       const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
@@ -708,14 +714,19 @@ export async function requestGeminiGeometryRepairWithGroqFallback(prompt, timeou
         throw error;
       }
       const output = data.choices?.[0]?.message?.content || "";
-      if (!output) throw new Error("Groq no devolvió contenido para reparar la geometría.");
-      return { output, provider: "Groq GPT-OSS 120B" };
+      const repair = output ? parseGeometryRepairOutput(output) : null;
+      if (!repair) {
+        const error = new Error("Groq no devolvió JSON completo de reparación geométrica.");
+        error.status = 502;
+        throw error;
+      }
+      return { output, repair, provider: "Groq GPT-OSS 120B" };
     } catch (groqError) {
       if (Number(groqError?.status) === 429) {
         const error = new Error("Gemini y Groq agotaron sus cuotas gratuitas durante la reparación geométrica. El plan original y el checkpoint se conservan.");
         error.status = 429;
         error.providerFailures = [
-          { provider: "Gemini 3.5 Flash-Lite", status: 429, message: String(geminiError?.message || "Cuota agotada").slice(0, 220), retryAfterSeconds: Number(geminiError?.retryAfterSeconds) || null },
+          { provider: "Gemini 3.5 Flash-Lite", status: geminiStatus || 502, message: String(geminiError?.message || "Error del proveedor").slice(0, 220), retryAfterSeconds: Number(geminiError?.retryAfterSeconds) || null },
           { provider: "Groq GPT-OSS 120B", status: 429, message: String(groqError?.message || "Cuota agotada").slice(0, 220), retryAfterSeconds: Number(groqError?.retryAfterSeconds) || null }
         ];
         throw error;
@@ -1990,6 +2001,8 @@ export default async function handler(req, res) {
           ? "Las escenas consecutivas reutilizan la misma composición. Conserva identidad y continuidad, pero representa con geometría propia el estado físico diferente de cada escena."
           : duplicatePathError
           ? "Una capa repite exactamente el path_d de otra capa de la misma toma. Conserva intacta la primera capa de referencia y crea para cada ID solicitado una ruta vectorial completamente distinta, coherente con su propia descripción y función. No copies, transformes mínimamente ni reutilices el path_d de ninguna otra capa; la ruta reparada debe ser única dentro de la toma."
+          : targets.some(item => item.layers.some(layer => String(layer.id) === "subtitles_area"))
+          ? "La capa subtitles_area es solo un identificador técnico de reserva, NO una capa de subtítulos. Sustitúyela por un componente científico real y funcional (por ejemplo cloroplasto, molécula, estoma o detalle celular), con contorno reconocible y textura; no dibujes un marco, banda, rectángulo ni zona vacía. Devuelve description y role=detail junto con su geometría."
           : /La tabla de trabajo/i.test(String(validationError || ""))
           ? "La tabla de trabajo debe leerse como una tabla de cortar horizontal, ancha y baja: superficie rectangular orgánica de madera con esquinas redondeadas, borde lateral visible, veta y marcas de corte discretas. Su ancho debe ser al menos 1.2 veces su alto y ocupar un área funcional suficiente; no la dibujes vertical ni como bloque alto."
           : /trazo vectorial abierto/i.test(String(validationError || ""))
@@ -2004,12 +2017,12 @@ export default async function handler(req, res) {
           : /ingrediente demasiado pequeño/i.test(String(validationError || ""))
           ? "La silueta cerrada del ingrediente debe tener área >=0.4% del lienzo, al menos 90 caracteres y dos curvas C/Q. Devuelve el contorno orgánico completo con textura y detalles internos, ampliado sin deformar ni cambiar su identidad."
           : "Cada path_d debe tener al menos 90 caracteres, terminar en Z, incluir al menos dos comandos C/Q o seis comandos L/H/V, ocupar un área visible mayor al 0.1% del lienzo y ser coherente con la descripción, estado y acción de su toma. Cada ruta reparada debe ser distinta de todas las otras rutas de su toma. No devuelvas rutas cortas, rectángulos simples ni geometría duplicada.",
-        "Devuelve SOLO un objeto JSON con una propiedad repairs (arreglo). Cada elemento incluye shot_index, shot_id, scene_index y layers; cada capa incluye id y path_d; para trazos abiertos incluye también fill, stroke y stroke_width. Incluye exactamente una reparación por cada ID solicitado y ninguna capa adicional.",
+        "Devuelve SOLO un objeto JSON con una propiedad repairs (arreglo). Cada elemento incluye shot_index, shot_id, scene_index y layers; cada capa incluye id y path_d; para trazos abiertos incluye también fill, stroke y stroke_width; para subtitles_area incluye description y role=detail del objeto científico que la sustituye. Incluye exactamente una reparación por cada ID solicitado y ninguna capa adicional.",
         "Objetivos: " + JSON.stringify(targets)
       ].join("\n\n");
       const repairResult = await requestGeminiGeometryRepairWithGroqFallback(repairPrompt, 26000, 3200);
       geometryRepairProviderUsed = repairResult.provider;
-      const repair = parseGeometryRepairOutput(repairResult.output);
+      const repair = repairResult.repair;
       const returned = (repair?.repairs || []).flatMap(item => (item.layers || []).map(layer => Number(item.shot_index) + ":" + String(layer.id || "")));
       if (returned.length !== expected.length || new Set(returned).size !== expected.length || expected.some(key => !returned.includes(key))) {
         throw new Error("Gemini no devolvió exactamente las capas requeridas para la reparación geométrica.");
@@ -2035,7 +2048,7 @@ export default async function handler(req, res) {
           ". Corrige específicamente ese defecto. La ruta debe cumplir todos los mínimos de longitud, curvas, cierre Z y área visible; no repitas la geometría rechazada. Objetivos actuales: " + JSON.stringify(retryTargets);
         const retryResult = await requestGeminiGeometryRepairWithGroqFallback(retryPrompt, 24000, 3200);
         geometryRepairProviderUsed = retryResult.provider;
-        const retryRepair = parseGeometryRepairOutput(retryResult.output);
+        const retryRepair = retryResult.repair;
         const retryReturned = (retryRepair?.repairs || []).flatMap(item => (item.layers || []).map(layer => Number(item.shot_index) + ":" + String(layer.id || "")));
         if (retryReturned.length !== expected.length || new Set(retryReturned).size !== expected.length || expected.some(key => !retryReturned.includes(key))) {
           throw new Error("Gemini no devolvió exactamente las capas requeridas en el segundo intento geométrico.");
