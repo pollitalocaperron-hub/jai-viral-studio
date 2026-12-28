@@ -536,7 +536,15 @@ function buildGeometryRepairTargets(shots) {
       const overlapWidth = bounds ? Math.max(0, Math.min(headBounds.maxX, bounds.maxX) - Math.max(headBounds.minX, bounds.minX)) : 0;
       const overlapHeight = bounds ? Math.max(0, Math.min(headBounds.maxY, bounds.maxY) - Math.max(headBounds.minY, bounds.minY)) : 0;
       const faceOverlapHead = Boolean(headBounds && bounds && overlapWidth * overlapHeight / Math.max(1, headBounds.width * headBounds.height) > 0.08);
-      if (faceOverlapHead || duplicatedInsideShot || (!isNonObjectRole && (!isDetailedVectorPath(layer.path_d, role, layer.part_id) || (!isReusableRole && duplicateScenes.get(id)?.duplicateSceneIndexes?.has(sceneIndex))))) required.add(id);
+      const visibleBounds = getVectorPathBounds(layer.path_d);
+      const minimumVisibleArea = role === "effect" ? 0.00015 : 0.001;
+      const hasInsufficientVisibleArea = !visibleBounds || visibleBounds.width < 12 ||
+        visibleBounds.height < 12 || visibleBounds.areaRatio < minimumVisibleArea;
+      // The strict validator applies a visibility floor to every role, including environment
+      // layers such as roots. Keep the repair selector aligned with that rule.
+      if (faceOverlapHead || duplicatedInsideShot || hasInsufficientVisibleArea ||
+          (!isNonObjectRole && (!isDetailedVectorPath(layer.path_d, role, layer.part_id) ||
+            (!isReusableRole && duplicateScenes.get(id)?.duplicateSceneIndexes?.has(sceneIndex))))) required.add(id);
     }
     if (!required.size) return null;
     return {
