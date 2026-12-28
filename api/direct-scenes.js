@@ -286,7 +286,7 @@ function canonicalDirectorLayerId(value) {
 function normalizeDirectorLayer(layer) {
   layer.id = canonicalDirectorLayerId(layer.id);
   const semanticLayerText = (String(layer.id || "") + " " + String(layer.description || "")).toLowerCase();
-  const currentRole = String(layer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+  const currentRole = String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
   // Fine particles, steam, smoke and other transient visual phenomena are effects,
   // not full-size props. Classify them semantically so strict geometry checks use
   // the effect silhouette contract and Gemini repairs them with effect-specific paths.
@@ -349,9 +349,9 @@ function alignSingleShotScenesToStoryboard(shots, story) {
     // ingredient both arrive as subject aliases, prioritize the narrated
     // object and keep the chef as a supporting character layer.
     const subjectLayers = (shot.layers || []).filter(layer =>
-      ["subject", "main_subject", "primary_subject"].includes(String(layer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_")));
+      ["subject", "main_subject", "primary_subject"].includes(String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_")));
     if (subjectLayers.length > 1) {
-      const preferred = subjectLayers.find(layer => ["main_subject", "primary_subject"].includes(String(layer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_"))) || subjectLayers[0];
+      const preferred = subjectLayers.find(layer => ["main_subject", "primary_subject"].includes(String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_"))) || subjectLayers[0];
       preferred.role = "subject";
       for (const layer of subjectLayers) {
         if (layer === preferred) continue;
@@ -384,9 +384,9 @@ function buildGeometryRepairTargets(shots) {
   for (let shotIndex = 0; shotIndex < (Array.isArray(shots) ? shots.length : 0); shotIndex++) {
     const shot = shots[shotIndex], signatures = new Map();
     for (const layer of Array.isArray(shot?.layers) ? shot.layers : []) {
-      const role = String(layer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+      const role = String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
       if (["environment", "context", "background", "subject", "main_subject", "primary_subject", "character", "character_part"].includes(role)) continue;
-      const signature = String(layer.path_d || "").replace(/\\s+/g, " ").trim();
+      const signature = String(layer.path_d || "").replace(/\s+/g, " ").trim();
       if (!signatures.has(signature)) signatures.set(signature, []);
       signatures.get(signature).push(String(layer.id));
     }
@@ -497,8 +497,8 @@ function buildDuplicateSceneGeometryRepairTargets(shots) {
   for (const [sceneIndex, entry] of representatives) {
     const layers = (entry.shot.layers || []).filter(layer =>
       ["subject", "main_subject", "primary_subject", "detail", "prop", "object", "tool", "ingredient", "appliance", "appliance_component", "effect", "evidence"]
-        .includes(String(layer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_")));
-    const signature = layers.map(layer => String(layer.path_d || "").replace(/\\s+/g, " ").trim()).sort().join("|");
+        .includes(String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_")));
+    const signature = layers.map(layer => String(layer.path_d || "").replace(/\s+/g, " ").trim()).sort().join("|");
     if (!signatures.has(signature)) signatures.set(signature, []);
     signatures.get(signature).push(sceneIndex);
   }
@@ -510,8 +510,8 @@ function buildDuplicateSceneGeometryRepairTargets(shots) {
       const entry = representatives.get(sceneIndex);
       const layers = (entry?.shot.layers || []).filter(layer =>
         ["detail", "prop", "object", "tool", "ingredient", "appliance", "appliance_component", "effect", "evidence", "subject", "main_subject", "primary_subject"]
-          .includes(String(layer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_")));
-      const target = layers.find(layer => !["subject", "main_subject", "primary_subject"].includes(String(layer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_"))) || layers[0];
+          .includes(String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_")));
+      const target = layers.find(layer => !["subject", "main_subject", "primary_subject"].includes(String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_"))) || layers[0];
       if (!entry || !target) continue;
       targets.push({
         shot_index: entry.shotIndex,
@@ -584,7 +584,7 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
     }
     if (requireNarrativeCharacter) {
       for (const layer of shot.layers) {
-        const role = String(layer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+        const role = String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
         const description = String(layer.description || "").toLowerCase();
         const bounds = getVectorPathBounds(layer.path_d);
         const part = String(layer.part_id || "").toLowerCase().replace(/[ -]+/g, "_");
@@ -1384,9 +1384,9 @@ export default async function handler(req, res) {
         "Eres un director de arte vectorial 2D. La validación detectó que varias escenas consecutivas reutilizan exactamente la misma geometría para representar estados físicos diferentes.",
         "Repara únicamente las capas indicadas. Conserva identidad del sujeto, encuadre, paleta, personaje, anatomía, tiempos, IDs y todas las demás capas. Cambia la silueta o los detalles internos de path_d para que el estado físico solicitado sea visualmente distinto y reconocible.",
         "No añadas texto, no sustituyas el sujeto por otro objeto y no uses una variación cosmética mínima. Representa el cambio de estado con geometría funcional y específica.",
-        "Devuelve SOLO JSON: {\\"repairs\\":[{\\"shot_index\\":0,\\"shot_id\\":\\"id exacto\\",\\"scene_index\\":0,\\"layers\\":[{\\"id\\":\\"id exacto\\",\\"path_d\\":\\"ruta SVG completa\\\"}]}]}. Incluye exactamente una reparación por cada objetivo y ninguna capa adicional.",
+        "Devuelve SOLO un objeto JSON con una propiedad repairs (arreglo). Cada elemento incluye shot_index, shot_id, scene_index y layers; cada capa incluye id y path_d como una ruta SVG completa. Incluye exactamente una reparación por cada objetivo y ninguna capa adicional.",
         "Objetivos: " + JSON.stringify(targets)
-      ].join("\\n\\n");
+      ].join("\n\n");
       const repairResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
         method: "POST",
         headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
