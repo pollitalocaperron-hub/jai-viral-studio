@@ -1731,7 +1731,7 @@ export default async function handler(req, res) {
         "Cada capa debe conservar id único, description, role, path_d cerrado, fill, stroke, stroke_width, pivot_x y pivot_y. Cada paso debe conservar transformaciones completas y progresión válida. No uses placeholders ni inventes objetos.",
         "Defecto detectado por el validador: " + String(validationError || "").slice(0, 500),
         "Tomas exactas a reparar: " + JSON.stringify(requestedShots)
-      ].join("\\n\\n");
+      ].join("\n\n");
       const repairResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
         method: "POST",
         headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
