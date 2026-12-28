@@ -1,0 +1,32 @@
+name: Bootstrap first autonomous production (Preview only)
+
+on:
+  push:
+    branches:
+      - jai/build-production-checkpoint-recovery
+    paths:
+      - "tests/triggers/autonomous-production-runner"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jai-first-autonomous-production-bootstrap
+  cancel-in-progress: false
+
+jobs:
+  bootstrap:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Initialize durable checkpoint and request the isolated autonomous runner
+        env:
+          JAI_REMOTE_WORKER_URL: https://jai-viral-studio-api-dev.cesarjulio21hdz.workers.dev
+          JAI_PRODUCTION_TOPIC_FILE: tests/triggers/autonomous-production-runner
+          JAI_RUNNER_CALLBACK_SECRET: ${{ secrets.JAI_RUNNER_CALLBACK_SECRET }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: node tests/bootstrap-autonomous-production.mjs
