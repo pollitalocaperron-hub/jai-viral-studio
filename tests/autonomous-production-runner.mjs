@@ -20,6 +20,7 @@ try {
   const context = await browser.newContext({ acceptDownloads: true });
   const page = await context.newPage();
   await page.addInitScript(({ topicName, id, token }) => {
+    window.JAI_REQUIRE_REAL_AI = true;
     localStorage.setItem("jai.remote-production.v1:" + topicName, JSON.stringify({ id, token }));
   }, { topicName: topic, id: productionId, token: runnerSecret });
   const previewOrigin = new URL(preview).origin;
