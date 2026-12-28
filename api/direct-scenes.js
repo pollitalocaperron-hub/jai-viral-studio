@@ -241,7 +241,7 @@ function normalizeSubjectRoleCardinality(shots) {
     if (/\b(light|sunlight|sunbeam|photon|ray|rayo|luz|brillo|glow|effect|efecto)\b/.test(text)) return "effect";
     if (/\b(shaker|especiero|spatula|espátula|knife|cuchillo|pan|sartén|board|tabla|plate|plato|utensil|utensilio|tool|herramienta|beaker|vaso|microscope|microscopio|container|recipiente)\b/.test(text)) return "prop";
     if (/\b(food|meat|carne|patty|bun|bread|pan|cheese|queso|vegetable|verdura|fruit|fruta|ingredient|ingrediente|leaf|hoja|root|raíz|seed|semilla|plant|planta|chloroplast|cloroplasto|glucose|glucosa|molecule|molécula|water|agua|sugar|azúcar|starch|almidón|nutrient|nutriente|soil|suelo|spice|especia)\b/.test(text)) return "ingredient";
-    return "prop";
+    return "detail";
   };
   const tokenize = value => String(value || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .split(/[^a-z0-9]+/).filter(token => token.length > 3 && !["para", "sobre", "desde", "hasta", "con", "esta", "este", "that", "this"].includes(token));
@@ -2195,6 +2195,9 @@ export default async function handler(req, res) {
     outputPreview: String(output || "").slice(0, 220),
     outputTail: String(output || "").slice(-220)
   });
+  // Repairs from either provider can replace the original shot objects. Reapply the semantic
+  // single-subject contract at the final boundary so no repaired plan bypasses normalization.
+  normalizeSubjectRoleCardinality(parsed?.shots);
   validationError = validateShots(parsed?.shots, story, { requireNarrativeCharacter: !fallbackMode });
   const shots = parsed?.shots;
   if (validationError) {
