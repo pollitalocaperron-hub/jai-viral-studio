@@ -1137,6 +1137,7 @@ export default async function handler(req, res) {
         const recognizedPrefix = !prefix || prefix === "JSON response:" || prefix === "JSON response:\\n" || prefix === "JSON response:\n";
         const recognizedSuffix = !suffix || (rootCandidate.startsWith("[") && ["}", "}]"].includes(suffix)) ||
           suffix === "End of response." || suffix === "\\nEnd of response." || suffix === "\nEnd of response." ||
+          suffix === "}][" || suffix === "][" ||
           suffix === "}][スタジオJ.A.I.]" || suffix === "][スタジオJ.A.I.]" || /^\}?\]\[スタジオ\s*J\.A\.I\.\]$/.test(suffix);
         if (recognizedPrefix && recognizedSuffix) {
           candidates.push(rootCandidate);
