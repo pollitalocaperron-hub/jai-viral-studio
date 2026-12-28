@@ -1033,7 +1033,9 @@ export default async function handler(req, res) {
       });
       const { response, deferredRetryAfterSeconds } = await fetchGeminiWithRetry(
         timeoutMs => requestGemini(timeoutMs),
-        { timeoutMs: 50000, budgetMs: 54000, maxAttempts: 4 }
+        visualRepairMode
+          ? { timeoutMs: 26000, budgetMs: 28000, maxAttempts: 1 }
+          : { timeoutMs: 50000, budgetMs: 54000, maxAttempts: 4 }
       );
       const raw = await response.text();
       const data = parseProviderPayload(raw, response, "Gemini");
@@ -1557,6 +1559,106 @@ export default async function handler(req, res) {
       } catch (retryError) {
         geminiFailure = { status: Number(retryError?.status || 0), message: ("Reintento de JSON Gemini: " + String(retryError?.message || retryError)).slice(0, 260), retryAfterSeconds: Number(retryError?.retryAfterSeconds) || null };
         console.warn("[JAI][Scene Director] No se pudo completar el reintento JSON:", geminiFailure.message);
+      }
+    }
+  }
+  if (visualRepairMode && parsed) {
+    const findUnchangedRepairs = candidateShots => repair_feedback.filter(item => {
+      const before = previous_shots.find(shot => String(shot.shot_id) === String(item.shot_id));
+      const after = (Array.isArray(candidateShots) ? candidateShots : []).find(shot => String(shot.shot_id) === String(item.shot_id));
+      if (!before || !after) return true;
+      const targetIds = (Array.isArray(item.layer_feedback) ? item.layer_feedback : [])
+        .map(layer => typeof layer?.layer_id === "string" ? layer.layer_id : null).filter(Boolean);
+      const changed = targetIds.length
+        ? targetIds.every(id => before.layers?.find(layer => layer.id === id) &&
+            after.layers?.find(layer => layer.id === id) &&
+            before.layers.find(layer => layer.id === id).path_d !== after.layers.find(layer => layer.id === id).path_d)
+        : (before.layers || []).some(layer => layer.path_d !== after.layers?.find(next => next.id === layer.id)?.path_d);
+      return !changed;
+    });
+    const unchangedFeedback = findUnchangedRepairs(parsed.shots);
+    if (unchangedFeedback.length) {
+      const requested = unchangedFeedback.map(item => {
+        const before = previous_shots.find(shot => String(shot.shot_id) === String(item.shot_id));
+        const targetIds = (Array.isArray(item.layer_feedback) ? item.layer_feedback : [])
+          .map(layer => typeof layer?.layer_id === "string" ? layer.layer_id : null).filter(Boolean);
+        return {
+          shot_id: String(item.shot_id),
+          target_layer_ids: targetIds,
+          required_geometry_change: true,
+          issues: (item.issues || []).slice(0, 5),
+          layer_feedback: (item.layer_feedback || []).slice(0, 6),
+          previous_paths: (before?.layers || []).filter(layer => !targetIds.length || targetIds.includes(String(layer.id)))
+            .map(layer => ({ id: layer.id, path_d: layer.path_d }))
+        };
+      });
+      const retryPrompt = prompt +
+        "\n\nREINTENTO GEOMÉTRICO OBLIGATORIO: la respuesta anterior no cambió ningún path_d objetivo en las tomas indicadas. Esta vez DEBES modificar la geometría, no el color, texto, metadatos ni transforms. " +
+        "Para cada shot_id de la lista, cambia el path_d de TODOS los target_layer_ids exactos. Si target_layer_ids está vacío, cambia al menos un path_d de una capa que cause el defecto visible. " +
+        "La ruta nueva debe ser visiblemente distinta, funcional, reconocible y coherente con repair_instruction; no copies la ruta anterior ni hagas un cambio cosmético. " +
+        "Conserva shot_id, scene_index, tiempos, narración, subtítulos, seis capas, IDs, roles y acciones. Devuelve solo JSON {shots:[...]} con exactamente estas tomas. " +
+        "Objetivos que aún no muestran cambio geométrico: " + JSON.stringify(requested);
+      try {
+        const retryResult = await fetchGeminiWithRetry(timeoutMs => fetch(
+          "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+          {
+            method: "POST",
+            headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ role: "user", parts: [{ text: retryPrompt }] }],
+              generationConfig: { responseMimeType: "application/json", temperature: 0.15, maxOutputTokens: 6000, thinkingConfig: { thinkingLevel: "MINIMAL" } }
+            }),
+            signal: AbortSignal.timeout(timeoutMs)
+          }
+        ), { timeoutMs: 22000, budgetMs: 23000, maxAttempts: 1 });
+        const retryResponse = retryResult.response;
+        const retryRaw = await retryResponse.text();
+        const retryData = parseProviderPayload(retryRaw, retryResponse, "Gemini visual geometry retry");
+        const retryText = retryData.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "";
+        const retryParsed = retryText ? parseDirectorOutput(retryText, story) : null;
+        if (!Array.isArray(retryParsed?.shots)) throw new Error("Gemini no devolvió JSON completo en el reintento geométrico.");
+        const merged = new Map((parsed.shots || []).map(shot => [String(shot.shot_id), shot]));
+        for (const shot of retryParsed.shots) merged.set(String(shot.shot_id), shot);
+        const mergedShots = [...merged.values()];
+        const stillUnchanged = findUnchangedRepairs(mergedShots);
+        if (stillUnchanged.length) {
+          return res.status(502).json({
+            error: "Gemini no cambió la geometría de las tomas rechazadas después de un reintento dirigido. El plan anterior se conserva.",
+            diagnosticCode: "VISUAL_REPAIR_GEOMETRY_UNCHANGED",
+            checkpointPreserved: true, repair_mode: true,
+            unchangedShotIds: stillUnchanged.map(item => String(item.shot_id)),
+            requestedLayerIds: requested.map(item => ({ shot_id: item.shot_id, target_layer_ids: item.target_layer_ids }))
+          });
+        }
+        parsed.shots = mergedShots;
+        provider = "Gemini 3.5 Flash-Lite (reparación visual dirigida con reintento geométrico)";
+        geminiResponseMeta = {
+          ...(geminiResponseMeta || {}),
+          visualRepairRetry: true,
+          retryFinishReason: retryData.candidates?.[0]?.finishReason || null,
+          retryPromptTokenCount: retryData.usageMetadata?.promptTokenCount ?? null,
+          retryCandidatesTokenCount: retryData.usageMetadata?.candidatesTokenCount ?? null,
+          retryTotalTokenCount: retryData.usageMetadata?.totalTokenCount ?? null,
+          retriedShotIds: unchangedFeedback.map(item => String(item.shot_id))
+        };
+        console.info("[JAI][Scene Director] Gemini aplicó un reintento geométrico dirigido:", JSON.stringify({ shotIds: unchangedFeedback.map(item => String(item.shot_id)) }));
+      } catch (retryError) {
+        const status = Number(retryError?.status || 0);
+        const message = String(retryError?.message || retryError).slice(0, 360);
+        if (status === 429) {
+          return res.status(429).json({
+            error: "Gemini alcanzó su cuota gratuita durante el reintento geométrico. No se aplicó una reparación parcial y el plan anterior se conserva.",
+            diagnosticCode: "VISUAL_REPAIR_RETRY_QUOTA_EXHAUSTED",
+            retryAfterSeconds: Number(retryError?.retryAfterSeconds) || null,
+            checkpointPreserved: true, repair_mode: true
+          });
+        }
+        return res.status(status === 503 ? 503 : 502).json({
+          error: "Gemini no pudo completar el reintento geométrico dirigido: " + message,
+          diagnosticCode: "VISUAL_REPAIR_RETRY_FAILED",
+          checkpointPreserved: true, repair_mode: true,
+          unchangedShotIds: unchangedFeedback.map(item => String(item.shot_id))
+        });
       }
     }
   }
