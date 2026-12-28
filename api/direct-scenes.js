@@ -109,7 +109,7 @@ function getVectorPathBounds(path) {
       firstMove = true;
     }
   } catch { return null; }
-  if (!firstMove || points.length < 3) return null;
+  if (!firstMove || points.length < 2) return null;
   const xs = points.map(point => point[0]), ys = points.map(point => point[1]);
   const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
   return { minX, maxX, minY, maxY, width: maxX - minX, height: maxY - minY,
@@ -440,6 +440,22 @@ function canonicalDirectorLayerId(value) {
   const match = raw.match(/^(subject|head|arm|context|detail|prop)(?:[_\-\s]?\d+)?$/i);
   return match ? match[1].toLowerCase() : raw;
 }
+function isFineLineDetailLayer(layer) {
+  if (String(layer?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_") !== "detail") return false;
+  const identity = [layer?.id, layer?.description].map(value => String(value || ""))
+    .join(" ").toLowerCase().replace(/[_-]+/g, " ").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  return /\b(vein|veins|vascular|vessel|stoma|stomata|pore|pores|cell.?grid|cell.?wall|membrane|capillary|filament|fiber|fibre|nerve|nervure|nervio|nervadura|estoma|poro|membrana|vaso conductor)\b/.test(identity);
+}
+function isValidFineLineDetail(layer) {
+  const path = String(layer?.path_d || "").trim();
+  const bounds = getVectorPathBounds(path);
+  const hasSegments = (path.match(/[CcQq]/g) || []).length >= 1 || (path.match(/[LlHhVv]/g) || []).length >= 2;
+  return isFineLineDetailLayer(layer) && path.length >= 18 && path.length <= 4000 &&
+    hasSegments && !/[Zz]/.test(path) && layer.fill === "none" &&
+    /^#[0-9a-fA-F]{6}$/.test(String(layer.stroke || "")) &&
+    Number(layer.stroke_width) >= 1.5 && Number(layer.stroke_width) <= 24 &&
+    !!bounds && Math.max(bounds.width, bounds.height) >= 12;
+}
 function normalizeDirectorLayer(layer) {
   layer.id = canonicalDirectorLayerId(layer.id);
   const semanticLayerText = (String(layer.id || "") + " " + String(layer.description || "")).toLowerCase();
@@ -463,7 +479,7 @@ function normalizeDirectorLayer(layer) {
   if (!validPaint(layer.fill)) layer.fill = readDirectorSvgAttribute(raw,"fill") || palette[layer.id] || "#D8E1E8";
   if (!validPaint(layer.stroke)) layer.stroke = readDirectorSvgAttribute(raw,"stroke") || "#25364A";
   // Keep exported scene layers fully illustrated: the renderer validation requires explicit hex paints.
-  if (layer.fill === "none") layer.fill = palette[layer.id] || "#D8E1E8";
+  if (layer.fill === "none" && !isFineLineDetailLayer(layer)) layer.fill = palette[layer.id] || "#D8E1E8";
   if (layer.stroke === "none") layer.stroke = "#25364A";
   if (!Number.isFinite(Number(layer.stroke_width))) layer.stroke_width = Number(readDirectorSvgAttribute(raw,"stroke-width")) || 3;
   if (!Number.isFinite(Number(layer.pivot_x))) layer.pivot_x = 360;
@@ -596,9 +612,10 @@ export function buildGeometryRepairTargets(shots) {
       const hasUnclearSubjectScale = isMainSubject && visibleBounds &&
         (visibleBounds.areaRatio < 0.06 || visibleBounds.areaRatio > 0.78);
       // The strict validator requires a readable main subject occupying 6%-78% of the canvas.
-      if (faceOverlapHead || duplicatedInsideShot || hasInsufficientVisibleArea || hasUnclearSubjectScale ||
+      const invalidFineLineDetail = isFineLineDetailLayer(layer) && !isValidFineLineDetail(layer);
+      if (faceOverlapHead || duplicatedInsideShot || hasInsufficientVisibleArea || hasUnclearSubjectScale || invalidFineLineDetail ||
           (!isNonObjectRole && (!isDetailedVectorPath(layer.path_d, role, layer.part_id) ||
-            (!isReusableRole && duplicateScenes.get(id)?.duplicateSceneIndexes?.has(sceneIndex))))) required.add(id);
+            (!isReusableRole && !isFineLineDetailLayer(layer) && duplicateScenes.get(id)?.duplicateSceneIndexes?.has(sceneIndex))))) required.add(id);
     }
     if (!required.size) return null;
     return {
@@ -732,9 +749,7 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
       const normalizedPath = path.replace(/\s+/g, " ").trim();
       const layerRole = String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
       const isEffectLayer = layerRole === "effect";
-      const detailIdentity = [id, clean(layer.description, 260)].join(" ").toLowerCase().replace(/[_-]+/g, " ").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "");
-      const isFineLineDetail = layerRole === "detail" &&
-        /\b(vein|veins|vascular|vessel|stoma|stomata|pore|pores|cell.?grid|cell.?wall|membrane|capillary|filament|fiber|fibre|nerve|nervure|nervio|nervadura|estoma|poro|membrana|vaso conductor)\b/.test(detailIdentity);
+      const isFineLineDetail = isFineLineDetailLayer(layer);
       if (!isFineLineDetail && !/[Zz]/.test(path)) return "La capa " + id + " de la toma " + (index + 1) + " no contiene una ruta vectorial segura y cerrada.";
       const minPathLength = isFineLineDetail ? 18 : isEffectLayer ? 20 : 60;
       const minCurveCount = isEffectLayer || isFineLineDetail ? 1 : 2;
@@ -749,7 +764,8 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
       }
       const bounds = getVectorPathBounds(path);
       const minimumVisibleArea = layerRole === "effect" || isFineLineDetail ? 0.00015 : 0.001;
-      if (!bounds || bounds.width < 12 || bounds.height < 12 || bounds.areaRatio < minimumVisibleArea) return "La capa " + id + " no contiene geometría vectorial visible suficiente (w=" + (bounds?.width ?? "n/a") + ", h=" + (bounds?.height ?? "n/a") + ", area=" + (bounds?.areaRatio ?? "n/a") + ", path=" + path.slice(0, 90) + ").";
+      const hasVisibleFineLine = isFineLineDetail && bounds && Math.max(bounds.width, bounds.height) >= 12;
+      if (!bounds || (!hasVisibleFineLine && (bounds.width < 12 || bounds.height < 12 || bounds.areaRatio < minimumVisibleArea))) return "La capa " + id + " no contiene geometría vectorial visible suficiente (w=" + (bounds?.width ?? "n/a") + ", h=" + (bounds?.height ?? "n/a") + ", area=" + (bounds?.areaRatio ?? "n/a") + ", path=" + path.slice(0, 90) + ").";
       if (bounds.minX < -72 || bounds.maxX > 792 || bounds.minY < -128 || bounds.maxY > 1408) return "La capa " + id + " de la toma " + (index + 1) + " queda fuera del lienzo vertical 720x1280 y podría no aparecer en el render.";
       if (layerPaths.has(normalizedPath)) return "La toma " + (index + 1) + " repite una ruta vectorial: sus capas no son ilustraciones independientes.";
       const descriptionKey = clean(layer.description, 260).toLowerCase();
