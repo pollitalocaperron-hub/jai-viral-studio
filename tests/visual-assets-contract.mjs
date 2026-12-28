@@ -84,6 +84,7 @@ assert.match(direct, /Las piezas articuladas de personaje también deben superar
 assert.match(direct, /Visibilidad obligatoria: toda capa no-effect/);
 assert.match(direct, /área >=0\.2% del lienzo/);
 assert.match(direct, /su caja delimitadora debe ocupar entre 6% y 78% del lienzo 720x1280/);
+assert.match(direct, /REGLA DE SUJETO ÚNICO/);
 assert.match(direct, /REINTENTO GEOMÉTRICO OBLIGATORIO/);
 
 assert.match(renderer, /minLength=effect\?20:60/);
