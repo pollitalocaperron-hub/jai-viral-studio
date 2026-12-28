@@ -450,7 +450,9 @@ try {
   assert.ok(await page.evaluate(() => typeof paintChefSceneEnhancements === "function"), "Culinary scenes must render the detailed chef, kitchen, cookware, food and utensil illustration layers.");
   assert.equal(counters.assetSearch, 0, "The directed-scene pipeline must not substitute Openverse photos for authored scene layers.");
   assert.equal(await page.locator("#timelineTracks .scene").count(), realScenePlan ? realScenePlan.shots.length : 8, "The editable timeline must contain one full-duration shot per real conceptual scene.");
-  assert.ok((await page.locator("#timelineTracks").innerText()).includes("SHOT-01"), "Directed shot IDs must be carried into the editable timeline");
+  const timelineText = await page.locator("#timelineTracks").innerText();
+  const expectedTimelineShotId = realScenePlan?.shots?.[0]?.shot_id ? String(realScenePlan.shots[0].shot_id).toUpperCase() : "SHOT-01";
+  assert.ok(timelineText.includes(expectedTimelineShotId), "The exact provider-directed shot ID must be carried into the editable timeline");
   assert.equal(counters.images, 0, "The original-image pipeline must not call paid image-generation APIs or consume image credits");
   assert.equal(await page.locator("#visualScenes img").count(), realScenePlan ? realScenePlan.shots.length : 8, "Every directed scene must display its own vector-composition preview.");
   const localPreflightCallsBefore = counters.inspect;
