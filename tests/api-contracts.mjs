@@ -1036,16 +1036,24 @@ try {
         stroke_width: 3, pivot_x: 321, pivot_y: 456, character_id: null,
         part_id: null, parent_part_id: null, opacity: 0.85
       };
-      const shots = [{ shot_id: "science-shot", scene_index: 0, layers: [layer] }];
+      const subtitleLayer = {
+        id: "subtitles_area", description: "Zona de subtítulos", role: "detail",
+        path_d: "M 60 1100 H660 V1220 H60 Z", fill: "#FFFFFF", stroke: "#FFFFFF",
+        stroke_width: 1, pivot_x: 360, pivot_y: 1160, opacity: 0
+      };
+      const shots = [{ shot_id: "science-shot", scene_index: 0, layers: [layer, subtitleLayer] }];
       const repairedPath = "M 310 300 C 315 400 325 500 330 600";
       const changed = mergeGeometryRepairPaths(shots, { repairs: [{
         shot_index: 0, layers: [{
           id: "vein_1", path_d: repairedPath, fill: "none", stroke: "#112233",
           stroke_width: 4, pivot_x: 700, pivot_y: 1200, role: "subject",
           description: "tampered", character_id: "invented"
+        }, {
+          id: "subtitles_area", path_d: "M 60 1100 C 80 1060 120 1040 160 1060 C 200 1080 210 1120 180 1160 C 140 1200 90 1180 60 1100 Z",
+          role: "detail", description: "Cloroplasto funcional", fill: "#2A9D65", stroke: "#164B37", stroke_width: 3
         }]
       }] });
-      assert.equal(changed, 1);
+      assert.equal(changed, 2);
       assert.equal(layer.path_d, repairedPath);
       assert.equal(layer.fill, "none");
       assert.equal(layer.stroke, "#112233");
@@ -1059,6 +1067,11 @@ try {
       assert.equal(layer.part_id, null);
       assert.equal(layer.parent_part_id, null);
       assert.equal(layer.opacity, 0.85);
+      assert.equal(subtitleLayer.description, "Cloroplasto funcional");
+      assert.equal(subtitleLayer.role, "detail");
+      assert.equal(subtitleLayer.pivot_x, 360);
+      assert.equal(subtitleLayer.pivot_y, 1160);
+      assert.equal(subtitleLayer.opacity, 0);
     }
 
     // Gemini quota exhaustion must use the free Groq repair path, and dual quota exhaustion must fail closed.
