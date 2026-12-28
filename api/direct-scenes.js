@@ -129,18 +129,18 @@ function inferBoneParent(partId, characterId, layerIds) {
 function normalizeProviderCharacterRigs(shots) {
   if (!Array.isArray(shots)) return shots;
   const nonAnatomicalRoles = new Set(["prop", "tool", "utensil", "ingredient", "appliance", "appliance_component", "environment", "background", "detail", "effect", "evidence"]);
-  const normalizeRole = layer => String(layer?.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+  const normalizeRole = layer => String(layer?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
   const inferPart = layer => {
     if (nonAnatomicalRoles.has(normalizeRole(layer))) return "";
     const text = [layer?.id, layer?.part_id, layer?.role, layer?.description].join(" ").toLowerCase().replace(/[_-]+/g, " ");
-    if (/\\b(head|cabeza)\\b/.test(text)) return "head";
-    if (/\\b(torso|body|cuerpo|chest)\\b/.test(text)) return "torso";
-    if (/\\b(hand|mano)\\b/.test(text)) return "hand";
-    if (/\\b(arm|brazo)\\b/.test(text)) return "arm";
+    if (/\b(head|cabeza)\b/.test(text)) return "head";
+    if (/\b(torso|body|cuerpo|chest)\b/.test(text)) return "torso";
+    if (/\b(hand|mano)\b/.test(text)) return "hand";
+    if (/\b(arm|brazo)\b/.test(text)) return "arm";
     return "";
   };
-  const humanContext = shot => /\\b(chef|person|human|protagonist|host|cook|persona|humano)\\b/i.test(clean(shot?.subject, 180)) ||
-    (Array.isArray(shot?.layers) && shot.layers.some(layer => /\\b(chef|person|human|protagonist|host|cook|persona|humano)\\b/i.test(clean(layer?.description, 180))));
+  const humanContext = shot => /\b(chef|person|human|protagonist|host|cook|persona|humano)\b/i.test(clean(shot?.subject, 180)) ||
+    (Array.isArray(shot?.layers) && shot.layers.some(layer => /\b(chef|person|human|protagonist|host|cook|persona|humano)\b/i.test(clean(layer?.description, 180))));
   const anatomicalLayers = shot => (Array.isArray(shot?.layers) ? shot.layers : []).filter(layer => !nonAnatomicalRoles.has(normalizeRole(layer)) &&
     (["head", "torso", "arm", "hand"].includes(String(layer?.part_id || "").toLowerCase().replace(/[ -]+/g, "_")) || !!inferPart(layer)));
   for (const shot of shots) {
