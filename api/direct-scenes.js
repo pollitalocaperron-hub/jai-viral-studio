@@ -490,14 +490,14 @@ function buildGeometryRepairTargets(shots) {
   for (let shotIndex = 0; shotIndex < (Array.isArray(shots) ? shots.length : 0); shotIndex++) {
     const shot = shots[shotIndex], signatures = new Map();
     for (const layer of Array.isArray(shot?.layers) ? shot.layers : []) {
-      const role = String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
-      if (["environment", "context", "background", "subject", "main_subject", "primary_subject", "character", "character_part"].includes(role)) continue;
+      // The validator rejects identical paths for every role, including subject and background.
+      // Keep the first occurrence as the reference and repair only later duplicate layers.
       const signature = String(layer.path_d || "").replace(/\s+/g, " ").trim();
       if (!signatures.has(signature)) signatures.set(signature, []);
       signatures.get(signature).push(String(layer.id));
     }
     const duplicates = new Set();
-    for (const ids of signatures.values()) if (ids.length > 1) for (const id of ids) duplicates.add(id);
+    for (const ids of signatures.values()) if (ids.length > 1) for (const id of ids.slice(1)) duplicates.add(id);
     if (duplicates.size) duplicateLayersByShot.set(shotIndex, duplicates);
   }
   const duplicateScenes = new Map();
@@ -536,7 +536,7 @@ function buildGeometryRepairTargets(shots) {
       const overlapWidth = bounds ? Math.max(0, Math.min(headBounds.maxX, bounds.maxX) - Math.max(headBounds.minX, bounds.minX)) : 0;
       const overlapHeight = bounds ? Math.max(0, Math.min(headBounds.maxY, bounds.maxY) - Math.max(headBounds.minY, bounds.minY)) : 0;
       const faceOverlapHead = Boolean(headBounds && bounds && overlapWidth * overlapHeight / Math.max(1, headBounds.width * headBounds.height) > 0.08);
-      if (faceOverlapHead || (!isNonObjectRole && (!isDetailedVectorPath(layer.path_d, role, layer.part_id) || duplicatedInsideShot || (!isReusableRole && duplicateScenes.get(id)?.duplicateSceneIndexes?.has(sceneIndex))))) required.add(id);
+      if (faceOverlapHead || duplicatedInsideShot || (!isNonObjectRole && (!isDetailedVectorPath(layer.path_d, role, layer.part_id) || (!isReusableRole && duplicateScenes.get(id)?.duplicateSceneIndexes?.has(sceneIndex))))) required.add(id);
     }
     if (!required.size) return null;
     return {
@@ -1624,7 +1624,8 @@ export default async function handler(req, res) {
     }
   }
   const duplicateCompositionError = /reutilizó la misma composición completa en escenas distintas/i.test(String(validationError || ""));
-  const detailedGeometryError = /La capa .+? de la toma \d+ necesita una silueta ilustrada funcional y detallada|La capa .+? necesita una silueta ilustrada funcional y detallada|placeholder geométrico|geometría vectorial visible|invade la zona de cabeza\/cara|La tabla de trabajo ([a-zA-Z0-9_-]+) de la toma \d+ debe ser una superficie horizontal amplia y legible/i.test(String(validationError || ""));
+  const duplicatePathError = /repite una ruta vectorial/i.test(String(validationError || ""));
+  const detailedGeometryError = /La capa .+? de la toma \d+ necesita una silueta ilustrada funcional y detallada|La capa .+? necesita una silueta ilustrada funcional y detallada|placeholder geométrico|geometría vectorial visible|invade la zona de cabeza\/cara|La tabla de trabajo ([a-zA-Z0-9_-]+) de la toma \d+ debe ser una superficie horizontal amplia y legible|repite una ruta vectorial/i.test(String(validationError || ""));
   if (parsed && validationError && provider.startsWith("Gemini") && (duplicateCompositionError || detailedGeometryError)) {
     try {
       let targets = [];
@@ -1651,11 +1652,13 @@ export default async function handler(req, res) {
         "Eres un director de arte vectorial 2D profesional. La validación estricta rechazó capas geométricas específicas del plan real.",
         duplicateCompositionError
           ? "Las escenas consecutivas reutilizan la misma composición. Conserva identidad y continuidad, pero representa con geometría propia el estado físico diferente de cada escena."
+          : duplicatePathError
+          ? "Una capa repite exactamente el path_d de otra capa de la misma toma. Conserva intacta la primera capa de referencia y crea para cada ID solicitado una ruta vectorial completamente distinta, coherente con su propia descripción y función. No copies, transformes mínimamente ni reutilices el path_d de ninguna otra capa; la ruta reparada debe ser única dentro de la toma."
           : /La tabla de trabajo/i.test(String(validationError || ""))
           ? "La tabla de trabajo debe leerse como una tabla de cortar horizontal, ancha y baja: superficie rectangular orgánica de madera con esquinas redondeadas, borde lateral visible, veta y marcas de corte discretas. Su ancho debe ser al menos 1.2 veces su alto y ocupar un área funcional suficiente; no la dibujes vertical ni como bloque alto."
           : "Una o más capas son placeholders geométricos. Sustituye cada rectángulo o silueta simple por una forma funcional reconocible, con contorno orgánico, detalles internos y proporciones adecuadas al objeto descrito.",
         "Repara únicamente los IDs enumerados. Conserva todas las demás capas, el encuadre, paleta, personaje, anatomía, tiempos y relaciones espaciales. No uses rectángulos, óvalos básicos ni cambios cosméticos mínimos.",
-        "Cada path_d debe tener al menos 90 caracteres, terminar en Z, incluir al menos dos comandos C/Q o seis comandos L/H/V, ocupar un área visible mayor al 0.1% del lienzo y ser coherente con la descripción, estado y acción de su toma. No devuelvas rutas cortas ni rectángulos simples.",
+        "Cada path_d debe tener al menos 90 caracteres, terminar en Z, incluir al menos dos comandos C/Q o seis comandos L/H/V, ocupar un área visible mayor al 0.1% del lienzo y ser coherente con la descripción, estado y acción de su toma. Cada ruta reparada debe ser distinta de todas las otras rutas de su toma. No devuelvas rutas cortas, rectángulos simples ni geometría duplicada.",
         "Devuelve SOLO un objeto JSON con una propiedad repairs (arreglo). Cada elemento incluye shot_index, shot_id, scene_index y layers; cada capa incluye id y path_d. Incluye exactamente una reparación por cada ID solicitado y ninguna capa adicional.",
         "Objetivos: " + JSON.stringify(targets)
       ].join("\n\n");
