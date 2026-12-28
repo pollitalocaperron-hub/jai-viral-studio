@@ -13,6 +13,8 @@ const frontendSource = readFileSync(new URL("../index.html", import.meta.url), "
 const directScenesSource = readFileSync(new URL("../api/direct-scenes.js", import.meta.url), "utf8");
 assert.match(directScenesSource, /REGLA DE RIG CONDICIONAL/, "A complete human character must receive explicit articulated rig metadata.");
 assert.match(directScenesSource, /character_id estable y part_id exacto/, "Gemini instructions must align with strict character anatomy validation.");
+assert.match(directScenesSource, /no dibujes personajes humanos parciales/, "The director must omit a human rather than deliver an incomplete character rig.");
+assert.match(directScenesSource, /resuelve la acción con ingredientes, utensilios y entorno/, "Object-led scenes must remain available when a complete character cannot fit.");
 assert.match(directScenesSource, /zona de trabajo .*y=780\.\.1120/, "Gemini must keep boards, cookware and food below the protected face zone.");
 assert.match(directScenesSource, /head\.parent_part_id=torso/, "Gemini must assign the torso as the actual parent of the head.");
 assert.match(directScenesSource, /parent_part_id apunta SIEMPRE al padre/, "Rig parent direction must be explicit to Gemini.");
