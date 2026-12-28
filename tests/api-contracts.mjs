@@ -1111,6 +1111,25 @@ try {
     assert.deepEqual([...new Set(topLevelArrayResponse.body.shots.map(shot => shot.scene_index))], [0, 1, 2, 3]);
   }
 
+  // Gemini's exact J.A.I. signature trailer is accepted only after a complete, valid shots object.
+  {
+    const story = makeValidPlan().story;
+    const shots = makeValidDirectorShots(story);
+    const wrappedGeminiOutput = JSON.stringify({ shots }) + "}][スタジオJ.A.I.]";
+    globalThis.fetch = async url => {
+      const target = String(url);
+      if (target.includes("api.groq.com")) return response({ error: { message: "Temporary Groq service unavailable" } }, 503);
+      if (target.includes("generativelanguage.googleapis.com")) return response({
+        candidates: [{ content: { parts: [{ text: wrappedGeminiOutput }] } }]
+      });
+      throw new Error("Unexpected provider in Gemini signature trailer regression: " + target);
+    };
+    const signatureResponse = mockResponse();
+    await directScenesHandler({ method: "POST", body: { topic: "Plan con firma", script: "Cuatro escenas.", story, retention_map: [] } }, signatureResponse);
+    assert.equal(signatureResponse.statusCode, 200, JSON.stringify(signatureResponse.body));
+    assert.equal(signatureResponse.body.shot_count, shots.length);
+  }
+
   // Gemini must repair a valid JSON plan when every conceptual scene reuses the same subject geometry.
   {
     const story = makeValidPlan().story;
