@@ -1805,7 +1805,7 @@ export default async function handler(req, res) {
   for (let geometryRepairRound = 0; geometryRepairRound < 12 && parsed && validationError && provider.startsWith("Gemini"); geometryRepairRound++) {
     const duplicateCompositionError = /reutilizó la misma composición completa en escenas distintas/i.test(String(validationError || ""));
     const duplicatePathError = /repite una ruta vectorial/i.test(String(validationError || ""));
-    const detailedGeometryError = /La capa .+? de la toma \\d+ necesita una silueta ilustrada funcional y detallada|La capa .+? necesita una silueta ilustrada funcional y detallada|placeholder geométrico|geometría vectorial visible|invade la zona de cabeza\\/cara|La tabla de trabajo ([a-zA-Z0-9_-]+) de la toma \\d+ debe ser una superficie horizontal amplia y legible|repite una ruta vectorial|no tiene un sujeto principal con tamaño legible|trazo vectorial abierto/i.test(String(validationError || ""));
+    const detailedGeometryError = /La capa .+? de la toma \d+ necesita una silueta ilustrada funcional y detallada|La capa .+? necesita una silueta ilustrada funcional y detallada|placeholder geométrico|geometría vectorial visible|invade la zona de cabeza\/cara|La tabla de trabajo ([a-zA-Z0-9_-]+) de la toma \d+ debe ser una superficie horizontal amplia y legible|repite una ruta vectorial|no tiene un sujeto principal con tamaño legible|trazo vectorial abierto/i.test(String(validationError || ""));
     if (!(duplicateCompositionError || detailedGeometryError)) break;
     try {
       let targets = [];
