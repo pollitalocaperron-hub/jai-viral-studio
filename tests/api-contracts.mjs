@@ -2266,8 +2266,10 @@ try {
       const prompt = JSON.parse(options.body || "{}").contents?.[0]?.parts?.[0]?.text || "";
       assert.match(prompt, /estructura lineal fina/i);
       assert.match(prompt, /SIN Z/);
+      const shotIndex = calls - 2;
+      assert.ok(shotIndex >= 0 && shotIndex < shots.length, "Each remaining invalid shot must receive one bounded geometry repair.");
       return response({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify({
-        repairs: [{ shot_index: 0, shot_id: shots[0].shot_id, scene_index: 0, layers: [{
+        repairs: [{ shot_index: shotIndex, shot_id: shots[shotIndex].shot_id, scene_index: shots[shotIndex].scene_index, layers: [{
           id: "vein_left", path_d: repairedPath, fill: "none", stroke: "#285A32", stroke_width: 3
         }] }]
       }) }] } }] });
@@ -2277,11 +2279,13 @@ try {
       topic: "Fotosíntesis", script: "La hoja conduce la energía solar.", story, retention_map: [], provider_preference: "gemini"
     } }, repaired);
     assert.equal(repaired.statusCode, 200, JSON.stringify(repaired.body));
-    assert.equal(calls.length, 2);
-    const vein = repaired.body.shots[0].layers.find(layer => layer.id === "vein_left");
-    assert.equal(vein.path_d, repairedPath);
-    assert.equal(vein.fill, "none");
-    assert.equal(/[Zz]/.test(vein.path_d), false);
+    assert.equal(calls.length, shots.length + 1, "The director must iterate until all eight shots pass, not stop after repairing only the first defect.");
+    for (const shot of repaired.body.shots) {
+      const vein = shot.layers.find(layer => layer.id === "vein_left");
+      assert.equal(vein.path_d, repairedPath);
+      assert.equal(vein.fill, "none");
+      assert.equal(/[Zz]/.test(vein.path_d), false);
+    }
     assert.equal(repaired.body.fallback_mode, false);
   }
 
