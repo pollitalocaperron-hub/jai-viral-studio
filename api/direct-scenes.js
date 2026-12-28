@@ -397,7 +397,7 @@ function applyMinimumVisibleActionMotion(shots) {
 function readDirectorSvgAttribute(markup, name) {
   return String(markup || "").match(new RegExp("\b" + String(name) + "\\s*=\\s*[\"']([^\"']+)[\"']", "i"))?.[1] ?? null;
 }
-function normalizeDirectorVectorPath(value) {
+function normalizeDirectorVectorPath(value, { preserveOpen = false } = {}) {
   const raw = String(value ?? "").trim();
   const embedded = raw.match(/<path\b[^>]*\bd\s*=\s*["']([^"']+)["'][^>]*\/?\s*>/i);
   let path = embedded?.[1] || "";
@@ -432,7 +432,7 @@ function normalizeDirectorVectorPath(value) {
   }
   if (!path) path = raw;
   path = path.replace(/\s+/g, " ").trim();
-  if (path && !/[zZ]\s*$/.test(path)) path += " Z";
+  if (path && !preserveOpen && !/[zZ]\s*$/.test(path)) path += " Z";
   return path;
 }
 function canonicalDirectorLayerId(value) {
@@ -499,7 +499,7 @@ function normalizeDirectorLayer(layer) {
   layer.stroke_width = Math.max(0, Math.min(24, Number(layer.stroke_width)));
   layer.pivot_x = Math.max(0, Math.min(720, Number(layer.pivot_x)));
   layer.pivot_y = Math.max(0, Math.min(1280, Number(layer.pivot_y)));
-  layer.path_d = normalizeDirectorVectorPath(raw);
+  layer.path_d = normalizeDirectorVectorPath(raw, { preserveOpen: isFineLineDetailLayer(layer) });
   // Never replace a failed provider drawing with a generic chef/body/prop silhouette.
   // Invalid geometry remains visible to strict validation and the semantic AI repair path.
 
