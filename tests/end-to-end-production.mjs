@@ -465,10 +465,18 @@ try {
     const functionalLayers = layers.filter(layer => !["environment","context","background"].includes(roleOf(layer)));
     const detailedLayers = functionalLayers.filter(layer => {
       const role = roleOf(layer), path = String(layer.path_d || "");
+      const identity = (String(layer.id || "") + " " + String(layer.description || "")).toLowerCase().replace(/[_-]+/g, " ");
+      const fineLine = role === "detail" && /\b(vein|veins|vascular|vessel|stoma|stomata|pore|pores|cell.?grid|cell.?wall|membrane|capillary|filament|fiber|fibre|nerve|nervure|nervio|nervadura|estoma|poro|membrana|vaso conductor)\b/.test(identity);
+      const scientificParticle = /\b(oxygen|bubble|molecule|co2|glucose|oxigeno|oxígeno|burbuja|molécula|glucosa)\b/.test(identity);
       const curves = (path.match(/[CcQq]/g) || []).length;
       const lines = (path.match(/[LlHhVv]/g) || []).length;
       const effect = role === "effect";
-      return path.length >= (effect ? 20 : 60) && (curves >= (effect ? 1 : 2) || lines >= (effect ? 4 : 6));
+      const pathDetailed = path.length >= (fineLine ? 18 : effect ? 20 : 60) &&
+        (curves >= (scientificParticle ? 3 : fineLine || effect ? 1 : 2) ||
+         lines >= (scientificParticle ? 8 : fineLine ? 2 : effect ? 4 : 6));
+      return pathDetailed && (fineLine
+        ? layer.fill === "none" && /^#[0-9a-f]{6}$/i.test(String(layer.stroke || "")) && Number(layer.stroke_width) >= 1.5 && !/[Zz]/.test(path)
+        : /[Zz]$/.test(path));
     });
     const steps = Array.isArray(shot.animation_steps) ? shot.animation_steps : [];
     return {
