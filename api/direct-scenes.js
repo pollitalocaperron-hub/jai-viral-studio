@@ -1005,10 +1005,25 @@ export default async function handler(req, res) {
         }
         if (!Array.isArray(parsed?.shots) && parsed?.scenes && typeof parsed.scenes === "object") {
           const shots = [];
+          const sceneMap = parsed.scenes;
+          // Providers may serialize scene maps as scene_0..scene_n or scene_1..scene_n.
+          // Detect the index convention once; mixing both conventions can silently skip or duplicate scenes.
+          const oneBasedSceneKeys = Object.prototype.hasOwnProperty.call(sceneMap, "scene_1")
+            && !Object.prototype.hasOwnProperty.call(sceneMap, "scene_0");
           for (let sceneIndex = 0; sceneIndex < story.length; sceneIndex++) {
-            const scene = parsed.scenes["scene_" + sceneIndex];
-            for (const shotKey of ["shot_1", "shot_2"]) {
-              if (scene?.[shotKey] && typeof scene[shotKey] === "object") shots.push({ ...scene[shotKey], scene_index: sceneIndex });
+            const externalIndex = oneBasedSceneKeys ? sceneIndex + 1 : sceneIndex;
+            const scene = sceneMap["scene_" + externalIndex] ?? sceneMap["scene" + externalIndex] ?? sceneMap[String(externalIndex)];
+            if (!scene || typeof scene !== "object") continue;
+            if (Array.isArray(scene.shots)) {
+              for (const shot of scene.shots) if (shot && typeof shot === "object") shots.push({ ...shot, scene_index: Number.isInteger(Number(shot.scene_index)) ? Number(shot.scene_index) : sceneIndex });
+            } else if (scene.shot && typeof scene.shot === "object") {
+              shots.push({ ...scene.shot, scene_index: Number.isInteger(Number(scene.shot.scene_index)) ? Number(scene.shot.scene_index) : sceneIndex });
+            } else if (Array.isArray(scene.layers)) {
+              shots.push({ ...scene, scene_index: Number.isInteger(Number(scene.scene_index)) ? Number(scene.scene_index) : sceneIndex });
+            } else {
+              for (const shotKey of ["shot_1", "shot_2", "shot1", "shot2"]) {
+                if (scene[shotKey] && typeof scene[shotKey] === "object") shots.push({ ...scene[shotKey], scene_index: sceneIndex });
+              }
             }
           }
           parsed.shots = shots;
