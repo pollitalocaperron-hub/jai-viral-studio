@@ -1304,6 +1304,7 @@ try {
   {
     const story = makeValidPlan().story;
     const shots = makeValidDirectorShots(story);
+    for (const shot of shots) shot.subject = "Chef cartoon que realiza el proceso";
     const targetShot = shots[1];
     targetShot.layers = targetShot.layers.filter(layer => layer.id !== "arm");
     const heldProp = targetShot.layers.find(layer => layer.id === "prop");
