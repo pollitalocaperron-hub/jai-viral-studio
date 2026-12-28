@@ -735,9 +735,9 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
       const isFineLineDetail = layerRole === "detail" &&
         /\b(vein|veins|vascular|vessel|stoma|stomata|pore|pores|cell.?grid|cell.?wall|membrane|capillary|filament|fiber|fibre|nerve|nervure|nervio|nervadura|estoma|poro|membrana|vaso conductor)\b/.test(detailIdentity);
       if (!isFineLineDetail && !/[Zz]/.test(path)) return "La capa " + id + " de la toma " + (index + 1) + " no contiene una ruta vectorial segura y cerrada.";
-      const minPathLength = isEffectLayer || isFineLineDetail ? 20 : 60;
+      const minPathLength = isFineLineDetail ? 18 : isEffectLayer ? 20 : 60;
       const minCurveCount = isEffectLayer || isFineLineDetail ? 1 : 2;
-      const minLineCount = isEffectLayer || isFineLineDetail ? 4 : 6;
+      const minLineCount = isFineLineDetail ? 2 : isEffectLayer ? 4 : 6;
       if (requireNarrativeCharacter && !["environment", "context", "background"].includes(layerRole) &&
           (path.length < minPathLength || ((path.match(/[CcQq]/g) || []).length < minCurveCount && (path.match(/[LlHhVv]/g) || []).length < minLineCount))) {
         return "La capa " + id + " de la toma " + (index + 1) + " necesita una silueta ilustrada funcional y detallada, no un placeholder geométrico.";
