@@ -1709,6 +1709,87 @@ export default async function handler(req, res) {
       console.error("[JAI][Scene Director] Falló la reparación geométrica dirigida:", String(repairError?.message || repairError).slice(0, 500));
     }
   }
+  // Gemini may return a parseable plan with a structural contract defect (for example, seven
+  // layers in one shot). Repair only the affected shots, preserve their identity/timing, and
+  // fail closed if the bounded repair cannot satisfy the same strict validator.
+  const structuralDirectorError = /necesita exactamente seis capas visuales independientes|apunta a target_id=/i.test(String(validationError || ""));
+  if (parsed && validationError && provider.startsWith("Gemini") && structuralDirectorError && !visualRepairMode) {
+    const repairTargets = parsed.shots.map((shot, index) => ({ shot, index })).filter(({ shot }) => {
+      const ids = new Set((Array.isArray(shot.layers) ? shot.layers : []).map(layer => String(layer?.id || "")));
+      const steps = Array.isArray(shot.animation_steps) ? shot.animation_steps : [];
+      return shot.layers?.length !== 6 || steps.some(step => !ids.has(String(step?.target_id || "")));
+    });
+    try {
+      if (!repairTargets.length) throw new Error("El validador detectó un defecto estructural que no puede delimitarse a tomas concretas.");
+      const requestedShots = repairTargets.map(item => item.shot);
+      const repairPrompt = [
+        "REPARACIÓN ESTRUCTURAL DIRIGIDA DEL DIRECTOR J.A.I.",
+        "Repara exclusivamente las tomas incluidas abajo. Devuelve solo JSON válido: {\\"shots\\":[...]} con exactamente una toma por cada shot_id solicitado y ninguna toma adicional.",
+        "Cada toma debe contener exactamente seis capas visuales independientes y funcionales. No elimines el sujeto principal, ingredientes/objetos esenciales ni partes anatómicas obligatorias de un personaje completo. Si sobra una capa ambiental/decorativa redundante, puedes sustituirla por la capa funcional que falta; el color de fondo ya está definido en background_color.",
+        "Cada animation_steps.target_id debe apuntar a la capa que realmente ejecuta la acción descrita. No asignes una acción de herramienta a la capa de fondo o a una superficie que no se mueve. Usa entre dos y tres acciones sobre capas funcionales distintas.",
+        "Conserva exactamente shot_id, scene_index, start_seconds, end_seconds, narration_segment, subtitle, visual_action, visual_state y continuity_anchor. Conserva las capas correctas sin rediseñarlas; corrige solo el número/selección de capas y los destinos de animación defectuosos.",
+        "Cada capa debe conservar id único, description, role, path_d cerrado, fill, stroke, stroke_width, pivot_x y pivot_y. Cada paso debe conservar transformaciones completas y progresión válida. No uses placeholders ni inventes objetos.",
+        "Defecto detectado por el validador: " + String(validationError || "").slice(0, 500),
+        "Tomas exactas a reparar: " + JSON.stringify(requestedShots)
+      ].join("\\n\\n");
+      const repairResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
+        method: "POST",
+        headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: repairPrompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.1, maxOutputTokens: 6000, thinkingConfig: { thinkingLevel: "MINIMAL" } } }),
+        signal: AbortSignal.timeout(18000)
+      });
+      const repairRaw = await repairResponse.text();
+      const repairData = parseProviderPayload(repairRaw, repairResponse, "Gemini structural scene repair");
+      const repairOutput = repairData.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "";
+      const repairPlan = repairOutput ? parseDirectorOutput(repairOutput, story) : null;
+      if (!Array.isArray(repairPlan?.shots) || repairPlan.shots.length !== requestedShots.length) {
+        throw new Error("Gemini no devolvió exactamente las tomas estructurales solicitadas.");
+      }
+      const returnedById = new Map(repairPlan.shots.map(shot => [String(shot.shot_id || ""), shot]));
+      const expectedIds = requestedShots.map(shot => String(shot.shot_id || ""));
+      if (returnedById.size !== expectedIds.length || expectedIds.some(id => !returnedById.has(id))) {
+        throw new Error("Gemini cambió, duplicó u omitió la identidad de una toma durante la reparación estructural.");
+      }
+      for (const item of repairTargets) {
+        const original = item.shot;
+        const repaired = returnedById.get(String(original.shot_id));
+        if (Number(repaired.scene_index) !== Number(original.scene_index) ||
+            Math.abs(Number(repaired.start_seconds) - Number(original.start_seconds)) > 0.05 ||
+            Math.abs(Number(repaired.end_seconds) - Number(original.end_seconds)) > 0.05) {
+          throw new Error("Gemini alteró la escena o el intervalo temporal de " + original.shot_id + ".");
+        }
+        parsed.shots[item.index] = { ...original, layers: repaired.layers, animation_steps: repaired.animation_steps };
+      }
+      validationError = validateShots(parsed.shots, story);
+      if (validationError) throw new Error("La reparación estructural sigue siendo inválida: " + validationError);
+      geminiResponseMeta = {
+        finishReason: repairData.candidates?.[0]?.finishReason || null,
+        promptTokenCount: repairData.usageMetadata?.promptTokenCount ?? null,
+        candidatesTokenCount: repairData.usageMetadata?.candidatesTokenCount ?? null,
+        totalTokenCount: repairData.usageMetadata?.totalTokenCount ?? null,
+        structuralRepair: true, repairedShotIds: expectedIds
+      };
+      provider = "Gemini 3.5 Flash-Lite (reparación estructural dirigida)";
+      console.info("[JAI][Scene Director] Gemini reparó el contrato estructural:", JSON.stringify({ repairedShotIds: expectedIds }));
+    } catch (repairError) {
+      const status = Number(repairError?.status || 0);
+      const message = String(repairError?.message || repairError).slice(0, 360);
+      if (status === 429) {
+        return res.status(429).json({
+          error: "Gemini alcanzó su cuota gratuita durante la reparación estructural. El proyecto y el checkpoint se conservan; no se aplicó una reparación parcial.",
+          diagnosticCode: "SCENE_DIRECTOR_REPAIR_QUOTA_EXHAUSTED",
+          retryAfterSeconds: Number(repairError?.retryAfterSeconds) || null,
+          checkpointPreserved: true, providerFailures: [geminiFailure, { status, message }].filter(Boolean)
+        });
+      }
+      return res.status(502).json({
+        error: "Gemini no pudo reparar el contrato estructural sin alterar la identidad o la cronología: " + message,
+        diagnosticCode: "SCENE_DIRECTOR_STRUCTURAL_REPAIR_FAILED",
+        checkpointPreserved: true, provider, providerFailures: [geminiFailure, { status: status || 502, message }].filter(Boolean),
+        validationError, geminiResponseMeta
+      });
+    }
+  }
   let providerValidationError = validationError;
   let failClosedValidation = false;
   // Strict structured output fixes the cross-layer target contract before application validation.
