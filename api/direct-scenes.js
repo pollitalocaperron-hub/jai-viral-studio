@@ -956,7 +956,7 @@ export default async function handler(req, res) {
     const targetCenterX = options.centerX ?? 360, targetCenterY = options.centerY ?? 640;
     const minWidth = options.minWidth ?? 12, minHeight = options.minHeight ?? 12;
     const safelyInsidePortrait = bounds.minX >= -72 && bounds.maxX <= 792 && bounds.minY >= -128 && bounds.maxY <= 1408;
-    if (bounds.width >= minWidth && bounds.height >= minHeight && bounds.areaRatio >= minAreaRatio && bounds.areaRatio <= maxAreaRatio && safelyInsidePortrait) return path;
+    if (!options.force && bounds.width >= minWidth && bounds.height >= minHeight && bounds.areaRatio >= minAreaRatio && bounds.areaRatio <= maxAreaRatio && safelyInsidePortrait) return path;
     let scale = Math.sqrt(targetAreaRatio / Math.max(bounds.areaRatio, 0.00001));
     scale = Math.min(scale, maxWidth / bounds.width, maxHeight / bounds.height);
     if (!Number.isFinite(scale) || scale <= 0) return path;
@@ -1494,6 +1494,33 @@ export default async function handler(req, res) {
         const retryUpdated = mergeGeometryRepairPaths(parsed.shots, retryRepair);
         if (retryUpdated !== expected.length) throw new Error("El segundo intento geométrico aplicó " + retryUpdated + "/" + expected.length + " capas.");
         validationError = validateShots(parsed.shots, story);
+      }
+      const faceOverlapMatch = String(validationError || "").match(/La capa ([a-zA-Z0-9_-]+) invade la zona de cabeza\\/cara del personaje en la toma (\\d+)/i);
+      if (faceOverlapMatch) {
+        const shotIndex = Number(faceOverlapMatch[2]) - 1;
+        const shot = parsed.shots[shotIndex];
+        const layer = shot?.layers?.find(item => String(item.id) === faceOverlapMatch[1]);
+        const headLayer = shot?.layers?.find(item => String(item.part_id || "").toLowerCase().replace(/[ -]+/g, "_") === "head" && clean(item.character_id, 80));
+        const headBounds = headLayer ? getVectorPathBounds(headLayer.path_d) : null;
+        const layerBounds = layer ? getVectorPathBounds(layer.path_d) : null;
+        if (layer && headBounds && layerBounds && ["prop", "tool", "utensil", "appliance", "appliance_component", "ingredient"].includes(String(layer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_"))) {
+          const maxCenterY = 1280 - layerBounds.height / 2 - 24;
+          const targetCenterY = Math.min(maxCenterY, Math.max(920, headBounds.maxY + layerBounds.height / 2 + 120));
+          const movedPath = fitVectorPathToPortrait(layer.path_d, {
+            force: true,
+            targetAreaRatio: Math.min(0.35, Math.max(0.005, layerBounds.areaRatio)),
+            minAreaRatio: 0.0005, maxAreaRatio: 0.78, maxWidth: 640, maxHeight: 600,
+            centerX: (layerBounds.minX + layerBounds.maxX) / 2, centerY: targetCenterY,
+            minWidth: 12, minHeight: 12
+          });
+          if (movedPath !== layer.path_d) {
+            layer.path_d = movedPath;
+            const movedBounds = getVectorPathBounds(movedPath);
+            if (movedBounds) { layer.pivot_x = (movedBounds.minX + movedBounds.maxX) / 2; layer.pivot_y = (movedBounds.minY + movedBounds.maxY) / 2; }
+            validationError = validateShots(parsed.shots, story);
+            if (!validationError) console.info("[JAI][Scene Director] Se preservó la forma y se reubicó la capa fuera del área facial:", JSON.stringify({ shotIndex, layerId: layer.id, headBottom: headBounds.maxY, newLayerTop: movedBounds?.minY }));
+          }
+        }
       }
       if (validationError) throw new Error("La geometría reparada no superó la validación completa: " + validationError);
       provider = "Gemini 3.5 Flash-Lite (reparación geométrica dirigida)";
