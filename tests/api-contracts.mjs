@@ -1216,6 +1216,36 @@ try {
     assert.equal(placeholderRepairResponse.body.shots[0].layers.find(layer => layer.id === "prop").path_d, repairedPath);
   }
 
+  // A first geometry repair that remains invalid must trigger one strict retry, not a false pass.
+  {
+    const story = makeValidPlan().story;
+    const shots = makeValidDirectorShots(story);
+    const placeholder = shots[0].layers.find(layer => layer.id === "prop");
+    placeholder.description = "Tabla de cortar de madera con borde biselado";
+    placeholder.role = "prop";
+    placeholder.path_d = "M 100 900 H 620 V 1020 H 100 Z";
+    const rejectedPath = "M 100 900 H 620 V 1020 H 100 Z";
+    const acceptedPath = "M 100 900 C 110 875 140 865 170 875 L 560 875 C 590 875 615 890 620 920 L 610 990 C 600 1015 580 1025 550 1025 L 150 1025 C 120 1025 100 1005 95 980 Z M 145 930 C 190 910 230 910 270 930 C 310 950 350 950 390 930 Z";
+    let geminiCalls = 0;
+    globalThis.fetch = async url => {
+      const target = String(url);
+      if (target.includes("api.groq.com")) return response({ error: { message: "Temporary Groq service unavailable" } }, 503);
+      if (target.includes("generativelanguage.googleapis.com")) {
+        geminiCalls++;
+        const text = geminiCalls === 1 ? JSON.stringify(shots) : JSON.stringify({
+          repairs: [{ shot_index: 0, shot_id: shots[0].shot_id, scene_index: 0, layers: [{ id: "prop", path_d: geminiCalls === 2 ? rejectedPath : acceptedPath }] }]
+        });
+        return response({ candidates: [{ content: { parts: [{ text }] } }] });
+      }
+      throw new Error("Unexpected provider in geometry repair retry regression: " + target);
+    };
+    const retryResponse = mockResponse();
+    await directScenesHandler({ method: "POST", body: { topic: "Herramientas funcionales", script: "La tabla sostiene los ingredientes.", story, retention_map: [] } }, retryResponse);
+    assert.equal(retryResponse.statusCode, 200, JSON.stringify(retryResponse.body));
+    assert.equal(geminiCalls, 3, "An invalid first geometry repair must trigger exactly one strict Gemini retry");
+    assert.equal(retryResponse.body.shots[0].layers.find(layer => layer.id === "prop").path_d, acceptedPath);
+  }
+
   // Groq compact JSON mode is expanded and fully validated by the application.
   {
     const story = makeValidPlan().story;
