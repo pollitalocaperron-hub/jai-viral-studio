@@ -1252,6 +1252,20 @@ export default async function handler(req, res) {
             return normalized;
           });
         }
+        if (!Array.isArray(parsed?.shots)) {
+          const sceneValue = parsed?.scenes;
+          const firstScene = Array.isArray(sceneValue) ? sceneValue[0]
+            : sceneValue && typeof sceneValue === "object" ? sceneValue[Object.keys(sceneValue)[0]] : null;
+          parseDiagnostics.push({
+            kind: "unrecognized-director-json-shape",
+            top_level_type: Array.isArray(parsed) ? "array" : typeof parsed,
+            top_level_keys: parsed && typeof parsed === "object" && !Array.isArray(parsed) ? Object.keys(parsed).slice(0, 24) : [],
+            scenes_type: Array.isArray(sceneValue) ? "array" : sceneValue === null || sceneValue === undefined ? "missing" : typeof sceneValue,
+            scene_keys: sceneValue && typeof sceneValue === "object" && !Array.isArray(sceneValue) ? Object.keys(sceneValue).slice(0, 12) : [],
+            first_scene_type: Array.isArray(firstScene) ? "array" : firstScene === null || firstScene === undefined ? "missing" : typeof firstScene,
+            first_scene_keys: firstScene && typeof firstScene === "object" && !Array.isArray(firstScene) ? Object.keys(firstScene).slice(0, 20) : []
+          });
+        }
         return parsed;
       } catch (error) {
         const diagnostic = { message: String(error?.message || error).slice(0, 240), length: candidate.length, preview: candidate.slice(0, 220), tail: candidate.slice(-160) };
