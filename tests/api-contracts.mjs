@@ -1151,6 +1151,42 @@ try {
     }
   }
 
+  // Complete, explicitly labeled chef anatomy can recover omitted rig IDs without inventing partial characters.
+  {
+    const story = makeValidPlan().story;
+    const shots = makeValidDirectorShots(story);
+    for (const shot of shots) {
+      shot.subject = "Chef cartoon que realiza el proceso";
+      const [torso, head, arm] = shot.layers;
+      torso.description = "Torso del chef guía";
+      head.description = "Cabeza del chef con rostro reconocible";
+      arm.description = "Brazo articulado del chef";
+      for (const layer of [torso, head, arm]) {
+        layer.character_id = null;
+        layer.part_id = null;
+        layer.parent_part_id = null;
+      }
+    }
+    globalThis.fetch = async url => {
+      const target = String(url);
+      if (target.includes("api.groq.com")) return response({ error: { message: "Temporary Groq service unavailable" } }, 503);
+      if (target.includes("generativelanguage.googleapis.com")) return response({
+        candidates: [{ content: { parts: [{ text: JSON.stringify({ shots }) }] } }]
+      });
+      throw new Error("Unexpected provider in complete character rig inference regression: " + target);
+    };
+    const rigInferenceResponse = mockResponse();
+    await directScenesHandler({ method: "POST", body: { topic: "Chef en cocina", script: "El chef realiza el proceso.", story, retention_map: [] } }, rigInferenceResponse);
+    assert.equal(rigInferenceResponse.statusCode, 200, JSON.stringify(rigInferenceResponse.body));
+    assert.ok(rigInferenceResponse.body.character_bible?.length, "A recovered complete chef must be represented in the reusable character bible");
+    for (const shot of rigInferenceResponse.body.shots) {
+      const parts = new Map(shot.layers.filter(layer => layer.character_id === "main_character").map(layer => [layer.part_id, layer]));
+      assert.ok(parts.has("torso") && parts.has("head") && parts.has("arm"), "The normalized shot must retain separate torso, head and arm layers");
+      assert.equal(parts.get("head").parent_part_id, "torso");
+      assert.equal(parts.get("arm").parent_part_id, "torso");
+    }
+  }
+
   // Groq compact JSON mode is expanded and fully validated by the application.
   {
     const story = makeValidPlan().story;
