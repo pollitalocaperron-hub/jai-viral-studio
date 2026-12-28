@@ -14,7 +14,7 @@ const directScenesSource = readFileSync(new URL("../api/direct-scenes.js", impor
 const visualInspectorSource = readFileSync(new URL("../api/inspect-visual.js", import.meta.url), "utf8");
 assert.match(visualInspectorSource, /REGLA CRÍTICA DE EVIDENCIA VISUAL/, "The independent inspector must treat the rasterized frame as the only evidence of what is actually visible.");
 assert.match(visualInspectorSource, /NUNCA son prueba/, "Layer descriptions and prompts must never substitute for visible pixels.");
-assert.match(visualInspectorSource, /no infieras chef, rostro, ojos, boca, ropa, manos, utensilios/, "The inspector must reject implied visual elements that cannot be seen.");
+assert.match(visualInspectorSource, /no infieras chef, rostro, ojos, boca, ropa, manos, utensilios/i, "The inspector must reject implied visual elements that cannot be seen.");
 assert.match(frontendSource, /async function inspectFinalMp4Visuals\(blob\)/, "The final encoded MP4 must receive its own independent visual inspection.");
 assert.match(frontendSource, /await inspectFinalMp4Visuals\(blob\)/, "MP4 download must remain gated on Gemini Vision approval of the encoded file.");
 assert.match(directScenesSource, /REGLA DE RIG CONDICIONAL/, "A complete human character must receive explicit articulated rig metadata.");
