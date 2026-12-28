@@ -1321,6 +1321,13 @@ export default async function handler(req, res) {
                 for (const item of anatomy) {
                   item.layer.character_id = clean(item.layer.character_id, 80) || inferredCharacterId;
                   item.layer.part_id = clean(item.layer.part_id, 80) || item.part;
+                  if (["detail", "evidence"].includes(String(item.layer.role || "").trim().toLowerCase()) &&
+                      ["head", "torso", "arm", "hand"].includes(item.part)) {
+                    // A provider may identify a real hand/arm by ID and description but leave
+                    // character metadata blank and label it "detail". Once the complete rig is
+                    // independently established in this human scene, keep that body part in it.
+                    item.layer.role = "subject";
+                  }
                   if (item.part === "torso" && ["torso", "character"].includes(String(item.layer.role || "").trim().toLowerCase())) {
                     item.layer.role = "subject";
                   }
