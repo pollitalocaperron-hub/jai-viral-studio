@@ -98,6 +98,10 @@ try {
   assert.ok(Number(report.format?.duration) > 0);
   fs.writeFileSync(path.join(outputDir, "ffprobe.json"), JSON.stringify(report, null, 2));
 
+  // Close the production browser context before recovering the checkpoint and media from the Worker.
+  await context.close();
+  console.log("PASS: production browser context closed before remote recovery verification.");
+
   // Verify the Worker has the complete run and the remote media, not only a browser-local copy.
   const remoteResponse = await fetch(worker + "/api/productions/" + encodeURIComponent(credentials.id) + "/checkpoint", {
     headers: { Authorization: "Bearer " + credentials.token }
@@ -139,7 +143,6 @@ try {
   assert.equal(errors.length, 0, "The production page reported browser errors: " + errors.join(" | "));
   console.log("PASS: autonomous seven-stage production completed after running in GitHub-hosted Chromium.");
   console.log("PASS: MP4 verified by FFprobe and remote image/audio artifacts independently fetched from Worker.");
-  await context.close();
 } finally {
   await browser.close();
 }
