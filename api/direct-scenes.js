@@ -1865,6 +1865,12 @@ export default async function handler(req, res) {
       if (updated !== expected.length) throw new Error("La reparación geométrica aplicó " + updated + "/" + expected.length + " capas.");
       validationError = validateShots(parsed.shots, story);
       if (validationError) {
+        const nextIssueMatch = String(validationError).match(/(?:La capa|La tabla de trabajo) ([a-zA-Z0-9_-]+) de la toma (\\d+)/i);
+        const nextIssueKey = nextIssueMatch ? (Number(nextIssueMatch[2]) - 1) + ":" + nextIssueMatch[1] : null;
+        if (nextIssueKey && !expected.includes(nextIssueKey)) {
+          console.info("[JAI][Scene Director] La primera reparación corrigió su objetivo; se pasa a la siguiente capa inválida:", nextIssueKey);
+          continue;
+        }
         const retryTargets = targets.map(item => ({
           ...item,
           layers: (item.layers || []).map(layer => ({
