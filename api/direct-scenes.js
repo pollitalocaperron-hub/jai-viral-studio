@@ -979,7 +979,7 @@ export default async function handler(req, res) {
         const char = raw[index];
         if (inString) {
           if (escaped) escaped = false;
-          else if (char === "\\\\") escaped = true;
+          else if (char === "\\") escaped = true;
           else if (char === '"') inString = false;
           continue;
         }
