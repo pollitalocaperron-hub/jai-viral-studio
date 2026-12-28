@@ -152,20 +152,33 @@ function normalizeProviderCharacterRigs(shots) {
     for (const layer of Array.isArray(shot.layers) ? shot.layers : []) {
       const role = normalizeRole(layer);
       const originalPart = clean(layer.part_id, 80).toLowerCase().replace(/[ -]+/g, "_");
-      const inferredPart = ["head", "torso", "arm", "hand"].includes(originalPart) ? originalPart
-        : role === "detail" ? inferPart(layer) : "";
-      if (nonAnatomicalRoles.has(role) && ["head", "torso", "arm", "hand"].includes(inferredPart)) {
-        const relatedCharacterId = clean(layer.character_id, 80) || shot.layers.find(candidate =>
-          candidate !== layer && !nonAnatomicalRoles.has(normalizeRole(candidate)) && clean(candidate.character_id, 80)
-        )?.character_id || "main_character";
-        const hasArm = shot.layers.some(candidate => candidate !== layer &&
-          !nonAnatomicalRoles.has(normalizeRole(candidate)) &&
-          String(candidate.part_id || "").toLowerCase().replace(/[ -]+/g, "_").includes("arm"));
-        layer.character_id = relatedCharacterId;
-        layer.parent_part_id = clean(layer.parent_part_id, 80) || (inferredPart === "hand" && hasArm ? "arm" : "torso");
-        layer.part_id = originalPart || inferredPart;
-        // Preserve an explicitly named anatomical layer even if Gemini used "detail".
-        layer.role = "subject";
+      const exactAnatomicalPart = ["head", "torso", "arm", "hand"].includes(originalPart);
+      const inferredDetailPart = role === "detail" ? inferPart(layer) : "";
+      const isExplicitAnatomicalDetail = role === "detail" &&
+        (exactAnatomicalPart || ["head", "torso", "arm", "hand"].includes(inferredDetailPart));
+      if (nonAnatomicalRoles.has(role) && (exactAnatomicalPart || isExplicitAnatomicalDetail)) {
+        if (isExplicitAnatomicalDetail) {
+          const relatedCharacterId = clean(layer.character_id, 80) || shot.layers.find(candidate =>
+            candidate !== layer && !nonAnatomicalRoles.has(normalizeRole(candidate)) && clean(candidate.character_id, 80)
+          )?.character_id || "main_character";
+          const hasArm = shot.layers.some(candidate => candidate !== layer &&
+            !nonAnatomicalRoles.has(normalizeRole(candidate)) &&
+            String(candidate.part_id || "").toLowerCase().replace(/[ -]+/g, "_").includes("arm"));
+          layer.character_id = relatedCharacterId;
+          layer.parent_part_id = clean(layer.parent_part_id, 80) || ((originalPart || inferredDetailPart) === "hand" && hasArm ? "arm" : "torso");
+          layer.part_id = originalPart || inferredDetailPart;
+          // Only an explicit anatomy layer labeled "detail" can be promoted to the rig.
+          layer.role = "subject";
+        } else if (clean(layer.character_id, 80)) {
+          // A prop/tool may carry incorrect anatomy metadata. Keep its identity as a prop
+          // so it cannot satisfy the missing-limb contract or replace a real rig bone.
+          layer.parent_part_id = clean(layer.parent_part_id, 80) || "torso";
+          layer.part_id = clean(layer.id, 80) || (role + "_attachment");
+          layer.role = "subject";
+        } else {
+          layer.part_id = null;
+          layer.parent_part_id = null;
+        }
       }
     }
     const candidates = anatomicalLayers(shot).map(layer => ({ layer, part: clean(layer.part_id, 80) || inferPart(layer) })).filter(item => item.part);
