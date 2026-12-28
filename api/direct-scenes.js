@@ -728,7 +728,7 @@ export async function requestGeminiGeometryRepairWithGroqFallback(prompt, timeou
     }
   }
 }
-function mergeGeometryRepairPaths(shots, repair) {
+export function mergeGeometryRepairPaths(shots, repair) {
   if (!Array.isArray(repair?.repairs)) return 0;
   let updated = 0;
   for (const item of repair.repairs) {
