@@ -1420,6 +1420,33 @@ try {
     assert.equal(retryResponse.body.shots[0].layers.find(layer => layer.id === "prop").path_d, acceptedPath);
   }
 
+  // Background layers may extend behind a character's face; foreground work surfaces still undergo occlusion checks.
+  {
+    const story = makeValidPlan().story;
+    const shots = makeValidDirectorShots(story);
+    for (const shot of shots) {
+      shot.subject = "Chef cartoon en cocina";
+      const background = shot.layers.find(layer => layer.id === "context");
+      background.id = "bg_kitchen";
+      background.description = "Fondo de cocina con estantes y frascos";
+      background.role = "environment";
+      background.path_d = "M 0 100 L 720 100 L 720 800 L 0 800 Z";
+    }
+    globalThis.fetch = async url => {
+      if (String(url).includes("generativelanguage.googleapis.com")) {
+        return response({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify({ shots }) }] } }] });
+      }
+      throw new Error("Unexpected provider in background face-clearance regression: " + url);
+    };
+    const backgroundResponse = mockResponse();
+    await directScenesHandler({ method: "POST", body: {
+      topic: "Chef en cocina", script: "El chef explica el proceso.", story, retention_map: [], provider_preference: "gemini"
+    } }, backgroundResponse);
+    assert.equal(backgroundResponse.statusCode, 200, JSON.stringify(backgroundResponse.body));
+    assert.equal(backgroundResponse.body.fallback_mode, false);
+    assert.ok(backgroundResponse.body.shots.every(shot => shot.layers.some(layer => layer.id === "bg_kitchen")));
+  }
+
   // If Gemini leaves a work surface across the chef's face, preserve its shape and move it below the face zone.
   {
     const story = makeValidPlan().story;
