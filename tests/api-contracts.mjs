@@ -1067,6 +1067,27 @@ try {
     if (originalVercelEnv === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = originalVercelEnv;
   }
 
+  // Gemini scene maps using one-based keys must normalize without dropping scene 1 or shifting scene ownership.
+  {
+    const sceneMap = Object.fromEntries(story.map((scene, sceneIndex) => [
+      "scene_" + (sceneIndex + 1),
+      { shots: shots.filter(shot => shot.scene_index === sceneIndex).map(({ scene_index, ...shot }) => shot) }
+    ]));
+    globalThis.fetch = async (url, options = {}) => {
+      const target = String(url);
+      if (target.includes("api.groq.com")) return response({ error: { message: "Temporary Groq service unavailable" } }, 503);
+      if (target.includes("generativelanguage.googleapis.com")) return response({
+        candidates: [{ content: { parts: [{ text: JSON.stringify({ scenes: sceneMap }) }] } }]
+      });
+      throw new Error("Unexpected provider in one-based Gemini scene-map test: " + target);
+    };
+    const oneBasedSceneMapResponse = mockResponse();
+    await directScenesHandler({ method: "POST", body: { topic: "Mapa de escenas numerado", script: "Una narración breve.", story, retention_map: [] } }, oneBasedSceneMapResponse);
+    assert.equal(oneBasedSceneMapResponse.statusCode, 200, JSON.stringify(oneBasedSceneMapResponse.body));
+    assert.equal(oneBasedSceneMapResponse.body.shot_count, shots.length);
+    assert.deepEqual([...new Set(oneBasedSceneMapResponse.body.shots.map(shot => shot.scene_index))], [0, 1, 2, 3]);
+  }
+
   // Groq compact JSON mode is expanded and fully validated by the application.
   {
     const story = makeValidPlan().story;
