@@ -1802,10 +1802,12 @@ export default async function handler(req, res) {
       }
     }
   }
-  const duplicateCompositionError = /reutilizó la misma composición completa en escenas distintas/i.test(String(validationError || ""));
-  const duplicatePathError = /repite una ruta vectorial/i.test(String(validationError || ""));
-  const detailedGeometryError = /La capa .+? de la toma \d+ necesita una silueta ilustrada funcional y detallada|La capa .+? necesita una silueta ilustrada funcional y detallada|placeholder geométrico|geometría vectorial visible|invade la zona de cabeza\/cara|La tabla de trabajo ([a-zA-Z0-9_-]+) de la toma \d+ debe ser una superficie horizontal amplia y legible|repite una ruta vectorial|no tiene un sujeto principal con tamaño legible|trazo vectorial abierto/i.test(String(validationError || ""));
-  if (parsed && validationError && provider.startsWith("Gemini") && (duplicateCompositionError || detailedGeometryError)) {
+  for (let geometryRepairRound = 0; geometryRepairRound < 12 && parsed && validationError && provider.startsWith("Gemini"); geometryRepairRound++) {
+    const duplicateCompositionError = /reutilizó la misma composición completa en escenas distintas/i.test(String(validationError || ""));
+    const duplicatePathError = /repite una ruta vectorial/i.test(String(validationError || ""));
+    const detailedGeometryError = /La capa .+? de la toma \\d+ necesita una silueta ilustrada funcional y detallada|La capa .+? necesita una silueta ilustrada funcional y detallada|placeholder geométrico|geometría vectorial visible|invade la zona de cabeza\\/cara|La tabla de trabajo ([a-zA-Z0-9_-]+) de la toma \\d+ debe ser una superficie horizontal amplia y legible|repite una ruta vectorial|no tiene un sujeto principal con tamaño legible|trazo vectorial abierto/i.test(String(validationError || ""));
+    if (!(duplicateCompositionError || detailedGeometryError)) break;
+    try {
     try {
       let targets = [];
       if (duplicateCompositionError) {
@@ -1918,13 +1920,17 @@ export default async function handler(req, res) {
           }
         }
       }
-      if (validationError) throw new Error("La geometría reparada no superó la validación completa: " + validationError);
+      if (validationError) {
+        console.warn("[JAI][Scene Director] La reparación corrigió una capa, pero queda otro defecto visual; se continúa con el siguiente objetivo:", validationError);
+        continue;
+      }
       provider = "Gemini 3.5 Flash-Lite (reparación geométrica dirigida)";
       console.info("[JAI][Scene Director] Gemini reparó geometría dirigida:", JSON.stringify({ repairedLayers: updated, scenes: targets.map(item => item.scene_index) }));
     } catch (repairError) {
       validationError = "La reparación geométrica dirigida no pudo completarse sin relajar la validación: " + String(repairError?.message || repairError).slice(0, 420);
       console.error("[JAI][Scene Director] Falló la reparación geométrica dirigida:", String(repairError?.message || repairError).slice(0, 500));
     }
+      break;
   }
   // Gemini may return a parseable plan with a structural contract defect (for example, seven
   // layers in one shot). Repair only the affected shots, preserve their identity/timing, and
