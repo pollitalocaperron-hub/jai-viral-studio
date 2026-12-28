@@ -95,9 +95,9 @@ jobs:
                 const sceneIndex = Number(shot.scene_index);
                 if (!geometryByScene.has(sceneIndex)) {
                   const sceneLayers = (Array.isArray(shot.layers) ? shot.layers : []).filter(layer =>
-                    sceneSpecificRoles.has(String(layer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_"))
+                    sceneSpecificRoles.has(String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_"))
                   );
-                  geometryByScene.set(sceneIndex, sceneLayers.map(layer => String(layer.path_d || "").replace(/\\s+/g, " ").trim()).sort().join("|"));
+                  geometryByScene.set(sceneIndex, sceneLayers.map(layer => String(layer.path_d || "").replace(/\s+/g, " ").trim()).sort().join("|"));
                 }
               }
               const shotReports = shots.map(shot => {
@@ -108,11 +108,11 @@ jobs:
                 const failures = [];
                 if (layers.length !== 6) failures.push("layer-count:" + layers.length);
                 if (ids.size !== 6) failures.push("duplicate-layer-ids");
-                if (!layers.some(layer => ["subject", "main_subject", "primary_subject"].includes(String(layer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_")))) failures.push("missing-subject-role");
+                if (!layers.some(layer => ["subject", "main_subject", "primary_subject"].includes(String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_")))) failures.push("missing-subject-role");
                 if (steps.length < 2 || steps.length > 3) failures.push("animation-step-count:" + steps.length);
                 if (targets.size < 2) failures.push("fewer-than-two-distinct-animation-targets");
                 const layerReports = layers.map(layer => {
-                  const role = String(layer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+                  const role = String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
                   const path = String(layer.path_d || "");
                   const curves = (path.match(/[CcQq]/g) || []).length;
                   const lines = (path.match(/[LlHhVv]/g) || []).length;
