@@ -2279,7 +2279,7 @@ try {
       topic: "Fotosíntesis", script: "La hoja conduce la energía solar.", story, retention_map: [], provider_preference: "gemini"
     } }, repaired);
     assert.equal(repaired.statusCode, 200, JSON.stringify(repaired.body));
-    assert.equal(calls.length, shots.length + 1, "The director must iterate until all eight shots pass, not stop after repairing only the first defect.");
+    assert.equal(calls, shots.length + 1, "The director must iterate until all eight shots pass, not stop after repairing only the first defect.");
     for (const shot of repaired.body.shots) {
       const vein = shot.layers.find(layer => layer.id === "vein_left");
       assert.equal(vein.path_d, repairedPath);
