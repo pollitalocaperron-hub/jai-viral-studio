@@ -54,6 +54,16 @@ jobs:
             }
             return out;
           };
+          let previewBuild = null;
+          try {
+            const buildResponse = await fetch(process.env.JAI_PREVIEW_URL + "/api/build-info", {
+              headers: { "x-vercel-protection-bypass": process.env.VERCEL_AUTOMATION_BYPASS_SECRET },
+              signal: AbortSignal.timeout(15000)
+            });
+            previewBuild = { status: buildResponse.status, ...(await buildResponse.json()) };
+          } catch (error) {
+            previewBuild = { error: String(error?.message || error) };
+          }
           let directorProbe = null;
           const planData = checkpoint.projectSnapshot?.data || {};
           const story = Array.isArray(planData.story) ? planData.story : [];
@@ -149,6 +159,15 @@ jobs:
                 status: probeResponse.status,
                 provider: probeBody.provider || null,
                 fallback_mode: probeBody.fallback_mode,
+                fallbackReason: probeBody.fallbackReason || probeBody.fallback_reason || null,
+                error: probeBody.error || null,
+                validationError: probeBody.validationError || null,
+                diagnosticCode: probeBody.diagnosticCode || null,
+                providerFailures: redact(probeBody.provider_failures || probeBody.providerFailures || []),
+                geminiResponseMeta: redact(probeBody.geminiResponseMeta || null),
+                groqResponseMeta: redact(probeBody.groqResponseMeta || null),
+                directorOutputSummary: redact(probeBody.directorOutputSummary || null),
+                sceneDiagnostics: redact(probeBody.sceneDiagnostics || []),
                 vector_preview_ready: probeBody.vector_preview_ready,
                 sceneCount: story.length,
                 shotCount: shots.length,
@@ -163,6 +182,7 @@ jobs:
           }
           const diagnostic = {
             productionId,
+            previewBuild,
             topic: checkpoint.context?.topic,
             status: checkpoint.status,
             currentStage: checkpoint.currentStage,
