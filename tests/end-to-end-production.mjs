@@ -142,16 +142,19 @@ const story = realScenePlan?.shots?.length
       on_screen_text: "Etapa " + (index + 1),
       transition: "fade"
     }));
-;
 const retention_map = realScenePlan?.shots?.length
-  ? realScenePlan.shots.map((shot, index) => ({
-      time: formatSceneTime(shot.start_seconds) + " - " + formatSceneTime(shot.end_seconds),
-      new_stimulus: shot.visual_action || "Estímulo científico " + (index + 1),
-      narrative_advance: shot.narration_segment || shot.visual_state || "",
-      curiosity: shot.subtitle || shot.subject || "Qué revela la siguiente etapa",
-      visual_action: shot.visual_action || "",
-      on_screen_text: shot.subtitle || "Etapa " + (index + 1)
-    }))
+  ? Array.from({ length: 12 }, (_, index) => {
+      const shot = realScenePlan.shots[Math.floor(index / 3)] || realScenePlan.shots[0];
+      const start = index * 3, end = start + 3;
+      return {
+        time: formatSceneTime(start) + " - " + formatSceneTime(end),
+        new_stimulus: shot.visual_action || "Estímulo científico " + (index + 1),
+        narrative_advance: shot.narration_segment || shot.visual_state || "",
+        curiosity: shot.subtitle || shot.subject || "Qué revela la siguiente etapa",
+        visual_action: shot.visual_action || "",
+        on_screen_text: shot.subtitle || "Etapa " + (Math.floor(index / 3) + 1)
+      };
+    })
   : Array.from({ length: 12 }, (_, index) => {
   const start = index * 3, end = start + 3;
   return {
