@@ -176,18 +176,8 @@ for (let sceneIndex = 0; sceneIndex < story.length; sceneIndex++) {
 if (geometryByScene.size !== story.length || new Set([...geometryByScene.values()]).size !== story.length) {
   throw new Error("The director reused the same scene-specific object geometry across conceptual scenes.");
 }
-if (characterIds.size) {
-  throw new Error("The first scientific object-only production must not introduce human/character rigs.");
-}
-if (characterIds.size) {
-  if (!Array.isArray(data.character_bible) || ![...characterIds].every(id => data.character_bible.some(character => character.character_id === id))) {
-    throw new Error("Explicit character layers must have matching reusable character bible entries.");
-  }
-  if (!Array.isArray(data.reusable_rigs) || ![...characterIds].every(id => data.reusable_rigs.some(rig => rig.character_id === id && rig.bones?.length >= 1))) {
-    throw new Error("Explicit articulated characters must have matching reusable rigs.");
-  }
-} else if ((data.character_bible || []).length || (data.reusable_rigs || []).length) {
-  throw new Error("Object-only scenes must not receive synthetic character rigs.");
+if (characterIds.size || (data.character_bible || []).length || (data.reusable_rigs || []).length) {
+  throw new Error("The first scientific object-only production must not introduce human/character layers or synthetic rigs.");
 }
 fs.mkdirSync("artifacts", { recursive: true });
 fs.writeFileSync("artifacts/jai-real-scene-plan.json", JSON.stringify(data, null, 2));
