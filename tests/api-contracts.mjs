@@ -1090,6 +1090,27 @@ try {
     assert.deepEqual([...new Set(oneBasedSceneMapResponse.body.shots.map(shot => shot.scene_index))], [0, 1, 2, 3]);
   }
 
+  // Gemini's observed real response is a top-level shot array followed by one stray envelope brace.
+  // The parser must recover the complete array without accepting arbitrary trailing provider text.
+  {
+    const story = makeValidPlan().story;
+    const shots = makeValidDirectorShots(story);
+    const rawShotArray = JSON.stringify(shots) + "}";
+    globalThis.fetch = async (url, options = {}) => {
+      const target = String(url);
+      if (target.includes("api.groq.com")) return response({ error: { message: "Temporary Groq service unavailable" } }, 503);
+      if (target.includes("generativelanguage.googleapis.com")) return response({
+        candidates: [{ content: { parts: [{ text: rawShotArray }] } }]
+      });
+      throw new Error("Unexpected provider in Gemini top-level shot-array regression: " + target);
+    };
+    const topLevelArrayResponse = mockResponse();
+    await directScenesHandler({ method: "POST", body: { topic: "Lista directa de tomas", script: "Una narración breve.", story, retention_map: [] } }, topLevelArrayResponse);
+    assert.equal(topLevelArrayResponse.statusCode, 200, JSON.stringify(topLevelArrayResponse.body));
+    assert.equal(topLevelArrayResponse.body.shot_count, shots.length);
+    assert.deepEqual([...new Set(topLevelArrayResponse.body.shots.map(shot => shot.scene_index))], [0, 1, 2, 3]);
+  }
+
   // Groq compact JSON mode is expanded and fully validated by the application.
   {
     const story = makeValidPlan().story;
