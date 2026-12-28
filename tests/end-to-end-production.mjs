@@ -97,6 +97,7 @@ function apiResponse() {
 const realScenePlan = process.env.JAI_REAL_SCENE_PLAN_PATH ? JSON.parse(fs.readFileSync(process.env.JAI_REAL_SCENE_PLAN_PATH, "utf8")) : null;
 const html = fs.readFileSync(path.join(root, "index.html"));
 const counters = { generate: 0, directScenes: 0, narrate: 0, inspect: 0, inspectedImages: 0, images: 0, assetSearch: 0 };
+const narrationRequests = [];
 const sceneTimes = Array.from({ length: 4 }, (_, i) => {
   const start = i * 9, end = start + 9;
   return "0:" + String(start).padStart(2, "0") + " - 0:" + String(end).padStart(2, "0");
@@ -300,6 +301,7 @@ const server = http.createServer((req, res) => {
     }
     if (req.url === "/api/narrate") {
       counters.narrate++;
+      narrationRequests.push(body);
       res.end(JSON.stringify({ audioBase64, mimeType: "audio/L16;codec=pcm;rate=24000", sampleRate })); return;
     }
     if (req.url === "/api/inspect-visual") {
@@ -531,6 +533,11 @@ try {
   await page.locator("#generateNarration").click();
   await page.waitForFunction(() => (document.querySelector("#kokoroStatus")?.textContent || "").includes("Narración lista"), null, { timeout: 20000 });
   assert.equal(counters.narrate, 1, "The script must reach the neural narration API exactly once");
+  if (realScenePlan) {
+    const narrationPayload = JSON.stringify(narrationRequests).toLowerCase();
+    assert.ok(narrationPayload.includes("fotosíntesis") || narrationPayload.includes("fotosintesis"),
+      "The narration request must use the same scientific subject as the real AI-directed scenes.");
+  }
   assert.equal(await page.locator("#captionEditor textarea[aria-label='Texto del subtítulo']").count() > 0, true, "Narration must produce editable subtitle cues");
   assert.equal(await page.locator("#mediaTracks .media-clip.audio").count(), 1, "Narration must populate the audio track");
 
