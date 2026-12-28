@@ -235,15 +235,15 @@ function normalizeProviderCharacterRigs(shots) {
 function normalizeSubjectRoleCardinality(shots) {
   if (!Array.isArray(shots)) return shots;
   const mainRoles = new Set(["subject", "main_subject", "primary_subject"]);
-  const normalizeRole = layer => String(layer?.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+  const normalizeRole = layer => String(layer?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
   const secondaryRole = layer => {
     const text = [layer?.id, layer?.description, layer?.visual_state].join(" ").toLowerCase().replace(/[_-]+/g, " ");
-    if (/\\b(light|sunlight|sunbeam|photon|ray|rayo|luz|brillo|glow|effect|efecto)\\b/.test(text)) return "effect";
-    if (/\\b(shaker|especiero|spatula|espátula|knife|cuchillo|pan|sartén|board|tabla|plate|plato|utensil|utensilio|tool|herramienta|beaker|vaso|microscope|microscopio|container|recipiente)\\b/.test(text)) return "prop";
-    if (/\\b(food|meat|carne|patty|bun|bread|pan|cheese|queso|vegetable|verdura|fruit|fruta|ingredient|ingrediente|leaf|hoja|root|raíz|seed|semilla|plant|planta|chloroplast|cloroplasto|glucose|glucosa|molecule|molécula|water|agua|sugar|azúcar|starch|almidón|nutrient|nutriente|soil|suelo|spice|especia)\\b/.test(text)) return "ingredient";
+    if (/\b(light|sunlight|sunbeam|photon|ray|rayo|luz|brillo|glow|effect|efecto)\b/.test(text)) return "effect";
+    if (/\b(shaker|especiero|spatula|espátula|knife|cuchillo|pan|sartén|board|tabla|plate|plato|utensil|utensilio|tool|herramienta|beaker|vaso|microscope|microscopio|container|recipiente)\b/.test(text)) return "prop";
+    if (/\b(food|meat|carne|patty|bun|bread|pan|cheese|queso|vegetable|verdura|fruit|fruta|ingredient|ingrediente|leaf|hoja|root|raíz|seed|semilla|plant|planta|chloroplast|cloroplasto|glucose|glucosa|molecule|molécula|water|agua|sugar|azúcar|starch|almidón|nutrient|nutriente|soil|suelo|spice|especia)\b/.test(text)) return "ingredient";
     return "prop";
   };
-  const tokenize = value => String(value || "").toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "")
+  const tokenize = value => String(value || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .split(/[^a-z0-9]+/).filter(token => token.length > 3 && !["para", "sobre", "desde", "hasta", "con", "esta", "este", "that", "this"].includes(token));
   for (const shot of shots) {
     const layers = Array.isArray(shot?.layers) ? shot.layers : [];
