@@ -1483,6 +1483,50 @@ try {
     assert.equal(normalizedProp.parent_part_id, "torso");
   }
 
+  // An explicitly identified hand must not be discarded because Gemini labels its layer as "detail".
+  {
+    const story = makeValidPlan().story;
+    const shots = makeValidDirectorShots(story);
+    for (const shot of shots) {
+      shot.subject = "Chef cartoon que manipula ingredientes";
+      const hand = shot.layers.find(layer => layer.id === "arm");
+      assert.ok(hand, "The valid fixture must contain an articulated limb to reclassify.");
+      hand.id = "chef_hand";
+      hand.description = "Mano derecha manipulando carne";
+      hand.role = "detail";
+      hand.character_id = "main_character";
+      hand.part_id = "hand";
+      hand.parent_part_id = "torso";
+    }
+    let geminiCalls = 0;
+    globalThis.fetch = async url => {
+      const target = String(url);
+      if (target.includes("generativelanguage.googleapis.com")) {
+        geminiCalls++;
+        return response({
+          candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify({ shots }) }] } }],
+          usageMetadata: { promptTokenCount: 900, candidatesTokenCount: 1200, totalTokenCount: 2100 }
+        });
+      }
+      throw new Error("Unexpected provider in anatomical detail-layer regression: " + target);
+    };
+    const responseWithHand = mockResponse();
+    await directScenesHandler({ method: "POST", body: {
+      topic: "Chef con mano visible", script: "El chef manipula los ingredientes.", story, retention_map: [],
+      provider_preference: "gemini"
+    } }, responseWithHand);
+    assert.equal(responseWithHand.statusCode, 200, JSON.stringify(responseWithHand.body));
+    assert.equal(responseWithHand.body.fallback_mode, false);
+    assert.equal(geminiCalls, 1, "A complete hand must pass normalization without a quota-consuming repair call.");
+    for (const shot of responseWithHand.body.shots) {
+      const hand = shot.layers.find(layer => layer.id === "chef_hand");
+      assert.equal(hand?.part_id, "chef_hand");
+      assert.equal(hand?.role, "subject", "The explicitly anatomical hand must remain part of the character rig.");
+      assert.equal(hand?.character_id, "main_character");
+      assert.equal(hand?.parent_part_id, "torso");
+    }
+  }
+
   // Gemini's first valid plan may omit a complete hand/arm rig. The director requests one scoped repair instead of fabricating anatomy or accepting the incomplete plan.
   {
     const story = makeValidPlan().story;
