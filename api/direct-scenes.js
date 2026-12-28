@@ -687,7 +687,7 @@ export async function requestGeminiGeometryRepairWithGroqFallback(prompt, timeou
   } catch (geminiError) {
     const geminiStatus = Number(geminiError?.status || 0);
     if (![0, 429, 502, 503, 504].includes(geminiStatus) || !process.env.GROQ_API_KEY) throw geminiError;
-    console.warn("[JAI][Scene Director] Gemini agotó la cuota gratuita durante la reparación; se intenta Groq sin coste adicional.");
+    console.warn("[JAI][Scene Director] Gemini no completó la reparación; se intenta Groq gratuito como proveedor alternativo.");
     try {
       const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
@@ -723,7 +723,7 @@ export async function requestGeminiGeometryRepairWithGroqFallback(prompt, timeou
       return { output, repair, provider: "Groq GPT-OSS 120B" };
     } catch (groqError) {
       if (Number(groqError?.status) === 429) {
-        const error = new Error("Gemini y Groq agotaron sus cuotas gratuitas durante la reparación geométrica. El plan original y el checkpoint se conservan.");
+        const error = new Error("Gemini no pudo completar la reparación y Groq no está disponible por cuota gratuita. El plan original y el checkpoint se conservan.");
         error.status = 429;
         error.providerFailures = [
           { provider: "Gemini 3.5 Flash-Lite", status: geminiStatus || 502, message: String(geminiError?.message || "Error del proveedor").slice(0, 220), retryAfterSeconds: Number(geminiError?.retryAfterSeconds) || null },
@@ -732,7 +732,7 @@ export async function requestGeminiGeometryRepairWithGroqFallback(prompt, timeou
         throw error;
       }
       groqError.providerFailures = [
-        { provider: "Gemini 3.5 Flash-Lite", status: 429, message: String(geminiError?.message || "Cuota agotada").slice(0, 220), retryAfterSeconds: Number(geminiError?.retryAfterSeconds) || null },
+        { provider: "Gemini 3.5 Flash-Lite", status: geminiStatus || 502, message: String(geminiError?.message || "Error del proveedor").slice(0, 220), retryAfterSeconds: Number(geminiError?.retryAfterSeconds) || null },
         { provider: "Groq GPT-OSS 120B", status: Number(groqError?.status || 502), message: String(groqError?.message || "Error de Groq").slice(0, 220) }
       ];
       throw groqError;
@@ -758,6 +758,12 @@ export function mergeGeometryRepairPaths(shots, repair) {
       if (repairedLayer.fill === "none" || /^#[0-9a-fA-F]{6}$/.test(String(repairedLayer.fill || ""))) target.fill = repairedLayer.fill;
       if (/^#[0-9a-fA-F]{6}$/.test(String(repairedLayer.stroke || ""))) target.stroke = repairedLayer.stroke;
       if (Number.isFinite(Number(repairedLayer.stroke_width))) target.stroke_width = Number(repairedLayer.stroke_width);
+      if (id === "subtitles_area") {
+        const repairedRole = String(repairedLayer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+        if (["detail", "ingredient", "prop", "tool", "effect"].includes(repairedRole)) target.role = repairedRole;
+        const repairedDescription = String(repairedLayer.description || "").trim().slice(0, 260);
+        if (repairedDescription) target.description = repairedDescription;
+      }
       updated++;
     }
   }
