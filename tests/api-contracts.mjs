@@ -1524,6 +1524,7 @@ try {
       delete hand.character_id;
       delete hand.part_id;
       delete hand.parent_part_id;
+      shot.animation_steps[0].target_id = "chef_hand";
     }
     let geminiCalls = 0;
     globalThis.fetch = async url => {
