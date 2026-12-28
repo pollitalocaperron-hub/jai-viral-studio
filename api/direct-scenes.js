@@ -232,6 +232,46 @@ function normalizeProviderCharacterRigs(shots) {
   }
   return shots;
 }
+function normalizeSubjectRoleCardinality(shots) {
+  if (!Array.isArray(shots)) return shots;
+  const mainRoles = new Set(["subject", "main_subject", "primary_subject"]);
+  const normalizeRole = layer => String(layer?.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+  const secondaryRole = layer => {
+    const text = [layer?.id, layer?.description, layer?.visual_state].join(" ").toLowerCase().replace(/[_-]+/g, " ");
+    if (/\\b(light|sunlight|sunbeam|photon|ray|rayo|luz|brillo|glow|effect|efecto)\\b/.test(text)) return "effect";
+    if (/\\b(shaker|especiero|spatula|espátula|knife|cuchillo|pan|sartén|board|tabla|plate|plato|utensil|utensilio|tool|herramienta|beaker|vaso|microscope|microscopio|container|recipiente)\\b/.test(text)) return "prop";
+    if (/\\b(food|meat|carne|patty|bun|bread|pan|cheese|queso|vegetable|verdura|fruit|fruta|ingredient|ingrediente|leaf|hoja|root|raíz|seed|semilla|plant|planta|chloroplast|cloroplasto|glucose|glucosa|molecule|molécula|water|agua|sugar|azúcar|starch|almidón|nutrient|nutriente|soil|suelo|spice|especia)\\b/.test(text)) return "ingredient";
+    return "prop";
+  };
+  const tokenize = value => String(value || "").toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "")
+    .split(/[^a-z0-9]+/).filter(token => token.length > 3 && !["para", "sobre", "desde", "hasta", "con", "esta", "este", "that", "this"].includes(token));
+  for (const shot of shots) {
+    const layers = Array.isArray(shot?.layers) ? shot.layers : [];
+    if (!layers.length) continue;
+    let candidates = layers.filter(layer => mainRoles.has(normalizeRole(layer)));
+    const characterTorso = layers.find(layer =>
+      clean(layer?.character_id, 80) && String(layer?.part_id || "").toLowerCase().replace(/[ -]+/g, "_") === "torso"
+    );
+    let keep = characterTorso && candidates.includes(characterTorso) ? characterTorso : null;
+    if (!keep && candidates.length) {
+      const subjectTokens = tokenize(shot?.subject);
+      const score = layer => {
+        const text = tokenize([layer?.id, layer?.description].join(" "));
+        return subjectTokens.reduce((total, token) => total + (text.includes(token) ? 1 : 0), 0) +
+          (["main_subject", "primary_subject"].includes(normalizeRole(layer)) ? 0.25 : 0);
+      };
+      keep = [...candidates].sort((left, right) => score(right) - score(left))[0];
+    }
+    if (!keep && !candidates.length) {
+      const nonBackdrop = layers.filter(layer => !["environment", "context", "background"].includes(normalizeRole(layer)));
+      keep = nonBackdrop[0] || null;
+      if (keep) candidates = [keep];
+    }
+    if (!keep) continue;
+    for (const layer of candidates) layer.role = layer === keep ? "subject" : secondaryRole(layer);
+  }
+  return shots;
+}
 function buildReusableRigs(shots) {
   const characters = new Map();
   for (const shot of shots) for (const layer of shot.layers || []) {
