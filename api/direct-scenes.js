@@ -126,6 +126,89 @@ function inferBoneParent(partId, characterId, layerIds) {
   if (candidate && layerIds.has(characterId + ":" + candidate)) return candidate;
   return null;
 }
+function normalizeProviderCharacterRigs(shots) {
+  if (!Array.isArray(shots)) return shots;
+  const nonAnatomicalRoles = new Set(["prop", "tool", "utensil", "ingredient", "appliance", "appliance_component", "environment", "background", "detail", "effect", "evidence"]);
+  const normalizeRole = layer => String(layer?.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+  const inferPart = layer => {
+    if (nonAnatomicalRoles.has(normalizeRole(layer))) return "";
+    const text = [layer?.id, layer?.part_id, layer?.role, layer?.description].join(" ").toLowerCase().replace(/[_-]+/g, " ");
+    if (/\\b(head|cabeza)\\b/.test(text)) return "head";
+    if (/\\b(torso|body|cuerpo|chest)\\b/.test(text)) return "torso";
+    if (/\\b(hand|mano)\\b/.test(text)) return "hand";
+    if (/\\b(arm|brazo)\\b/.test(text)) return "arm";
+    return "";
+  };
+  const humanContext = shot => /\\b(chef|person|human|protagonist|host|cook|persona|humano)\\b/i.test(clean(shot?.subject, 180)) ||
+    (Array.isArray(shot?.layers) && shot.layers.some(layer => /\\b(chef|person|human|protagonist|host|cook|persona|humano)\\b/i.test(clean(layer?.description, 180))));
+  const anatomicalLayers = shot => (Array.isArray(shot?.layers) ? shot.layers : []).filter(layer => !nonAnatomicalRoles.has(normalizeRole(layer)) &&
+    (["head", "torso", "arm", "hand"].includes(String(layer?.part_id || "").toLowerCase().replace(/[ -]+/g, "_")) || !!inferPart(layer)));
+  for (const shot of shots) {
+    if (!humanContext(shot)) continue;
+    for (const layer of Array.isArray(shot.layers) ? shot.layers : []) {
+      const role = normalizeRole(layer);
+      const originalPart = clean(layer.part_id, 80).toLowerCase().replace(/[ -]+/g, "_");
+      if (nonAnatomicalRoles.has(role) && ["head", "torso", "arm", "hand"].includes(originalPart)) {
+        if (clean(layer.character_id, 80)) {
+          layer.parent_part_id = clean(layer.parent_part_id, 80) || originalPart;
+          layer.part_id = clean(layer.id, 80) || (role + "_attachment");
+        } else {
+          layer.part_id = null;
+          layer.parent_part_id = null;
+        }
+      }
+    }
+    const candidates = anatomicalLayers(shot).map(layer => ({ layer, part: clean(layer.part_id, 80) || inferPart(layer) })).filter(item => item.part);
+    const characterId = candidates.map(item => clean(item.layer.character_id, 80)).find(Boolean) || "main_character";
+    const hasArm = candidates.some(item => /arm/.test(item.part.toLowerCase()));
+    for (const item of candidates) {
+      item.layer.character_id = clean(item.layer.character_id, 80) || characterId;
+      item.layer.part_id = clean(item.layer.part_id, 80) || item.part;
+      if (item.part === "torso" && ["torso", "character"].includes(normalizeRole(item.layer))) item.layer.role = "subject";
+      if (!clean(item.layer.parent_part_id, 80) && item.part !== "torso") {
+        item.layer.parent_part_id = item.part === "hand" && hasArm ? "arm" : "torso";
+      }
+    }
+  }
+  const referenceRigs = new Map();
+  for (const shot of shots) {
+    if (!humanContext(shot)) continue;
+    const layers = anatomicalLayers(shot);
+    const characterId = layers.map(layer => clean(layer.character_id, 80)).find(Boolean) || "main_character";
+    const parts = new Map(layers.map(layer => [String(layer.part_id || inferPart(layer)).toLowerCase().replace(/[ -]+/g, "_"), layer]));
+    if (parts.has("head") && parts.has("torso") && [...parts.keys()].some(part => /arm|hand/.test(part)) && !referenceRigs.has(characterId)) {
+      referenceRigs.set(characterId, { parts, scene_index: shot.scene_index });
+    }
+  }
+  for (const shot of shots) {
+    if (!humanContext(shot)) continue;
+    const layers = anatomicalLayers(shot);
+    const characterId = layers.map(layer => clean(layer.character_id, 80)).find(Boolean) || "main_character";
+    const reference = referenceRigs.get(characterId) || [...referenceRigs.values()][0];
+    if (!reference) continue;
+    const parts = new Set(layers.map(layer => String(layer.part_id || inferPart(layer)).toLowerCase().replace(/[ -]+/g, "_")));
+    const required = ["head", "torso"];
+    if (![...parts].some(part => /arm|hand/.test(part))) required.push(reference.parts.has("hand") ? "hand" : "arm");
+    for (const part of required) {
+      if (parts.has(part)) continue;
+      const source = reference.parts.get(part);
+      if (!source || shot.layers.length >= 8) continue;
+      let id = clean(source.id, 80) || ("character_" + part);
+      if (shot.layers.some(layer => String(layer.id) === id)) id = id + "_rig";
+      shot.layers.push({
+        ...source,
+        id,
+        character_id: characterId,
+        part_id: part,
+        parent_part_id: part === "head" || part === "hand" || part === "arm" ? "torso" : null,
+        role: part === "torso" ? "subject" : "character",
+        rig_reused_from_scene: reference.scene_index
+      });
+      parts.add(part);
+    }
+  }
+  return shots;
+}
 function buildReusableRigs(shots) {
   const characters = new Map();
   for (const shot of shots) for (const layer of shot.layers || []) {
