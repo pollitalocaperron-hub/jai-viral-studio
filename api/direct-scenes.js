@@ -694,10 +694,14 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
         return ["subject", "main_subject", "primary_subject", "character"].includes(role) &&
           /\b(chef|person|human|protagonist|host|cook)\b/.test(description);
       });
-      const characterLayers = shot.layers.filter(layer =>
-        clean(layer.character_id, 80) || clean(layer.part_id, 80) ||
-        String(layer.role || "").trim().toLowerCase() === "character" ||
-        (humanRequested && /\b(chef|person|human|protagonist|host|cook|head|torso|arm|hand)\b/.test(String(layer.description || "").toLowerCase())));
+      const nonAnatomicalRoles = new Set(["prop", "tool", "utensil", "ingredient", "appliance", "appliance_component", "environment", "background", "detail", "effect", "evidence"]);
+      const characterLayers = shot.layers.filter(layer => {
+        const role = String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+        if (nonAnatomicalRoles.has(role)) return false;
+        return clean(layer.character_id, 80) || clean(layer.part_id, 80) ||
+          role === "character" || role === "head" || role === "torso" || role === "arm" || role === "hand" ||
+          (humanRequested && /\b(chef|person|human|protagonist|host|cook|head|torso|arm|hand)\b/.test(String(layer.description || "").toLowerCase()));
+      });
       if (humanRequested && !characterLayers.length) {
         return "La toma " + (index + 1) + " describe una persona, pero no incluye capas anatómicas identificables.";
       }
@@ -1498,6 +1502,7 @@ export default async function handler(req, res) {
     ensureDistinctSceneMotionTargets(parsed.shots);
     applyMinimumVisibleActionMotion(parsed.shots);
   }
+  if (parsed && !reusableShotPlan) normalizeProviderCharacterRigs(parsed.shots);
   let validationError = parsed ? validateShots(parsed?.shots, story) : "El director no devolvió JSON válido. Metadatos Gemini: " + JSON.stringify(geminiResponseMeta);
   const duplicateCompositionError = /reutilizó la misma composición completa en escenas distintas/i.test(String(validationError || ""));
   const detailedGeometryError = /La capa .+? de la toma \d+ necesita una silueta ilustrada funcional y detallada|La capa .+? necesita una silueta ilustrada funcional y detallada|placeholder geométrico|geometría vectorial visible|invade la zona de cabeza\/cara/i.test(String(validationError || ""));
