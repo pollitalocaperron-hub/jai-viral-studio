@@ -666,7 +666,41 @@ function parseGeometryRepairOutput(raw) {
   }
   return null;
 }
-export async function requestGeminiGeometryRepairWithGroqFallback(prompt, timeoutMs = 26000, maxTokens = 3200) {
+async function requestGroqGeometryRepair(prompt, timeoutMs = 26000, maxTokens = 3200) {
+  const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + process.env.GROQ_API_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: "openai/gpt-oss-120b",
+      messages: [
+        { role: "system", content: "Eres un especialista en reparación de geometría vectorial 2D. Devuelve exclusivamente JSON válido con la propiedad repairs solicitada. Conserva los IDs y modifica solo las capas enumeradas. No sustituyas objetos por círculos, rectángulos ni placeholders." },
+        { role: "user", content: prompt }
+      ],
+      response_format: { type: "json_object" },
+      temperature: 0.1,
+      reasoning_effort: "low",
+      max_completion_tokens: maxTokens
+    }),
+    signal: AbortSignal.timeout(timeoutMs)
+  });
+  const raw = await response.text();
+  const data = parseProviderPayload(raw, response, "Groq geometry repair");
+  if (data.choices?.[0]?.finish_reason === "length") {
+    const error = new Error("Groq truncó la reparación geométrica por el límite de tokens.");
+    error.status = 502;
+    throw error;
+  }
+  const output = data.choices?.[0]?.message?.content || "";
+  const repair = output ? parseGeometryRepairOutput(output) : null;
+  if (!repair) {
+    const error = new Error("Groq no devolvió JSON completo de reparación geométrica.");
+    error.status = 502;
+    throw error;
+  }
+  return { output, repair, provider: "Groq GPT-OSS 120B" };
+}
+export async function requestGeminiGeometryRepairWithGroqFallback(prompt, timeoutMs = 26000, maxTokens = 3200, forceGroq = false) {
+  if (forceGroq) return requestGroqGeometryRepair(prompt, timeoutMs, maxTokens);
   try {
     const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
       method: "POST",
@@ -689,52 +723,19 @@ export async function requestGeminiGeometryRepairWithGroqFallback(prompt, timeou
     if (![0, 429, 502, 503, 504].includes(geminiStatus) || !process.env.GROQ_API_KEY) throw geminiError;
     console.warn("[JAI][Scene Director] Gemini no completó la reparación; se intenta Groq gratuito como proveedor alternativo.");
     try {
-      const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-        method: "POST",
-        headers: { Authorization: "Bearer " + process.env.GROQ_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: "openai/gpt-oss-120b",
-          messages: [
-            { role: "system", content: "Eres un especialista en reparación de geometría vectorial 2D. Devuelve exclusivamente JSON válido con la propiedad repairs solicitada. Conserva los IDs y modifica solo las capas enumeradas." },
-            { role: "user", content: prompt }
-          ],
-          response_format: { type: "json_object" },
-          temperature: 0.1,
-          reasoning_effort: "low",
-          max_completion_tokens: maxTokens
-        }),
-        signal: AbortSignal.timeout(timeoutMs)
-      });
-      const raw = await response.text();
-      const data = parseProviderPayload(raw, response, "Groq geometry repair");
-      const finishReason = data.choices?.[0]?.finish_reason || null;
-      if (finishReason === "length") {
-        const error = new Error("Groq truncó la reparación geométrica por el límite de tokens.");
-        error.status = 502;
-        throw error;
-      }
-      const output = data.choices?.[0]?.message?.content || "";
-      const repair = output ? parseGeometryRepairOutput(output) : null;
-      if (!repair) {
-        const error = new Error("Groq no devolvió JSON completo de reparación geométrica.");
-        error.status = 502;
-        throw error;
-      }
-      return { output, repair, provider: "Groq GPT-OSS 120B" };
+      return await requestGroqGeometryRepair(prompt, timeoutMs, maxTokens);
     } catch (groqError) {
+      const failures = [
+        { provider: "Gemini 3.5 Flash-Lite", status: geminiStatus || 502, message: String(geminiError?.message || "Error del proveedor").slice(0, 220), retryAfterSeconds: Number(geminiError?.retryAfterSeconds) || null },
+        { provider: "Groq GPT-OSS 120B", status: Number(groqError?.status || 502), message: String(groqError?.message || "Error de Groq").slice(0, 220), retryAfterSeconds: Number(groqError?.retryAfterSeconds) || null }
+      ];
       if (Number(groqError?.status) === 429) {
         const error = new Error("Gemini no pudo completar la reparación y Groq no está disponible por cuota gratuita. El plan original y el checkpoint se conservan.");
         error.status = 429;
-        error.providerFailures = [
-          { provider: "Gemini 3.5 Flash-Lite", status: geminiStatus || 502, message: String(geminiError?.message || "Error del proveedor").slice(0, 220), retryAfterSeconds: Number(geminiError?.retryAfterSeconds) || null },
-          { provider: "Groq GPT-OSS 120B", status: 429, message: String(groqError?.message || "Cuota agotada").slice(0, 220), retryAfterSeconds: Number(groqError?.retryAfterSeconds) || null }
-        ];
+        error.providerFailures = failures;
         throw error;
       }
-      groqError.providerFailures = [
-        { provider: "Gemini 3.5 Flash-Lite", status: geminiStatus || 502, message: String(geminiError?.message || "Error del proveedor").slice(0, 220), retryAfterSeconds: Number(geminiError?.retryAfterSeconds) || null },
-        { provider: "Groq GPT-OSS 120B", status: Number(groqError?.status || 502), message: String(groqError?.message || "Error de Groq").slice(0, 220) }
-      ];
+      groqError.providerFailures = failures;
       throw groqError;
     }
   }
@@ -2087,7 +2088,8 @@ export default async function handler(req, res) {
         "Devuelve SOLO un objeto JSON con una propiedad repairs (arreglo). Cada elemento incluye shot_index, shot_id, scene_index y layers; cada capa incluye id y path_d; para trazos abiertos incluye también fill, stroke y stroke_width; para subtitles_area incluye description y role=detail del objeto científico que la sustituye. Incluye exactamente una reparación por cada ID solicitado y ninguna capa adicional.",
         "Objetivos: " + JSON.stringify(targets)
       ].join("\n\n");
-      const repairResult = await requestGeminiGeometryRepairWithGroqFallback(repairPrompt, 26000, 3200);
+      const forceGroqRepair = geometryRepairRound > 0 && geometryRepairProviderUsed === "Gemini 3.5 Flash-Lite";
+      const repairResult = await requestGeminiGeometryRepairWithGroqFallback(repairPrompt, 26000, 3200, forceGroqRepair);
       geometryRepairProviderUsed = repairResult.provider;
       const repair = repairResult.repair;
       const returned = (repair?.repairs || []).flatMap(item => (item.layers || []).map(layer => Number(item.shot_index) + ":" + String(layer.id || "")));
@@ -2113,7 +2115,7 @@ export default async function handler(req, res) {
         }));
         const retryPrompt = repairPrompt + "\n\nSEGUNDO INTENTO OBLIGATORIO: la primera ruta fue rechazada por el validador con este error: " + validationError +
           ". Corrige específicamente ese defecto. La ruta debe cumplir todos los mínimos de longitud, curvas, cierre Z y área visible; no repitas la geometría rechazada. Objetivos actuales: " + JSON.stringify(retryTargets);
-        const retryResult = await requestGeminiGeometryRepairWithGroqFallback(retryPrompt, 24000, 3200);
+        const retryResult = await requestGeminiGeometryRepairWithGroqFallback(retryPrompt, 24000, 3200, repairResult.provider === "Gemini 3.5 Flash-Lite");
         geometryRepairProviderUsed = retryResult.provider;
         const retryRepair = retryResult.repair;
         const retryReturned = (retryRepair?.repairs || []).flatMap(item => (item.layers || []).map(layer => Number(item.shot_index) + ":" + String(layer.id || "")));
