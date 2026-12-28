@@ -1108,6 +1108,37 @@ try {
       assert.equal(subtitleLayer.opacity, 0);
     }
 
+    // Strict autonomous productions must never replace unavailable real providers with local synthetic geometry.
+    {
+      const previousFetch = globalThis.fetch;
+      const previousGeminiKey = process.env.GEMINI_API_KEY;
+      const previousGroqKey = process.env.GROQ_API_KEY;
+      let calls = 0;
+      try {
+        process.env.GEMINI_API_KEY = "test-gemini-key";
+        process.env.GROQ_API_KEY = "test-groq-key";
+        globalThis.fetch = async () => {
+          calls++;
+          return new Response(JSON.stringify({ error: { message: "temporary provider outage" } }), { status: 503 });
+        };
+        const strict = mockResponse();
+        await directScenesHandler({ method: "POST", body: {
+          topic: "Explicación científica", script: "La fotosíntesis transforma energía luminosa.", story, retention_map: [],
+          require_real_ai: true
+        } }, strict);
+        assert.equal(calls, 2, "Groq and Gemini must both be attempted before a strict production is stopped.");
+        assert.equal(strict.statusCode, 503);
+        assert.equal(strict.body.diagnosticCode, "REAL_AI_PROVIDER_UNAVAILABLE");
+        assert.equal(strict.body.checkpointPreserved, true);
+        assert.equal(strict.body.fallback_mode, undefined);
+        assert.equal(strict.body.providerFailures.length, 2);
+      } finally {
+        globalThis.fetch = previousFetch;
+        if (previousGeminiKey === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = previousGeminiKey;
+        if (previousGroqKey === undefined) delete process.env.GROQ_API_KEY; else process.env.GROQ_API_KEY = previousGroqKey;
+      }
+    }
+
     // Gemini quota exhaustion must use the free Groq repair path, and dual quota exhaustion must fail closed.
     {
       const previousFetch = globalThis.fetch;
