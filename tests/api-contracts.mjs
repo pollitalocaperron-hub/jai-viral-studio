@@ -2323,7 +2323,7 @@ try {
       topic: "Fotosíntesis", script: "El agua asciende por la hoja.", story, retention_map: [], provider_preference: "gemini"
     } }, repaired);
     assert.equal(repaired.statusCode, 200, JSON.stringify(repaired.body));
-    assert.equal(calls, 2);
+    assert.equal(calls, 3, "The bounded director repair must fix the existing scene defect and then enlarge the undersized ingredient.");
     const dropAfterRepair = repaired.body.shots[0].layers.find(layer => layer.id === "water_drop_1");
     assert.equal(dropAfterRepair.path_d, repairedPath);
     assert.equal(repaired.body.fallback_mode, false);
