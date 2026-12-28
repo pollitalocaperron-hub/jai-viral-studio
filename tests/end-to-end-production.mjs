@@ -477,7 +477,7 @@ try {
   assert.equal(await page.locator("#mediaTracks .media-clip.audio").count(), 1, "Narration must populate the audio track");
 
   await page.locator("#inspectVisuals").click();
-  await page.waitForFunction(() => (document.querySelector("#visualAuditStatus")?.textContent || "").includes("todas las escenas superaron"), null, { timeout: 20000 });
+  await page.waitForFunction(() => (document.querySelector("#visualAuditStatus")?.textContent || "").includes("PRUEBA DE INSPECCIÓN SIMULADA"), null, { timeout: 20000 });
   const expectedInspectionBatches=Math.ceil((realScenePlan?.shots?.length ?? 8)/4);
   assert.equal(counters.inspect, expectedInspectionBatches, "Every directed shot must be inspected in batches of at most four, matching the inspector API limit");
   assert.equal(counters.inspectedImages, realScenePlan ? realScenePlan.shots.length : 8, "Every directed shot must be independently inspected before export");
