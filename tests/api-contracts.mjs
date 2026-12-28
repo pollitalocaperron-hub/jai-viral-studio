@@ -1060,6 +1060,19 @@ try {
       const semanticEffectTargets = buildGeometryRepairTargets(shots);
       assert.ok(semanticEffectTargets.find(item => item.shot_index === 0)?.layers.some(layer => layer.id === "sugar_particle"),
         "A semantic ingredient must keep the ingredient size threshold even when its provider role is effect.");
+
+      vein.id = "oxygen_bubble_1";
+      vein.description = "Burbuja de oxígeno";
+      vein.role = "effect";
+      vein.path_d = "M 350 300 A 20 20 0 1 0 390 300 A 20 20 0 1 0 350 300 Z";
+      const bubbleTargets = buildGeometryRepairTargets(shots);
+      assert.ok(bubbleTargets.find(item => item.shot_index === 0)?.layers.some(layer => layer.id === "oxygen_bubble_1"),
+        "A primitive circle cannot satisfy the scientific oxygen bubble silhouette contract.");
+
+      vein.path_d = "M 350 300 C 350 280 370 270 390 290 C 410 310 400 340 380 350 C 360 360 340 330 350 300 Z";
+      const detailedBubbleTargets = buildGeometryRepairTargets(shots);
+      assert.ok(!detailedBubbleTargets.some(item => item.layers.some(layer => layer.id === "oxygen_bubble_1")),
+        "A detailed multi-curve oxygen bubble must not be selected for unnecessary repair.");
     }
 
     // Geometry repair may change only the vector paint contract; semantic and animation metadata must survive.
