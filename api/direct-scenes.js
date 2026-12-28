@@ -1204,6 +1204,9 @@ export default async function handler(req, res) {
                 for (const item of anatomy) {
                   item.layer.character_id = clean(item.layer.character_id, 80) || inferredCharacterId;
                   item.layer.part_id = clean(item.layer.part_id, 80) || item.part;
+                  if (item.part === "torso" && ["torso", "character"].includes(String(item.layer.role || "").trim().toLowerCase())) {
+                    item.layer.role = "subject";
+                  }
                   if (!clean(item.layer.parent_part_id, 80) && item.part !== "torso") {
                     item.layer.parent_part_id = item.part === "hand" && hasArm ? "arm" : "torso";
                   }
