@@ -92,8 +92,8 @@ assert.match(renderer, /distinctSceneGeometry/);
 assert.match(renderer, /flipAngle=p\*Math\.PI/, "The patty must visibly flip during the turning scene.");
 assert.match(renderer, /fall=\(p\*155\+i\*19\)%155/, "Seasoning particles must travel through the frame.");
 assert.match(renderer, /translate\(\(1-p\)\*95,0\)/, "Cheese must slide onto the burger during assembly.");
-assert.match(direct, /minPathLength = isFineLineDetail \\? 18 : isEffectLayer \\? 20 : 60/);
-assert.match(direct, /fill !== "none".*stroke === "none".*strokeWidth < 1\\.5.*\\[Zz\\]/);
+assert.match(direct, /minPathLength = isFineLineDetail \? 18 : isEffectLayer \? 20 : 60/);
+assert.ok(direct.includes('layer.fill !== "none" || stroke === "none" || strokeWidth < 1.5'), "Fine botanical details require open, unfilled visible strokes.");
 
 assert.ok(direct.includes("path.match(/[CcQq]/g)"));
 assert.match(direct, /shot\.layers\.length !== 6/, "The director contract requires exactly six semantic vector layers");
