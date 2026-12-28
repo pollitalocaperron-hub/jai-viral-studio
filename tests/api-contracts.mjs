@@ -747,6 +747,7 @@ try {
       detail.role = "subject";
       detail.path_d = "M 120 900 C 140 860 190 860 210 900 C 230 940 200 980 165 980 C 130 980 100 940 120 900 Z";
       prop.role = "main_subject";
+      prop.path_d = "M 500 1000 C 520 960 560 960 590 990 C 620 1020 620 1070 590 1100 C 560 1130 520 1120 500 1090 C 480 1060 480 1020 500 1000 Z M 520 1030 C 535 1015 555 1015 570 1030 C 585 1045 570 1065 550 1065 C 530 1065 510 1045 520 1030 Z";
       const calls = [];
       globalThis.fetch = async url => {
         calls.push(String(url));
