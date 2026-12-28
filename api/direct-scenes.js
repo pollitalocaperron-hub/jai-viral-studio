@@ -2097,7 +2097,7 @@ export default async function handler(req, res) {
         "Devuelve SOLO un objeto JSON con una propiedad repairs (arreglo). Cada elemento incluye shot_index, shot_id, scene_index y layers; cada capa incluye id y path_d; para trazos abiertos incluye también fill, stroke y stroke_width; para subtitles_area incluye description y role=detail del objeto científico que la sustituye. Incluye exactamente una reparación por cada ID solicitado y ninguna capa adicional.",
         "Objetivos: " + JSON.stringify(targets)
       ].join("\n\n");
-      const forceGroqRepair = geometryRepairRound > 0 && geometryRepairProviderUsed === "Gemini 3.5 Flash-Lite";
+      const forceGroqRepair = Boolean(process.env.GROQ_API_KEY) && geometryRepairRound > 0 && geometryRepairProviderUsed === "Gemini 3.5 Flash-Lite";
       const repairResult = await requestGeminiGeometryRepairWithGroqFallback(repairPrompt, 26000, 3200, forceGroqRepair);
       geometryRepairProviderUsed = repairResult.provider;
       const repair = repairResult.repair;
@@ -2124,7 +2124,7 @@ export default async function handler(req, res) {
         }));
         const retryPrompt = repairPrompt + "\n\nSEGUNDO INTENTO OBLIGATORIO: la primera ruta fue rechazada por el validador con este error: " + validationError +
           ". Corrige específicamente ese defecto. La ruta debe cumplir todos los mínimos de longitud, curvas, cierre Z y área visible; no repitas la geometría rechazada. Objetivos actuales: " + JSON.stringify(retryTargets);
-        const retryResult = await requestGeminiGeometryRepairWithGroqFallback(retryPrompt, 24000, 3200, repairResult.provider === "Gemini 3.5 Flash-Lite");
+        const retryResult = await requestGeminiGeometryRepairWithGroqFallback(retryPrompt, 24000, 3200, Boolean(process.env.GROQ_API_KEY) && repairResult.provider === "Gemini 3.5 Flash-Lite");
         geometryRepairProviderUsed = retryResult.provider;
         const retryRepair = retryResult.repair;
         const retryReturned = (retryRepair?.repairs || []).flatMap(item => (item.layers || []).map(layer => Number(item.shot_index) + ":" + String(layer.id || "")));
