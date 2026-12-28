@@ -650,6 +650,9 @@ function mergeGeometryRepairPaths(shots, repair) {
       const target = (shot.layers || []).find(layer => String(layer.id) === id);
       if (!target) continue;
       target.path_d = path;
+      if (repairedLayer.fill === "none" || /^#[0-9a-fA-F]{6}$/.test(String(repairedLayer.fill || ""))) target.fill = repairedLayer.fill;
+      if (/^#[0-9a-fA-F]{6}$/.test(String(repairedLayer.stroke || ""))) target.stroke = repairedLayer.stroke;
+      if (Number.isFinite(Number(repairedLayer.stroke_width))) target.stroke_width = Number(repairedLayer.stroke_width);
       updated++;
     }
   }
@@ -728,15 +731,22 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
       const normalizedPath = path.replace(/\s+/g, " ").trim();
       const layerRole = String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
       const isEffectLayer = layerRole === "effect";
-      const minPathLength = isEffectLayer ? 20 : 60;
-      const minCurveCount = isEffectLayer ? 1 : 2;
-      const minLineCount = isEffectLayer ? 4 : 6;
+      const detailIdentity = [id, clean(layer.description, 260)].join(" ").toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "");
+      const isFineLineDetail = layerRole === "detail" &&
+        /\\b(vein|veins|vascular|vessel|stoma|stomata|pore|pores|cell.?grid|cell.?wall|membrane|capillary|filament|fiber|fibre|nerve|nervure|nervio|nervadura|estoma|poro|membrana|vaso conductor)\\b/.test(detailIdentity);
+      const minPathLength = isEffectLayer || isFineLineDetail ? 20 : 60;
+      const minCurveCount = isEffectLayer || isFineLineDetail ? 1 : 2;
+      const minLineCount = isEffectLayer || isFineLineDetail ? 4 : 6;
       if (requireNarrativeCharacter && !["environment", "context", "background"].includes(layerRole) &&
           (path.length < minPathLength || ((path.match(/[CcQq]/g) || []).length < minCurveCount && (path.match(/[LlHhVv]/g) || []).length < minLineCount))) {
         return "La capa " + id + " de la toma " + (index + 1) + " necesita una silueta ilustrada funcional y detallada, no un placeholder geométrico.";
       }
+      if (requireNarrativeCharacter && isFineLineDetail &&
+          (layer.fill !== "none" || stroke === "none" || strokeWidth < 1.5 || /[Zz]/.test(path))) {
+        return "La capa " + id + " de la toma " + (index + 1) + " necesita un trazo vectorial abierto, sin relleno y con contorno visible para representar correctamente su detalle lineal.";
+      }
       const bounds = getVectorPathBounds(path);
-      const minimumVisibleArea = layerRole === "effect" ? 0.00015 : 0.001;
+      const minimumVisibleArea = layerRole === "effect" || isFineLineDetail ? 0.00015 : 0.001;
       if (!bounds || bounds.width < 12 || bounds.height < 12 || bounds.areaRatio < minimumVisibleArea) return "La capa " + id + " no contiene geometría vectorial visible suficiente (w=" + (bounds?.width ?? "n/a") + ", h=" + (bounds?.height ?? "n/a") + ", area=" + (bounds?.areaRatio ?? "n/a") + ", path=" + path.slice(0, 90) + ").";
       if (bounds.minX < -72 || bounds.maxX > 792 || bounds.minY < -128 || bounds.maxY > 1408) return "La capa " + id + " de la toma " + (index + 1) + " queda fuera del lienzo vertical 720x1280 y podría no aparecer en el render.";
       if (layerPaths.has(normalizedPath)) return "La toma " + (index + 1) + " repite una ruta vectorial: sus capas no son ilustraciones independientes.";
@@ -1824,10 +1834,14 @@ export default async function handler(req, res) {
           ? "Una capa repite exactamente el path_d de otra capa de la misma toma. Conserva intacta la primera capa de referencia y crea para cada ID solicitado una ruta vectorial completamente distinta, coherente con su propia descripción y función. No copies, transformes mínimamente ni reutilices el path_d de ninguna otra capa; la ruta reparada debe ser única dentro de la toma."
           : /La tabla de trabajo/i.test(String(validationError || ""))
           ? "La tabla de trabajo debe leerse como una tabla de cortar horizontal, ancha y baja: superficie rectangular orgánica de madera con esquinas redondeadas, borde lateral visible, veta y marcas de corte discretas. Su ancho debe ser al menos 1.2 veces su alto y ocupar un área funcional suficiente; no la dibujes vertical ni como bloque alto."
+          : /trazo vectorial abierto/i.test(String(validationError || ""))
+          ? "La capa objetivo representa una estructura lineal fina (por ejemplo vena foliar, vaso conductor, estoma o membrana). No la dibujes como una silueta cerrada: entrega una curva Bézier ABIERTA, con fill=none, stroke de color visible y stroke_width >= 2. La ruta no debe contener Z; debe tener al menos 20 caracteres, una curva C/Q y una extensión visible mínima de 12x12 px. Conserva su ubicación anatómica y no la conviertas en una mancha ni en un triángulo."
           : "Una o más capas son placeholders geométricos. Sustituye cada rectángulo o silueta simple por una forma funcional reconocible, con contorno orgánico, detalles internos y proporciones adecuadas al objeto descrito.",
         "Repara únicamente los IDs enumerados. Conserva todas las demás capas, el encuadre, paleta, personaje, anatomía, tiempos y relaciones espaciales. No uses rectángulos, óvalos básicos ni cambios cosméticos mínimos.",
         "Si el ID solicitado tiene rol subject, main_subject o primary_subject, su caja delimitadora debe ocupar entre 6% y 78% del lienzo 720x1280, preferiblemente 15%-35%; conserva el objeto principal grande y legible, no lo reduzcas a un detalle.",
-        "Cada path_d debe tener al menos 90 caracteres, terminar en Z, incluir al menos dos comandos C/Q o seis comandos L/H/V, ocupar un área visible mayor al 0.1% del lienzo y ser coherente con la descripción, estado y acción de su toma. Cada ruta reparada debe ser distinta de todas las otras rutas de su toma. No devuelvas rutas cortas, rectángulos simples ni geometría duplicada.",
+        /trazo vectorial abierto/i.test(String(validationError || ""))
+          ? "Para una vena, nervadura, vaso conductor, estoma, poro o membrana lineal: path_d abierto de al menos 20 caracteres con una curva C/Q, SIN Z; fill=none, stroke hexadecimal visible y stroke_width >=2. Devuelve también fill, stroke y stroke_width. El trazo debe medir al menos 12x12 px, seguir una trayectoria orgánica y no formar una cuña cerrada."
+          : "Cada path_d debe tener al menos 90 caracteres, terminar en Z, incluir al menos dos comandos C/Q o seis comandos L/H/V, ocupar un área visible mayor al 0.1% del lienzo y ser coherente con la descripción, estado y acción de su toma. Cada ruta reparada debe ser distinta de todas las otras rutas de su toma. No devuelvas rutas cortas, rectángulos simples ni geometría duplicada.",
         "Devuelve SOLO un objeto JSON con una propiedad repairs (arreglo). Cada elemento incluye shot_index, shot_id, scene_index y layers; cada capa incluye id y path_d. Incluye exactamente una reparación por cada ID solicitado y ninguna capa adicional.",
         "Objetivos: " + JSON.stringify(targets)
       ].join("\n\n");
