@@ -1061,6 +1061,7 @@ try {
       assert.ok(semanticEffectTargets.find(item => item.shot_index === 0)?.layers.some(layer => layer.id === "sugar_particle"),
         "A semantic ingredient must keep the ingredient size threshold even when its provider role is effect.");
 
+      for (const layer of shots[0].layers) { layer.character_id = null; layer.part_id = null; }
       vein.id = "oxygen_bubble_1";
       vein.description = "Burbuja de oxígeno";
       vein.role = "effect";
