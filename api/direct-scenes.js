@@ -983,6 +983,21 @@ export default async function handler(req, res) {
     for (const candidate of [...candidates, ...candidates.map(item => item.replace(/(^|[,{]\\s*)_comment"/gm, '$1"_comment"')).filter((item, index) => item !== candidates[index])]) {
       try {
         const parsed = JSON.parse(candidate);
+        if (!Array.isArray(parsed?.shots) && Array.isArray(parsed?.scenes)) {
+          const shots = [];
+          parsed.scenes.forEach((scene, sceneIndex) => {
+            if (Array.isArray(scene?.shots)) {
+              for (const shot of scene.shots) if (shot && typeof shot === "object") shots.push({ ...shot, scene_index: Number.isInteger(Number(shot.scene_index)) ? Number(shot.scene_index) : sceneIndex });
+            } else if (scene?.shot && typeof scene.shot === "object") {
+              shots.push({ ...scene.shot, scene_index: Number.isInteger(Number(scene.shot.scene_index)) ? Number(scene.shot.scene_index) : sceneIndex });
+            } else if (scene && typeof scene === "object" && Array.isArray(scene.layers)) {
+              shots.push({ ...scene, scene_index: Number.isInteger(Number(scene.scene_index)) ? Number(scene.scene_index) : sceneIndex });
+            } else if (scene && typeof scene === "object") {
+              for (const shotKey of ["shot_1", "shot_2"]) if (scene[shotKey] && typeof scene[shotKey] === "object") shots.push({ ...scene[shotKey], scene_index: sceneIndex });
+            }
+          });
+          parsed.shots = shots;
+        }
         if (!Array.isArray(parsed?.shots) && parsed?.scenes && typeof parsed.scenes === "object") {
           const shots = [];
           for (let sceneIndex = 0; sceneIndex < story.length; sceneIndex++) {
