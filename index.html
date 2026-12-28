@@ -1905,14 +1905,14 @@ async function inspectFinalMp4Visuals(blob){
  const context=canvas.getContext("2d",{willReadFrequently:true});
  const results=[];
  try{
-  video.src=url;await waitFor(video,"loadedmetadata");
+  const metadataReady=waitFor(video,"loadedmetadata");video.src=url;await metadataReady;
   if(!Number.isFinite(video.duration)||video.duration<=0)throw new Error("El MP4 no informa una duración válida para inspección visual.");
   for(let offset=0;offset<shots.length;offset+=4){
    const batch=shots.slice(offset,offset+4),images=[];
    for(let localIndex=0;localIndex<batch.length;localIndex++){
     const shot=batch[localIndex],shotIndex=offset+localIndex;
     const time=Math.min(Math.max(.04,video.duration-.04),video.duration*(shotIndex+.5)/shots.length);
-    video.currentTime=time;await waitFor(video,"seeked");
+    const seekReady=waitFor(video,"seeked");video.currentTime=time;await seekReady;
     context.clearRect(0,0,canvas.width,canvas.height);context.drawImage(video,0,0,canvas.width,canvas.height);
     let imageBase64=canvas.toDataURL("image/jpeg",.48).split(",")[1];
     if(imageBase64.length>250000)imageBase64=canvas.toDataURL("image/jpeg",.32).split(",")[1];
