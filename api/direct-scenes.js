@@ -1461,7 +1461,7 @@ export default async function handler(req, res) {
             current_path: String(parsed.shots[Number(item.shot_index)]?.layers?.find(candidate => String(candidate.id) === String(layer.id))?.path_d || "").slice(0, 1800)
           }))
         }));
-        const retryPrompt = repairPrompt + "\\n\\nSEGUNDO INTENTO OBLIGATORIO: la primera ruta fue rechazada por el validador con este error: " + validationError +
+        const retryPrompt = repairPrompt + "\n\nSEGUNDO INTENTO OBLIGATORIO: la primera ruta fue rechazada por el validador con este error: " + validationError +
           ". Corrige específicamente ese defecto. La ruta debe cumplir todos los mínimos de longitud, curvas, cierre Z y área visible; no repitas la geometría rechazada. Objetivos actuales: " + JSON.stringify(retryTargets);
         const retryResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
           method: "POST",
