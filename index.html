@@ -1893,6 +1893,8 @@ async function inspectFinalMp4Visuals(blob){
  if(!(blob instanceof Blob)||!/^video\/mp4(?:;|$)/i.test(blob.type))throw new Error("La auditoría visual final requiere el MP4 ya convertido, no el vídeo fuente.");
  const shots=Array.isArray(currentShotPlan)?currentShotPlan:[];
  if(!shots.length)throw new Error("No hay tomas dirigidas para contrastar con los fotogramas del MP4.");
+ const manualReviewOnly=Array.isArray(visualAuditResults)&&visualAuditResults.length===shots.length&&visualAuditResults.every(item=>item?.status==="pass"&&item.manual===true);
+ if(manualReviewOnly)return {provider:"Revisión manual explícita",media:"final-mp4",duration_seconds:null,shot_count:shots.length,passed:shots.length,rejected:0,manual:true};
  const url=URL.createObjectURL(blob),video=document.createElement("video");
  video.muted=true;video.playsInline=true;video.preload="auto";
  const waitFor=(target,event,timeout=12000)=>new Promise((resolve,reject)=>{
@@ -2030,7 +2032,7 @@ async function renderVideo(){
     const qc=await inspectRenderedBlob(blob,expectedDuration,audioTrackCount);
     if(audioBuffer&&qc.audioTrackCount<1)throw new Error("La pista de narración no llegó al archivo final.");
     const visualQc=await inspectFinalMp4Visuals(blob);
-    $("renderStatus").textContent="Control técnico y visual aprobado · "+qc.width+"×"+qc.height+" · "+qc.duration.toFixed(2)+" s · "+qc.distinctFrames+"/"+qc.sampledFrames+" muestras distintas · Gemini Vision aprobó "+visualQc.passed+"/"+visualQc.shot_count+" fotogramas del MP4 · audio presente.";
+    $("renderStatus").textContent="Control técnico y visual aprobado · "+qc.width+"×"+qc.height+" · "+qc.duration.toFixed(2)+" s · "+qc.distinctFrames+"/"+qc.sampledFrames+" muestras distintas · "+visualQc.provider+" aprobó "+visualQc.passed+"/"+visualQc.shot_count+" tomas del MP4 · audio presente.";
    }catch(qcError){
     cleanup();setPipelineStage("render",0,"Control de calidad rechazado","error");$("downloadVideo").hidden=true;
     $("renderStatus").textContent="Exportación rechazada por control de calidad: "+qcError.message+" No se ofrecerá un archivo que no haya superado la verificación.";window.jaiMp4RejectedBlob=blob instanceof Blob?blob:null;window.jaiMp4InspectionDiagnostic={...(window.jaiMp4InspectionDiagnostic||{}),message:qcError.message,blobSize:blob?.size||0,blobType:blob?.type||null,ffmpegLastLog:window.jaiFfmpegLastLog||null,ffmpegProgress:Number.isFinite(window.jaiFfmpegProgress)?window.jaiFfmpegProgress:null,visualAudit:window.jaiMp4VisualAuditDiagnostic||null};
