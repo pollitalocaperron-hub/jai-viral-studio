@@ -248,6 +248,16 @@ function normalizeSubjectRoleCardinality(shots) {
   for (const shot of shots) {
     const layers = Array.isArray(shot?.layers) ? shot.layers : [];
     if (!layers.length) continue;
+    // A provider repair can label a valid anatomical layer as "detail" or "subject".
+    // Restore its rig role from explicit character metadata before choosing the one focal subject.
+    for (const layer of layers) {
+      const part = String(layer?.part_id || "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+      if (!clean(layer?.character_id, 80) || !part) continue;
+      if (part === "torso" || part.endsWith("_torso")) layer.role = "subject";
+      else if (/head|arm|hand/.test(part) && ["subject", "main_subject", "primary_subject", "detail", "evidence"].includes(normalizeRole(layer))) {
+        layer.role = "character";
+      }
+    }
     let candidates = layers.filter(layer => mainRoles.has(normalizeRole(layer)));
     const characterTorso = layers.find(layer =>
       clean(layer?.character_id, 80) && String(layer?.part_id || "").toLowerCase().replace(/[ -]+/g, "_") === "torso"
