@@ -764,7 +764,7 @@ try {
         assert.equal(subjects.length, 1, "Every shot must retain exactly one semantic main subject.");
       }
       assert.equal(normalized.body.shots[0].layers.find(layer => layer.id === "subject").role, "subject", "The character torso remains the main subject.");
-      assert.equal(normalized.body.shots[0].layers.find(layer => layer.id === "detail").role, "prop");
+      assert.equal(normalized.body.shots[0].layers.find(layer => layer.id === "detail").role, "detail", "Unclassified detail geometry must not be mislabeled as a physical prop.");
       assert.equal(normalized.body.shots[0].layers.find(layer => layer.id === "prop").role, "prop");
       assert.equal(normalized.body.fallback_mode, false);
     }
