@@ -531,6 +531,7 @@ function buildGeometryRepairTargets(shots) {
       const role = String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
       const isNonObjectRole = ["environment", "context", "background"].includes(role);
       const isReusableRole = ["subject", "main_subject", "primary_subject"].includes(role);
+      const isMainSubject = isReusableRole;
       const duplicatedInsideShot = duplicateLayersByShot.get(shotIndex)?.has(id) || false;
       const bounds = headBounds && clean(layer?.character_id, 80) !== clean(headLayer?.character_id, 80) && role !== "background" ? getVectorPathBounds(layer.path_d) : null;
       const overlapWidth = bounds ? Math.max(0, Math.min(headBounds.maxX, bounds.maxX) - Math.max(headBounds.minX, bounds.minX)) : 0;
@@ -540,9 +541,10 @@ function buildGeometryRepairTargets(shots) {
       const minimumVisibleArea = role === "effect" ? 0.00015 : 0.001;
       const hasInsufficientVisibleArea = !visibleBounds || visibleBounds.width < 12 ||
         visibleBounds.height < 12 || visibleBounds.areaRatio < minimumVisibleArea;
-      // The strict validator applies a visibility floor to every role, including environment
-      // layers such as roots. Keep the repair selector aligned with that rule.
-      if (faceOverlapHead || duplicatedInsideShot || hasInsufficientVisibleArea ||
+      const hasUnclearSubjectScale = isMainSubject && visibleBounds &&
+        (visibleBounds.areaRatio < 0.06 || visibleBounds.areaRatio > 0.78);
+      // The strict validator requires a readable main subject occupying 6%-78% of the canvas.
+      if (faceOverlapHead || duplicatedInsideShot || hasInsufficientVisibleArea || hasUnclearSubjectScale ||
           (!isNonObjectRole && (!isDetailedVectorPath(layer.path_d, role, layer.part_id) ||
             (!isReusableRole && duplicateScenes.get(id)?.duplicateSceneIndexes?.has(sceneIndex))))) required.add(id);
     }
@@ -560,6 +562,7 @@ function buildGeometryRepairTargets(shots) {
         role: String(layer.role || "").slice(0, 80),
         current_path_length: String(layer.path_d || "").length,
         current_curve_count: (String(layer.path_d || "").match(/[CcQq]/g) || []).length,
+        current_bounds: (() => { const value = getVectorPathBounds(layer.path_d); return value ? { width: value.width, height: value.height, area_ratio: value.areaRatio } : null; })(),
         face_overlap_head: Boolean(headBounds && clean(layer?.character_id, 80) !== clean(headLayer?.character_id, 80) && (() => {
           const bounds = getVectorPathBounds(layer.path_d);
           if (!bounds) return false;
@@ -1633,7 +1636,7 @@ export default async function handler(req, res) {
   }
   const duplicateCompositionError = /reutilizó la misma composición completa en escenas distintas/i.test(String(validationError || ""));
   const duplicatePathError = /repite una ruta vectorial/i.test(String(validationError || ""));
-  const detailedGeometryError = /La capa .+? de la toma \d+ necesita una silueta ilustrada funcional y detallada|La capa .+? necesita una silueta ilustrada funcional y detallada|placeholder geométrico|geometría vectorial visible|invade la zona de cabeza\/cara|La tabla de trabajo ([a-zA-Z0-9_-]+) de la toma \d+ debe ser una superficie horizontal amplia y legible|repite una ruta vectorial/i.test(String(validationError || ""));
+  const detailedGeometryError = /La capa .+? de la toma \d+ necesita una silueta ilustrada funcional y detallada|La capa .+? necesita una silueta ilustrada funcional y detallada|placeholder geométrico|geometría vectorial visible|invade la zona de cabeza\/cara|La tabla de trabajo ([a-zA-Z0-9_-]+) de la toma \d+ debe ser una superficie horizontal amplia y legible|repite una ruta vectorial|no tiene un sujeto principal con tamaño legible/i.test(String(validationError || ""));
   if (parsed && validationError && provider.startsWith("Gemini") && (duplicateCompositionError || detailedGeometryError)) {
     try {
       let targets = [];
@@ -1842,7 +1845,7 @@ export default async function handler(req, res) {
         throw new Error("La estructura del rig o los destinos de animación del director son incompletos o inconsistentes.");
       }
       const repairTargets = parsed ? buildGeometryRepairTargets(parsed.shots) : [];
-      const geometryError = /path_d|ruta|curva|geometría|geometry|detail|prop|vector|silueta|detallad|placeholder|fuera del lienzo|geometría vectorial visible|invade la zona de cabeza\/cara|zona de cabeza\/cara/i.test(String(validationError || ""));
+      const geometryError = /path_d|ruta|curva|geometría|geometry|detail|prop|vector|silueta|detallad|placeholder|fuera del lienzo|geometría vectorial visible|invade la zona de cabeza\/cara|zona de cabeza\/cara|no tiene un sujeto principal con tamaño legible/i.test(String(validationError || ""));
       const useFullPlanRepair = !parsed || !repairTargets.length || !geometryError;
       if (useFullPlanRepair) {
         const legacyRepairPrompt = prompt + "\n\nREPARACIÓN OBLIGATORIA: el plan anterior no superó la validación. Devuelve shots JSON completo con exactamente seis capas semánticas independientes por toma. No fuerces chef, cabeza, torso ni brazo: usa objetos, ingredientes, herramientas, maquinaria, entorno o personajes solo si el guion lo requiere. Cada capa debe tener silueta propia detallada, sin placeholders ni duplicados. Anima físicamente al menos dos capas funcionales distintas con desplazamiento visible de 48 px equivalentes. Conserva acciones, tiempos y narración. Responde solo JSON.";
