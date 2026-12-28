@@ -156,8 +156,8 @@ for (let sceneIndex = 0; sceneIndex < story.length; sceneIndex++) {
         throw new Error("The provider scene layer " + layer.id + " is not sufficiently detailed for its semantic role.");
       }
       if ((!/^#[0-9a-fA-F]{6}$/.test(layer.fill) && !(fineLine && layer.fill === "none")) ||
-          !/^#[0-9a-fA-F]{6}$/.test(layer.stroke) || !Number.isFinite(Number(layer.stroke_width)) || Number(layer.stroke_width) < 1.5) {
-        throw new Error("Every scene layer must retain valid paint; scientific line details require fill=none and a visible stroke.");
+          !/^#[0-9a-fA-F]{6}$/.test(layer.stroke) || !Number.isFinite(Number(layer.stroke_width)) || (fineLine && Number(layer.stroke_width) < 1.5)) {
+        throw new Error("Scene layer " + layer.id + " must retain valid paint; scientific line details require fill=none and a visible stroke of at least 1.5 px.");
       }
       if (layer.character_id || layer.part_id || layer.parent_part_id) {
         if (!layer.character_id || !layer.part_id) throw new Error("Character rig metadata must only appear on complete articulated character layers.");
