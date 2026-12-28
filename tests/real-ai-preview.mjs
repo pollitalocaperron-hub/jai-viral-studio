@@ -177,6 +177,9 @@ if (geometryByScene.size !== story.length || new Set([...geometryByScene.values(
   throw new Error("The director reused the same scene-specific object geometry across conceptual scenes.");
 }
 if (characterIds.size) {
+  throw new Error("The first scientific object-only production must not introduce human/character rigs.");
+}
+if (characterIds.size) {
   if (!Array.isArray(data.character_bible) || ![...characterIds].every(id => data.character_bible.some(character => character.character_id === id))) {
     throw new Error("Explicit character layers must have matching reusable character bible entries.");
   }
