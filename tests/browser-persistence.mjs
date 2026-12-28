@@ -6,6 +6,12 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const appSource = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const runnerSource = fs.readFileSync(path.join(root, "tests/autonomous-production-runner.mjs"), "utf8");
+assert.match(appSource, /function jaiApiUrl\(path\)\{return JAI_REMOTE_RUNNER_ENABLED\?JAI_REMOTE_RECOVERY_BASE\+path:JAI_API_BASE\+path;\}/,
+  "Autonomous remote runner must route provider APIs through the isolated development Worker.");
+assert.match(runnerSource, /jaiRemoteRecovery=1&jaiRemoteRunner=1/,
+  "The seven-stage runner must explicitly enable remote runner mode.");
 const contentTypes = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
