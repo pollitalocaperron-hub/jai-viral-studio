@@ -953,8 +953,9 @@ try {
       vein.path_d = "M 350 220 C 355 400 365 600 370 880";
       vein.fill = "none";
       const validTargets = buildGeometryRepairTargets(shots);
-      assert.equal(validTargets.find(item => item.shot_index === 0)?.layers.some(layer => layer.id === "vein_1") || false, false,
-        "A valid open stroke must not be selected again by the geometry repair selector.");
+      const validLineTarget = validTargets.find(item => item.shot_index === 0)?.layers.find(layer => layer.id === "vein_1");
+      assert.equal(Boolean(validLineTarget), false,
+        "A valid open stroke must not be selected again by the geometry repair selector: " + JSON.stringify(validLineTarget));
     }
 
     // A non-quota Groq outage must route to Gemini and accept a complete, validated real-format shot payload.
