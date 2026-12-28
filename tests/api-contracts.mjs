@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import generateHandler from "../api/generate.js";
 import narrateHandler from "../api/narrate.js";
 import inspectVisualHandler from "../api/inspect-visual.js";
-import directScenesHandler, { buildGeometryRepairTargets, isFineLineDetailLayer, isValidFineLineDetail, mergeGeometryRepairPaths } from "../api/direct-scenes.js";
+import directScenesHandler, { buildGeometryRepairTargets, isFineLineDetailLayer, isValidFineLineDetail, mergeGeometryRepairPaths, requestGeminiGeometryRepairWithGroqFallback } from "../api/direct-scenes.js";
 import { resolveLayerMotionChain, resolveMotionTransform, resolvePartParentsFromRigs } from "../jai-2d-motion-engine.js";
 import { resolveVisualStyleProfile } from "../api/visual-style-profiles.js";
 
@@ -1000,6 +1000,44 @@ try {
       assert.equal(layer.part_id, null);
       assert.equal(layer.parent_part_id, null);
       assert.equal(layer.opacity, 0.85);
+    }
+
+    // Gemini quota exhaustion must use the free Groq repair path, and dual quota exhaustion must fail closed.
+    {
+      const previousFetch = globalThis.fetch;
+      const previousGeminiKey = process.env.GEMINI_API_KEY;
+      const previousGroqKey = process.env.GROQ_API_KEY;
+      try {
+        process.env.GEMINI_API_KEY = "test-gemini-key";
+        process.env.GROQ_API_KEY = "test-groq-key";
+        const requests = [];
+        globalThis.fetch = async url => {
+          requests.push(String(url));
+          if (String(url).includes("generativelanguage.googleapis.com")) {
+            return new Response(JSON.stringify({ error: { message: "free quota exhausted" } }), { status: 429 });
+          }
+          return new Response(JSON.stringify({ choices: [{
+            finish_reason: "stop",
+            message: { content: JSON.stringify({ repairs: [{ shot_index: 0, layers: [{ id: "vein_1", path_d: "M 40 220 C 45 400 55 600 60 880", fill: "none", stroke: "#112233", stroke_width: 3 }] }] }) }
+          }] }), { status: 200, headers: { "Content-Type": "application/json" } });
+        };
+        const result = await requestGeminiGeometryRepairWithGroqFallback("repair only vein_1");
+        assert.equal(result.provider, "Groq GPT-OSS 120B");
+        assert.ok(result.output.includes('"vein_1"'));
+        assert.equal(requests.length, 2);
+        assert.match(requests[0], /generativelanguage\.googleapis\.com/);
+        assert.match(requests[1], /api\.groq\.com/);
+
+        globalThis.fetch = async () => new Response(JSON.stringify({ error: { message: "free quota exhausted" } }), { status: 429 });
+        await assert.rejects(
+          requestGeminiGeometryRepairWithGroqFallback("repair only vein_1"),
+          error => error.status === 429 && error.providerFailures?.length === 2
+        );
+      } finally {
+        globalThis.fetch = previousFetch;
+        if (previousGeminiKey === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = previousGeminiKey;
+        if (previousGroqKey === undefined) delete process.env.GROQ_API_KEY; else process.env.GROQ_API_KEY = previousGroqKey;
+      }
     }
 
     // A non-quota Groq outage must route to Gemini and accept a complete, validated real-format shot payload.
