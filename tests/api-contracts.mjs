@@ -1113,12 +1113,12 @@ try {
       const previousFetch = globalThis.fetch;
       const previousGeminiKey = process.env.GEMINI_API_KEY;
       const previousGroqKey = process.env.GROQ_API_KEY;
-      let calls = 0;
+      const calls = [];
       try {
         process.env.GEMINI_API_KEY = "test-gemini-key";
         process.env.GROQ_API_KEY = "test-groq-key";
-        globalThis.fetch = async () => {
-          calls++;
+        globalThis.fetch = async url => {
+          calls.push(String(url));
           return new Response(JSON.stringify({ error: { message: "temporary provider outage" } }), { status: 503 });
         };
         const strict = mockResponse();
@@ -1126,7 +1126,8 @@ try {
           topic: "Explicación científica", script: "La fotosíntesis transforma energía luminosa.", story, retention_map: [],
           require_real_ai: true
         } }, strict);
-        assert.equal(calls, 2, "Groq and Gemini must both be attempted before a strict production is stopped.");
+        assert.ok(calls.some(url => url.includes("api.groq.com")), "Groq must be attempted before a strict production is stopped.");
+        assert.ok(calls.some(url => url.includes("generativelanguage.googleapis.com")), "Gemini must be attempted before a strict production is stopped.");
         assert.equal(strict.statusCode, 503);
         assert.equal(strict.body.diagnosticCode, "REAL_AI_PROVIDER_UNAVAILABLE");
         assert.equal(strict.body.checkpointPreserved, true);
