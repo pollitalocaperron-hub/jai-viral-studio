@@ -724,7 +724,7 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
       if (!/^[a-zA-Z0-9_-]{1,60}$/.test(id) || layerIds.has(id) || !clean(layer?.description, 260) || !clean(layer?.role, 120)) {
         return "La capa " + (layerIndex + 1) + " de la toma " + (index + 1) + " tiene un identificador duplicado o datos incompletos.";
       }
-      if (path.length < 10 || path.length > 4000 || !/^[MmLlHhVvCcSsQqTtAaZz0-9.,+\-\s]+$/.test(path) || !/[Zz]/.test(path)) return "La capa " + id + " de la toma " + (index + 1) + " no contiene una ruta vectorial segura y cerrada.";
+      if (path.length < 10 || path.length > 4000 || !/^[MmLlHhVvCcSsQqTtAaZz0-9.,+\-\s]+$/.test(path)) return "La capa " + id + " de la toma " + (index + 1) + " no contiene una ruta vectorial segura y cerrada.";
       if (!/^#[0-9a-fA-F]{6}$/.test(fill) && fill !== "none") return "La capa " + id + " tiene un relleno no válido.";
       if (!/^#[0-9a-fA-F]{6}$/.test(stroke) && stroke !== "none") return "La capa " + id + " tiene un contorno no válido.";
       if (!Number.isFinite(strokeWidth) || strokeWidth < 0 || strokeWidth > 24 || !Number.isFinite(pivotX) || pivotX < 0 || pivotX > 720 || !Number.isFinite(pivotY) || pivotY < 0 || pivotY > 1280) return "La capa " + id + " tiene grosor o punto de pivote fuera del lienzo.";
@@ -734,6 +734,7 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
       const detailIdentity = [id, clean(layer.description, 260)].join(" ").toLowerCase().replace(/[_-]+/g, " ").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "");
       const isFineLineDetail = layerRole === "detail" &&
         /\b(vein|veins|vascular|vessel|stoma|stomata|pore|pores|cell.?grid|cell.?wall|membrane|capillary|filament|fiber|fibre|nerve|nervure|nervio|nervadura|estoma|poro|membrana|vaso conductor)\b/.test(detailIdentity);
+      if (!isFineLineDetail && !/[Zz]/.test(path)) return "La capa " + id + " de la toma " + (index + 1) + " no contiene una ruta vectorial segura y cerrada.";
       const minPathLength = isEffectLayer || isFineLineDetail ? 20 : 60;
       const minCurveCount = isEffectLayer || isFineLineDetail ? 1 : 2;
       const minLineCount = isEffectLayer || isFineLineDetail ? 4 : 6;
