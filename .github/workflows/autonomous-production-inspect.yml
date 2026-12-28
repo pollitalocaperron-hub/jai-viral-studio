@@ -1,4 +1,4 @@
-name: J.A.I. inspect remote production checkpoint (Development only)
+name: J.A.I. inspect checkpoint and probe scene director (Development only)
 
 on:
   push:
@@ -21,10 +21,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Inspect preserved remote checkpoint without modifying it
+      - name: Inspect checkpoint and probe the saved plan with the real scene director
         env:
           JAI_REMOTE_WORKER_URL: https://jai-viral-studio-api-dev.cesarjulio21hdz.workers.dev
           JAI_RUNNER_CALLBACK_SECRET: ${{ secrets.JAI_RUNNER_CALLBACK_SECRET }}
+          JAI_PREVIEW_URL: https://jai-viral-studio-git-jai-build-production-check-744557-jai-cc19.vercel.app
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
           PRODUCTION_ID_FILE: tests/triggers/autonomous-production-inspect
         run: |
           set -euo pipefail
@@ -52,6 +54,111 @@ jobs:
             }
             return out;
           };
+          let directorProbe = null;
+          const planData = checkpoint.projectSnapshot?.data || {};
+          const story = Array.isArray(planData.story) ? planData.story : [];
+          if (story.length) {
+            const requestBody = {
+              topic: checkpoint.context?.topic || "",
+              script: planData.script || "",
+              story,
+              retention_map: planData.retention_map || checkpoint.projectSnapshot?.retentionMap || [],
+              style_profile_id: planData.visual_style_profile_id || checkpoint.projectSnapshot?.visual_style_profile_id || "cinematic-cartoon-story",
+              shot_plan: Array.isArray(checkpoint.projectSnapshot?.shotPlan) && checkpoint.projectSnapshot.shotPlan.length
+                ? checkpoint.projectSnapshot.shotPlan : null
+            };
+            const probeResponse = await fetch(process.env.JAI_PREVIEW_URL + "/api/direct-scenes", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "x-vercel-protection-bypass": process.env.VERCEL_AUTOMATION_BYPASS_SECRET
+              },
+              body: JSON.stringify(requestBody),
+              signal: AbortSignal.timeout(90000)
+            });
+            const probeText = await probeResponse.text();
+            let probeBody;
+            try { probeBody = JSON.parse(probeText); } catch { probeBody = { raw: probeText.slice(0, 4000) }; }
+            if (!probeResponse.ok) {
+              directorProbe = {
+                status: probeResponse.status,
+                provider: probeBody.provider || null,
+                error: probeBody.error || probeBody.message || probeBody.raw || "Director API returned a non-JSON error.",
+                diagnosticCode: probeBody.diagnosticCode || null,
+                providerFailures: redact(probeBody.provider_failures || probeBody.providerFailures || [])
+              };
+            } else {
+              const shots = Array.isArray(probeBody.shots) ? probeBody.shots : [];
+              const sceneSpecificRoles = new Set(["subject", "main_subject", "primary_subject", "detail", "prop", "object", "tool", "ingredient", "appliance", "appliance_component", "effect", "evidence"]);
+              const geometryByScene = new Map();
+              for (const shot of shots) {
+                const sceneIndex = Number(shot.scene_index);
+                if (!geometryByScene.has(sceneIndex)) {
+                  const sceneLayers = (Array.isArray(shot.layers) ? shot.layers : []).filter(layer =>
+                    sceneSpecificRoles.has(String(layer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_"))
+                  );
+                  geometryByScene.set(sceneIndex, sceneLayers.map(layer => String(layer.path_d || "").replace(/\\s+/g, " ").trim()).sort().join("|"));
+                }
+              }
+              const shotReports = shots.map(shot => {
+                const layers = Array.isArray(shot.layers) ? shot.layers : [];
+                const ids = new Set(layers.map(layer => String(layer.id)));
+                const steps = Array.isArray(shot.animation_steps) ? shot.animation_steps : [];
+                const targets = new Set(steps.map(step => String(step.target_id)));
+                const failures = [];
+                if (layers.length !== 6) failures.push("layer-count:" + layers.length);
+                if (ids.size !== 6) failures.push("duplicate-layer-ids");
+                if (!layers.some(layer => ["subject", "main_subject", "primary_subject"].includes(String(layer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_")))) failures.push("missing-subject-role");
+                if (steps.length < 2 || steps.length > 3) failures.push("animation-step-count:" + steps.length);
+                if (targets.size < 2) failures.push("fewer-than-two-distinct-animation-targets");
+                const layerReports = layers.map(layer => {
+                  const role = String(layer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+                  const path = String(layer.path_d || "");
+                  const curves = (path.match(/[CcQq]/g) || []).length;
+                  const lines = (path.match(/[LlHhVv]/g) || []).length;
+                  const isBackdrop = ["environment", "context", "background"].includes(role);
+                  if (!path || !/[Mm]/.test(path)) failures.push("invalid-path:" + String(layer.id));
+                  if (!isBackdrop && (path.length < 60 || (curves < 2 && lines < 6))) failures.push("path-complexity:" + String(layer.id));
+                  return { id: layer.id, role, pathLength: path.length, curves, lines, pathPreview: path.slice(0, 180) };
+                });
+                const stepReports = steps.map(step => {
+                  const a = step.from_transform || {}, b = step.to_transform || {};
+                  const delta = Math.max(
+                    Math.abs(Number(b.x) - Number(a.x)),
+                    Math.abs(Number(b.y) - Number(a.y)),
+                    Math.abs(Number(b.rotation) - Number(a.rotation)) * 1.5,
+                    Math.abs(Number(b.scale) - Number(a.scale)) * 100,
+                    Math.abs(Number(b.opacity) - Number(a.opacity)) * 100
+                  );
+                  if (!ids.has(String(step.target_id))) failures.push("missing-target:" + String(step.target_id));
+                  if (!step.from_transform || !step.to_transform) failures.push("missing-transform:" + String(step.target_id));
+                  if (!Number.isFinite(delta) || delta < 48) failures.push("insufficient-motion-delta:" + String(step.target_id) + ":" + String(delta));
+                  return { target_id: step.target_id, action: step.action, delta, from: a, to: b };
+                });
+                return { shot_id: shot.shot_id, scene_index: shot.scene_index, subject: shot.subject, failures, layers: layerReports, animation_steps: stepReports };
+              });
+              const uniqueGeometryCount = new Set([...geometryByScene.values()]).size;
+              const globalFailures = [];
+              if (probeBody.vector_preview_ready !== true) globalFailures.push("vector_preview_ready_not_true");
+              if (shots.length < story.length) globalFailures.push("fewer-shots-than-story-scenes");
+              if (geometryByScene.size !== story.length) globalFailures.push("scene-index-count-mismatch:" + geometryByScene.size + "/" + story.length);
+              if (uniqueGeometryCount !== story.length) globalFailures.push("scene-specific-geometry-not-distinct:" + uniqueGeometryCount + "/" + story.length);
+              directorProbe = {
+                status: probeResponse.status,
+                provider: probeBody.provider || null,
+                fallback_mode: probeBody.fallback_mode,
+                vector_preview_ready: probeBody.vector_preview_ready,
+                sceneCount: story.length,
+                shotCount: shots.length,
+                globalFailures,
+                geometryByScene: [...geometryByScene.entries()],
+                shots: shotReports,
+                rawError: probeBody.error || null
+              };
+            }
+          } else {
+            directorProbe = { skipped: true, reason: "No saved story was found in the remote checkpoint." };
+          }
           const diagnostic = {
             productionId,
             topic: checkpoint.context?.topic,
@@ -62,6 +169,7 @@ jobs:
             error: checkpoint.error,
             outputKeys: Object.keys(checkpoint.outputs || {}),
             outputs: redact(checkpoint.outputs || {}),
+            directorProbe: redact(directorProbe),
             projectSnapshot: redact({
               topic: checkpoint.projectSnapshot?.topic,
               plan: checkpoint.projectSnapshot?.plan,
