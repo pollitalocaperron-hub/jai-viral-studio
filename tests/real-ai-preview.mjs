@@ -147,7 +147,8 @@ for (let sceneIndex = 0; sceneIndex < story.length; sceneIndex++) {
     for (const layer of layerArray) {
       const role = String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
       const fineLine = isFineLineDetailLayer(layer);
-      const scientificParticle = /\b(oxygen|bubble|molecule|co2|glucose|oxigeno|oxígeno|burbuja|molécula|glucosa)\b/i.test(String(layer.id || "") + " " + String(layer.description || ""));
+      const scientificParticleIdentity = (String(layer.id || "") + " " + String(layer.description || "")).toLowerCase().replace(/[_-]+/g, " ");
+      const scientificParticle = /\b(oxygen|bubble|molecule|co2|glucose|oxigeno|oxígeno|burbuja|molécula|glucosa)\b/i.test(scientificParticleIdentity);
       const particleCurves = (String(layer.path_d || "").match(/[CcQq]/g) || []).length;
       if (scientificParticle && particleCurves < 3) {
         throw new Error("Scientific particle " + layer.id + " must have a detailed multi-curve silhouette, not a single primitive circle.");
