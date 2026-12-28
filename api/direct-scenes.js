@@ -759,7 +759,7 @@ export function mergeGeometryRepairPaths(shots, repair) {
       if (/^#[0-9a-fA-F]{6}$/.test(String(repairedLayer.stroke || ""))) target.stroke = repairedLayer.stroke;
       if (Number.isFinite(Number(repairedLayer.stroke_width))) target.stroke_width = Number(repairedLayer.stroke_width);
       if (id === "subtitles_area") {
-        const repairedRole = String(repairedLayer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+        const repairedRole = String(repairedLayer.role || "").trim().toLowerCase().replaceAll(" ", "_").replaceAll("-", "_");
         if (["detail", "ingredient", "prop", "tool", "effect"].includes(repairedRole)) target.role = repairedRole;
         const repairedDescription = String(repairedLayer.description || "").trim().slice(0, 260);
         if (repairedDescription) target.description = repairedDescription;
