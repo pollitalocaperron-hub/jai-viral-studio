@@ -15,6 +15,9 @@ assert.match(directScenesSource, /REGLA DE RIG CONDICIONAL/, "A complete human c
 assert.match(directScenesSource, /character_id estable y part_id exacto/, "Gemini instructions must align with strict character anatomy validation.");
 assert.match(directScenesSource, /zona de trabajo .*y=780\.\.1120/, "Gemini must keep boards, cookware and food below the protected face zone.");
 assert.match(directScenesSource, /head\.parent_part_id=torso/, "Gemini must assign the torso as the actual parent of the head.");
+assert.match(directScenesSource, /parent_part_id apunta SIEMPRE al padre/, "Rig parent direction must be explicit to Gemini.");
+assert.match(directScenesSource, /cada toma debe devolver 2 o 3 animation_steps completos/, "The director must provide two or three complete animation steps per shot.");
+assert.match(directScenesSource, /al menos 48 px equivalentes/, "Each directed action must meet the visible movement threshold.");
 assert.match(directScenesSource, /face_overlap_head/, "Face-occluding geometry must become a focused repair target, including environment layers.");
 assert.match(directScenesSource, /por debajo de y=780/, "Gemini geometry repair must move a face-occluding workspace layer into the lower work zone.");
 assert.match(directScenesSource, /zona de cabeza\\\/cara/, "Face-overlap validation errors must enter the geometry repair path.");
