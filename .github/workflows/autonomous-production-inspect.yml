@@ -64,6 +64,12 @@ jobs:
             outputs: redact(checkpoint.outputs || {}),
             projectSnapshot: redact({
               topic: checkpoint.projectSnapshot?.topic,
+              plan: checkpoint.projectSnapshot?.plan,
+              data: checkpoint.projectSnapshot?.data,
+              shotPlan: checkpoint.projectSnapshot?.shotPlan,
+              retentionMap: checkpoint.projectSnapshot?.retentionMap,
+              characterBible: checkpoint.projectSnapshot?.characterBible,
+              reusableRigs: checkpoint.projectSnapshot?.reusableRigs,
               story: checkpoint.projectSnapshot?.story,
               visualPlan: checkpoint.projectSnapshot?.visualPlan,
               script: checkpoint.projectSnapshot?.script
