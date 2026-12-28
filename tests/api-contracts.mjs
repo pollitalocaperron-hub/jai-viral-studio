@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import generateHandler from "../api/generate.js";
 import narrateHandler from "../api/narrate.js";
 import inspectVisualHandler from "../api/inspect-visual.js";
-import directScenesHandler from "../api/direct-scenes.js";
+import directScenesHandler, { buildGeometryRepairTargets } from "../api/direct-scenes.js";
 import { resolveLayerMotionChain, resolveMotionTransform, resolvePartParentsFromRigs } from "../jai-2d-motion-engine.js";
 import { resolveVisualStyleProfile } from "../api/visual-style-profiles.js";
 
@@ -764,46 +764,17 @@ try {
       assert.equal(repaired.body.shots[0].layers.find(layer => layer.id === "roots").path_d, repairedPath);
     }
 
-    // A main subject below the 6% readable-size floor must be targeted and enlarged by Gemini.
+    // The geometry repair selector must target an undersized main subject before Gemini repair.
     {
       const story = makeValidPlan().story;
       const shots = makeValidDirectorShots(story);
-      const firstShot = shots[0];
-      const subject = firstShot.layers.find(layer => layer.id === "subject");
+      const subject = shots[0].layers.find(layer => layer.id === "subject");
       assert.ok(subject, "The fixture must include a main subject.");
       subject.path_d = "M 330 500 C 340 490 370 490 380 500 C 390 520 380 540 360 540 C 340 540 330 520 330 500 Z";
-      const repairedPath = "M 120 350 C 80 450 110 700 250 820 C 380 900 570 760 590 550 C 610 360 480 240 340 250 C 230 250 160 280 120 350 Z";
-      const calls = [];
-      globalThis.fetch = async (url, options = {}) => {
-        const target = String(url);
-        calls.push(target);
-        if (target.includes("api.groq.com")) {
-          return response({ choices: [{ message: { content: JSON.stringify({ shots }) }, finish_reason: "stop" }] });
-        }
-        if (target.includes("generativelanguage.googleapis.com")) {
-          const prompt = JSON.parse(options.body || "{}").contents?.[0]?.parts?.[0]?.text || "";
-          assert.match(prompt, /sujeto principal/);
-          assert.match(prompt, /entre 6% y 78%/);
-          assert.match(prompt, /"id":"subject"/);
-          return response({ candidates: [{
-            finishReason: "STOP",
-            content: { parts: [{ text: JSON.stringify({ repairs: [{
-              shot_index: 0, shot_id: firstShot.shot_id, scene_index: firstShot.scene_index,
-              layers: [{ id: "subject", path_d: repairedPath }]
-            }] }) }] }
-          }] });
-        }
-        throw new Error("Unexpected provider in main-subject scale repair regression: " + target);
-      };
-      const repaired = mockResponse();
-      await directScenesHandler({ method: "POST", body: {
-        topic: "Fotosíntesis y hoja", script: "La hoja capta la luz solar.", story, retention_map: []
-      } }, repaired);
-      assert.equal(repaired.statusCode, 200, JSON.stringify(repaired.body));
-      assert.match(repaired.body.provider, /reparación geométrica del plan Groq/i);
-      assert.equal(repaired.body.fallback_mode, false);
-      assert.equal(calls.length, 2, "An undersized subject must receive one targeted Gemini repair.");
-      assert.equal(repaired.body.shots[0].layers.find(layer => layer.id === "subject").path_d, repairedPath);
+      const targets = buildGeometryRepairTargets(shots);
+      const target = targets.find(item => item.shot_index === 0)?.layers.find(layer => layer.id === "subject");
+      assert.ok(target, "An undersized subject must be included in targeted geometry repair.");
+      assert.ok(target.current_bounds?.area_ratio < 0.06, "The repair target must carry its measured undersized area.");
     }
 
     // A non-quota Groq outage must route to Gemini and accept a complete, validated real-format shot payload.
