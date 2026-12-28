@@ -1095,7 +1095,7 @@ try {
   {
     const story = makeValidPlan().story;
     const shots = makeValidDirectorShots(story);
-    const rawShotArray = JSON.stringify(shots) + "}";
+    const rawShotArray = JSON.stringify(shots) + "}]";
     globalThis.fetch = async (url, options = {}) => {
       const target = String(url);
       if (target.includes("api.groq.com")) return response({ error: { message: "Temporary Groq service unavailable" } }, 503);
