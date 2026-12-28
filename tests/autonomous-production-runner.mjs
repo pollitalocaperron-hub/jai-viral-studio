@@ -32,7 +32,7 @@ try {
   const errors = [];
   page.on("pageerror", error => errors.push("pageerror: " + error.message));
   page.on("console", message => { if (message.type() === "error") errors.push("console: " + message.text()); });
-  await page.goto(preview + "/?jaiRemoteRecovery=1", { waitUntil: "domcontentloaded", timeout: 90000 });
+  await page.goto(preview + "/?jaiRemoteRecovery=1&jaiRemoteRunner=1", { waitUntil: "domcontentloaded", timeout: 90000 });
   await page.locator("#topic").fill(topic);
   await page.waitForFunction(() => typeof projectRecoveryInProgress !== "undefined" && !projectRecoveryInProgress, null, { timeout: 15000 });
   await page.evaluate(async () => { await restoreJaiRecovery(); });
