@@ -599,7 +599,7 @@ try {
           const payload = JSON.parse(options.body || "{}");
           assert.match(payload.contents?.[0]?.parts?.[0]?.text || "", /exactamente una toma por cada escena del storyboard/);
           assert.match(payload.contents?.[0]?.parts?.[0]?.text || "", /exactamente seis capas independientes/);
-          return response({ candidates: [{ content: { parts: [{ text: JSON.stringify({ shots }) }] } }] });
+          return response({ candidates: [{ content: { parts: [{ text: JSON.stringify({ scenes: shots.map(shot => ({ ...shot })) }) }] } }] });
         }
         throw new Error("Unexpected provider in Gemini scene-director fallback test: " + target);
       };
