@@ -1300,6 +1300,35 @@ try {
     assert.notEqual(repairedBoard.path_d, overlappingPath);
   }
 
+  // A held prop labeled as a hand must not satisfy anatomy; the missing articulated arm is reused from the stable rig.
+  {
+    const story = makeValidPlan().story;
+    const shots = makeValidDirectorShots(story);
+    const targetShot = shots[1];
+    targetShot.layers = targetShot.layers.filter(layer => layer.id !== "arm");
+    const heldProp = targetShot.layers.find(layer => layer.id === "prop");
+    heldProp.role = "prop";
+    heldProp.character_id = "hero";
+    heldProp.part_id = "hand";
+    heldProp.parent_part_id = "torso";
+    globalThis.fetch = async url => {
+      const target = String(url);
+      if (target.includes("api.groq.com")) return response({ error: { message: "Temporary Groq service unavailable" } }, 503);
+      if (target.includes("generativelanguage.googleapis.com")) return response({
+        candidates: [{ content: { parts: [{ text: JSON.stringify({ shots }) }] } }]
+      });
+      throw new Error("Unexpected provider in cross-scene rig completion regression: " + target);
+    };
+    const rigCompletionResponse = mockResponse();
+    await directScenesHandler({ method: "POST", body: { topic: "Chef con herramienta", script: "El chef usa una herramienta.", story, retention_map: [] } }, rigCompletionResponse);
+    assert.equal(rigCompletionResponse.statusCode, 200, JSON.stringify(rigCompletionResponse.body));
+    const normalizedTarget = rigCompletionResponse.body.shots.find(shot => shot.shot_id === targetShot.shot_id);
+    assert.ok(normalizedTarget.layers.some(layer => layer.part_id === "arm" && layer.role === "character"), "The incomplete scene must reuse a real articulated arm from the stable reference rig");
+    const normalizedProp = normalizedTarget.layers.find(layer => layer.id === "prop");
+    assert.equal(normalizedProp.part_id, "prop", "A held prop cannot masquerade as the anatomical hand");
+    assert.equal(normalizedProp.parent_part_id, "torso");
+  }
+
   // Groq compact JSON mode is expanded and fully validated by the application.
   {
     const story = makeValidPlan().story;
