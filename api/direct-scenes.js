@@ -951,7 +951,10 @@ export default async function handler(req, res) {
       layers: shot.layers.map(layer => ({ id: layer.id, description: layer.description, role: layer.role, character_id: layer.character_id, part_id: layer.part_id, parent_part_id: layer.parent_part_id, path_d: layer.path_d, fill: layer.fill, stroke: layer.stroke, stroke_width: layer.stroke_width, pivot_x: layer.pivot_x, pivot_y: layer.pivot_y })),
       animation_steps: shot.animation_steps
     }));
-    prompt += "\n\nREPARACIÓN VISUAL DIRIGIDA POR GEMINI VISION. No hagas un plan nuevo ni cambies la historia. Conserva exactamente shot_id, scene_index, start_seconds, end_seconds, narración, subtítulo y continuidad de todas las tomas. Devuelve únicamente las tomas marcadas por shot_id, con seis capas completas cada una. No devuelvas tomas no solicitadas: el servidor las conservará sin modificarlas. Conserva exactamente los shot_id, scene_index, tiempos, narración, subtítulos y continuidad de cada toma solicitada. En una toma marcada, corrige los defectos observables, no los ocultes con decoración. Si se señala una capa concreta, conserva su ID, rol, descripción y función, pero redibuja su path_d con silueta reconocible, tamaño proporcional, detalle interno y relación espacial correcta. Si layer_id es null, corrige la composición de la toma y las capas que causan el defecto. Personajes: cabeza, torso, brazos/manos en capas independientes, rasgos faciales limpios y proporciones constantes; ningún objeto invade la cara. Utensilios, ingredientes y escenario permanecen separados. La acción física debe leerse claramente en el fotograma y coincidir con animation_steps.\nTOMAS ANTERIORES: " + JSON.stringify(previousShots) + "\nDEFECTOS CONFIRMADOS POR GEMINI VISION: " + JSON.stringify(feedback) + "\nDevuelve solo JSON válido con shots de las tomas solicitadas.";
+    const characterRigRepair = feedback.some(item => /rig incompleto|brazo|mano|cabeza.*torso|torso.*cabeza/i.test([item.reason, ...(item.issues || [])].join(" ")));
+    prompt += "\n\nREPARACIÓN VISUAL DIRIGIDA POR GEMINI VISION. No hagas un plan nuevo ni cambies la historia. Conserva exactamente shot_id, scene_index, start_seconds, end_seconds, narración, subtítulo y continuidad de todas las tomas. Devuelve únicamente las tomas marcadas por shot_id, con seis capas completas cada una. No devuelvas tomas no solicitadas: el servidor las conservará sin modificarlas. Conserva exactamente los shot_id, scene_index, tiempos, narración, subtítulos y continuidad de cada toma solicitada. En una toma marcada, corrige los defectos observables, no los ocultes con decoración. Si se señala una capa concreta, conserva su ID, rol, descripción y función, pero redibuja su path_d con silueta reconocible, tamaño proporcional, detalle interno y relación espacial correcta. Si layer_id es null, corrige la composición de la toma y las capas que causan el defecto. Personajes: cabeza, torso, brazos/manos en capas independientes, rasgos faciales limpios y proporciones constantes; ningún objeto invade la cara. Utensilios, ingredientes y escenario permanecen separados. La acción física debe leerse claramente en el fotograma y coincidir con animation_steps." +
+      (characterRigRepair ? "\\n\\nREPARACIÓN ANATÓMICA OBLIGATORIA: el validador detectó un personaje incompleto. Conserva exactamente seis capas: mantén head y torso como partes separadas del mismo character_id, y añade una capa real y reconocible de arm o hand con parent_part_id correcto (head→torso; arm→torso; hand→arm cuando exista, o torso si no hay brazo). Para mantener seis capas, sustituye únicamente la capa ambiental/decorativa redundante de menor importancia; nunca elimines el sujeto principal, la cabeza, el torso ni el ingrediente/utensilio esencial. La nueva extremidad debe tener dedos/contorno funcional, articulación, pivote y escala humana; no uses un óvalo genérico. Si no puedes dibujar un rig completo y legible, elimina todas las partes humanas de esa toma y representa la acción con objetos, sin dejar cabeza o torso aislados. Devuelve seis capas exactas y conserva la acción física." : "") +
+      "\\nTOMAS ANTERIORES: " + JSON.stringify(previousShots) + "\\nDEFECTOS CONFIRMADOS POR GEMINI VISION: " + JSON.stringify(feedback) + "\\nDevuelve solo JSON válido con shots de las tomas solicitadas.";
   }
 
   let output = reusableShotPlan ? JSON.stringify({ shots: reusableShotPlan }) : "", provider = reusableShotPlan ? "Plan recuperado (sin IA)" : "", groqFailure = null, geminiFailure = null, fallbackMode = false, fallbackReason = null;
@@ -1549,6 +1552,44 @@ export default async function handler(req, res) {
   }
   if (parsed && !reusableShotPlan) normalizeProviderCharacterRigs(parsed.shots);
   let validationError = parsed ? validateShots(parsed?.shots, story) : "El director no devolvió JSON válido. Metadatos Gemini: " + JSON.stringify(geminiResponseMeta);
+  let characterRigRepairApplied = false;
+  const incompleteRigMatch = String(validationError || "").match(/El personaje de la toma (\\d+) está incompleto: requiere cabeza, torso y al menos un brazo\\/mano/i);
+  if (parsed && incompleteRigMatch && !visualRepairMode && provider.startsWith("Gemini")) {
+    const targetShot = parsed.shots[Number(incompleteRigMatch[1]) - 1];
+    if (targetShot) {
+      const repairFeedback = [{
+        shot_id: String(targetShot.shot_id), scene_index: Number(targetShot.scene_index),
+        reason: "Rig incompleto: falta una extremidad anatómica visible separada de cabeza y torso.",
+        issues: ["El chef debe mostrar cabeza, torso y al menos un brazo/mano en capas distintas; el objeto no puede sustituir la mano."],
+        layer_feedback: [{ layer_id: null, reason: "No existe una mano o brazo anatómico visible.", repair_instruction: "Añade una mano o brazo detallado dentro del límite de seis capas, reemplazando una capa ambiental redundante si hace falta." }]
+      }];
+      const repairResponse = {
+        statusCode: 200, body: null, headers: {},
+        setHeader() {},
+        status(code) { this.statusCode = code; return this; },
+        json(body) { this.body = body; return this; },
+        end() { return this; }
+      };
+      try {
+        await handler({ method: "POST", headers: req.headers || {}, body: {
+          topic, script, story, retention_map, style_profile_id,
+          previous_shots: parsed.shots, repair_feedback: repairFeedback
+        } }, repairResponse);
+        if (repairResponse.statusCode === 200 && repairResponse.body?.repair_mode === true &&
+            repairResponse.body?.fallback_mode !== true && Array.isArray(repairResponse.body?.shots)) {
+          parsed.shots = repairResponse.body.shots;
+          validationError = validateShots(parsed.shots, story);
+          characterRigRepairApplied = !validationError;
+          if (characterRigRepairApplied) console.info("[JAI][Scene Director] Gemini completó el rig anatómico sin alterar la estructura de seis capas:", String(targetShot.shot_id));
+          else console.warn("[JAI][Scene Director] La reparación anatómica no superó la validación:", validationError);
+        } else {
+          console.warn("[JAI][Scene Director] La reparación anatómica no se aplicó; se conserva el plan original:", repairResponse.body?.error || repairResponse.statusCode);
+        }
+      } catch (repairError) {
+        console.warn("[JAI][Scene Director] Error en reparación anatómica dirigida:", String(repairError?.message || repairError).slice(0, 240));
+      }
+    }
+  }
   const duplicateCompositionError = /reutilizó la misma composición completa en escenas distintas/i.test(String(validationError || ""));
   const detailedGeometryError = /La capa .+? de la toma \d+ necesita una silueta ilustrada funcional y detallada|La capa .+? necesita una silueta ilustrada funcional y detallada|placeholder geométrico|geometría vectorial visible|invade la zona de cabeza\/cara/i.test(String(validationError || ""));
   if (parsed && validationError && provider.startsWith("Gemini") && (duplicateCompositionError || detailedGeometryError)) {
