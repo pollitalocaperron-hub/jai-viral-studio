@@ -950,7 +950,7 @@ try {
       assert.ok(invalidTargets.find(item => item.shot_index === 0)?.layers.some(layer => layer.id === "vein_1"),
         "A closed or filled scientific vein must be selected for focused geometry repair.");
 
-      vein.path_d = "M 350 220 C 355 400 365 600 370 880";
+      vein.path_d = "M 40 220 C 45 400 55 600 60 880";
       vein.fill = "none";
       assert.equal(isFineLineDetailLayer(vein), true, "The semantic line classifier must recognize Spanish scientific vein details.");
       assert.equal(isValidFineLineDetail(vein), true, "An open, unfilled, stroked scientific vein must satisfy the fine-line contract.");
