@@ -2295,6 +2295,11 @@ try {
     const shots = makeValidDirectorShots(story);
     const drop = shots[0].layers.find(layer => layer.id === "prop");
     drop.id = "water_drop_1";
+    // Keep every animation reference aligned with the renamed semantic layer.
+    // Otherwise this fixture tests a dangling target_id instead of undersized geometry.
+    for (const step of shots[0].animation_steps) {
+      if (step.target_id === "prop") step.target_id = "water_drop_1";
+    }
     drop.description = "Gota de agua reconocible que entra en la hoja";
     drop.role = "ingredient";
     drop.path_d = "M 340 500 C 350 480 370 480 380 500 C 390 520 370 540 360 550 C 350 540 330 520 340 500 Z";
