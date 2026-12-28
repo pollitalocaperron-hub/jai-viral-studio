@@ -415,6 +415,48 @@ try {
       assert.equal(calls.length, 1);
     }
 
+    // A Gemini plan with an extra decorative layer and a mismatched motion target must receive
+    // one bounded structural repair; the repaired shot keeps its original identity and timing.
+    {
+      const malformedShots = makeValidDirectorShots(story);
+      malformedShots[0].layers.push({
+        id: "extra_background", description: "Fondo decorativo adicional", role: "background",
+        path_d: "M 0 0 H 720 V 1280 H 0 Z", fill: "#F2EEE4", stroke: "#25364A",
+        stroke_width: 2, pivot_x: 360, pivot_y: 640
+      });
+      malformedShots[0].animation_steps[1].target_id = "context";
+      malformedShots[0].animation_steps[1].action = "La herramienta manipulada se desplaza hacia el componente";
+      const repairedShots = structuredClone(malformedShots);
+      repairedShots[0].layers = repairedShots[0].layers.filter(layer => layer.id !== "extra_background");
+      repairedShots[0].animation_steps[1].target_id = "prop";
+      const calls = [];
+      globalThis.fetch = async (url, options = {}) => {
+        calls.push(String(url));
+        assert.ok(String(url).includes("generativelanguage.googleapis.com"), "Gemini structural repair must not probe Groq.");
+        const prompt = JSON.parse(options.body || "{}").contents?.[0]?.parts?.[0]?.text || "";
+        if (calls.length === 1) {
+          assert.match(prompt, /exactamente seis capas independientes/);
+          return response({ candidates: [{ content: { parts: [{ text: JSON.stringify({ shots: malformedShots }) }] } }] });
+        }
+        assert.match(prompt, /REPARACIÓN ESTRUCTURAL DIRIGIDA/);
+        assert.match(prompt, /Cada toma debe contener exactamente seis capas/);
+        return response({ candidates: [{ content: { parts: [{ text: JSON.stringify({ shots: [repairedShots[0]] }) }] } }] });
+      };
+      const repaired = mockResponse();
+      await directScenesHandler({ method: "POST", body: {
+        topic: "Proceso de prueba", script: "Una narración breve.", story, retention_map: [], provider_preference: "gemini"
+      } }, repaired);
+      assert.equal(repaired.statusCode, 200, JSON.stringify(repaired.body));
+      assert.equal(calls.length, 2, "One invalid shot must receive exactly one bounded Gemini structural repair.");
+      assert.equal(repaired.body.fallback_mode, false);
+      assert.equal(repaired.body.shots[0].layers.length, 6);
+      assert.equal(repaired.body.shots[0].animation_steps[1].target_id, "prop");
+      assert.equal(repaired.body.shots[0].shot_id, malformedShots[0].shot_id);
+      assert.equal(repaired.body.shots[0].start_seconds, malformedShots[0].start_seconds);
+      assert.equal(repaired.body.shots[0].end_seconds, malformedShots[0].end_seconds);
+      assert.equal(repaired.body.provider, "Gemini 3.5 Flash-Lite (reparación estructural dirigida)");
+    }
+
     // Gemini Vision feedback must force a focused Gemini repair, preserve shot identity,
     // and never fall back to generic local geometry when its free quota is unavailable.
     {
