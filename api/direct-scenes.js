@@ -1225,12 +1225,55 @@ export default async function handler(req, res) {
       console.error("[JAI][Scene Director] El respaldo gratuito tampoco está disponible:", geminiFailure.message);
     }
   }
+  if (!output && visualRepairMode && process.env.GROQ_API_KEY &&
+      [0, 429, 502, 503, 504].includes(Number(geminiFailure?.status || 0))) {
+    try {
+      const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + process.env.GROQ_API_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: "openai/gpt-oss-120b",
+          messages: [
+            { role: "system", content: "Eres un director de arte vectorial 2D. Repara solo las tomas y capas indicadas por la retroalimentación visual. Conserva IDs, tiempos, narración y continuidad. Devuelve únicamente JSON válido con shots." },
+            { role: "user", content: prompt }
+          ],
+          response_format: { type: "json_object" },
+          temperature: 0.1,
+          reasoning_effort: "low",
+          max_completion_tokens: 8192
+        }),
+        signal: AbortSignal.timeout(26000)
+      });
+      const raw = await response.text();
+      const data = parseProviderPayload(raw, response, "Groq visual repair fallback");
+      if (data.choices?.[0]?.finish_reason === "length") {
+        const error = new Error("Groq truncó el JSON de reparación visual.");
+        error.status = 502;
+        throw error;
+      }
+      output = data.choices?.[0]?.message?.content || "";
+      if (!output) throw new Error("Groq respondió sin contenido para la reparación visual.");
+      provider = "Groq GPT-OSS 120B (respaldo de reparación visual)";
+      groqResponseMeta = {
+        finishReason: data.choices?.[0]?.finish_reason || null,
+        promptTokens: data.usage?.prompt_tokens ?? null,
+        completionTokens: data.usage?.completion_tokens ?? null,
+        totalTokens: data.usage?.total_tokens ?? null,
+        fallbackFrom: "Gemini 3.5 Flash-Lite"
+      };
+      groqFailure = null;
+    } catch (error) {
+      groqFailure = { status: Number(error?.status || 502), message: String(error?.message || error).slice(0, 260), retryAfterSeconds: Number(error?.retryAfterSeconds) || null };
+      console.warn("[JAI][Scene Director] Groq tampoco pudo completar la reparación visual:", groqFailure.message);
+    }
+  }
   if (!output && visualRepairMode) {
-    const providerStatus = Number(geminiFailure?.status || groqFailure?.status || 0);
-    return res.status(providerStatus === 429 ? 429 : 503).json({
-      error: providerStatus === 429 ? "Gemini alcanzó su cuota gratuita durante la reparación visual. No se aplicó ningún cambio; el plan anterior se conserva." : "Gemini no pudo completar la reparación visual. No se aplicó ningún cambio; el plan anterior se conserva.",
-      diagnosticCode: providerStatus === 429 ? "VISUAL_REPAIR_QUOTA_EXHAUSTED" : "VISUAL_REPAIR_PROVIDER_UNAVAILABLE",
-      retryAfterSeconds: Number(geminiFailure?.retryAfterSeconds) || null,
+    const quotaExhausted = [groqFailure, geminiFailure].some(item => Number(item?.status) === 429);
+    const providerStatus = quotaExhausted ? 429 : 503;
+    return res.status(providerStatus).json({
+      error: quotaExhausted ? "Gemini y Groq no pueden continuar la reparación visual por sus cuotas gratuitas. No se aplicó ningún cambio; el plan anterior se conserva." : "Los proveedores gratuitos no pudieron completar la reparación visual. No se aplicó ningún cambio; el plan anterior se conserva.",
+      diagnosticCode: quotaExhausted ? "VISUAL_REPAIR_QUOTA_EXHAUSTED" : "VISUAL_REPAIR_PROVIDER_UNAVAILABLE",
+      retryAfterSeconds: Math.max(Number(geminiFailure?.retryAfterSeconds) || 0, Number(groqFailure?.retryAfterSeconds) || 0) || null,
       checkpointPreserved: true, repair_mode: true,
       providerFailures: [groqFailure, geminiFailure].filter(Boolean)
     });
@@ -1736,6 +1779,14 @@ export default async function handler(req, res) {
     return { data, output, parsed, provider: "Groq GPT-OSS 120B" };
   };
   let parsed = parseDirectorOutput(output, story);
+  if (!parsed && visualRepairMode && provider.startsWith("Groq")) {
+    return res.status(502).json({
+      error: "Groq no devolvió un JSON completo para la reparación visual. El plan anterior se conserva.",
+      diagnosticCode: "VISUAL_REPAIR_GROQ_JSON_INVALID",
+      checkpointPreserved: true, repair_mode: true,
+      providerFailures: [groqFailure, geminiFailure].filter(Boolean)
+    });
+  }
   // Gemini can finish with STOP while returning an incomplete JSON document. Retry once with a
   // compact, complete-output instruction when enough of the function time budget remains.
   if (!parsed && provider.startsWith("Gemini") && !visualRepairMode && geminiRequestStartedAt) {
