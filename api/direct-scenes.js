@@ -1495,6 +1495,7 @@ export default async function handler(req, res) {
   }
   let directorOutputSummary = (Array.isArray(parsed?.shots) ? parsed.shots : []).slice(0, 2).map(shot => ({
     shot_id: clean(shot?.shot_id, 80), scene_index: shot?.scene_index, start_seconds: shot?.start_seconds, end_seconds: shot?.end_seconds,
+    layer_count: Array.isArray(shot?.layers) ? shot.layers.length : 0,
     layer_ids: (Array.isArray(shot?.layers) ? shot.layers : []).map(layer => clean(layer?.id, 40)),
     character_parts: (Array.isArray(shot?.layers) ? shot.layers : []).map(layer => ({
       id: clean(layer?.id, 40), role: clean(layer?.role, 40), character_id: clean(layer?.character_id, 80),
@@ -1840,6 +1841,7 @@ export default async function handler(req, res) {
     const diagnostics = provider.startsWith("Groq") ? " Groq finish_reason=" + String(groqResponseMeta?.finishReason || "unknown") + ", completion_tokens=" + String(groqResponseMeta?.completionTokens ?? "unknown") + ", total_tokens=" + String(groqResponseMeta?.totalTokens ?? "unknown") + "." : "";
     const sceneDiagnostics = (Array.isArray(shots) ? shots : []).slice(0, 2).map(shot => ({
       shot_id: clean(shot?.shot_id, 80),
+      layer_count: Array.isArray(shot?.layers) ? shot.layers.length : 0,
       layers: (Array.isArray(shot?.layers) ? shot.layers : []).map(layer => ({
         id: clean(layer?.id, 40), role: clean(layer?.role, 40), character_id: clean(layer?.character_id, 80),
         part_id: clean(layer?.part_id, 40), parent_part_id: clean(layer?.parent_part_id, 40),
