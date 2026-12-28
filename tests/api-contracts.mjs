@@ -19,6 +19,7 @@ assert.match(directScenesSource, /zona de trabajo .*y=780\.\.1120/, "Gemini must
 assert.match(directScenesSource, /head\.parent_part_id=torso/, "Gemini must assign the torso as the actual parent of the head.");
 assert.match(directScenesSource, /parent_part_id apunta SIEMPRE al padre/, "Rig parent direction must be explicit to Gemini.");
 assert.match(directScenesSource, /cada toma debe devolver 2 o 3 animation_steps completos/, "The director must provide two or three complete animation steps per shot.");
+assert.match(directScenesSource, /const articulatedLimb = layers\.find/, "Duplicate animation targets should be redirected to a real articulated hand or arm when available.");
 assert.match(directScenesSource, /objetos JSON from_transform y to_transform/, "Animation transforms must be valid keyed JSON objects, not ambiguous adjacent arrays.");
 assert.match(directScenesSource, /PRESUPUESTO DE SALIDA/, "Gemini output must stay compact enough to return all four complete shots within its free output-token cap.");
 assert.match(directScenesSource, /al menos 48 px equivalentes/, "Each directed action must meet the visible movement threshold.");
