@@ -150,7 +150,12 @@ function normalizeProviderCharacterRigs(shots) {
       const originalPart = clean(layer.part_id, 80).toLowerCase().replace(/[ -]+/g, "_");
       if (nonAnatomicalRoles.has(role) && ["head", "torso", "arm", "hand"].includes(originalPart)) {
         if (clean(layer.character_id, 80)) {
-          layer.parent_part_id = clean(layer.parent_part_id, 80) || originalPart;
+          const hasAnatomicalParent = shot.layers.some(candidate => candidate !== layer &&
+            !nonAnatomicalRoles.has(normalizeRole(candidate)) &&
+            String(candidate.part_id || "").toLowerCase().replace(/[ -]+/g, "_") === originalPart);
+          const fallbackParent = originalPart === "hand" && shot.layers.some(candidate =>
+            !nonAnatomicalRoles.has(normalizeRole(candidate)) && String(candidate.part_id || "").toLowerCase().replace(/[ -]+/g, "_") === "arm") ? "arm" : "torso";
+          layer.parent_part_id = clean(layer.parent_part_id, 80) || (hasAnatomicalParent ? originalPart : fallbackParent);
           layer.part_id = clean(layer.id, 80) || (role + "_attachment");
         } else {
           layer.part_id = null;
