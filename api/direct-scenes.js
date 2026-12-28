@@ -605,17 +605,19 @@ export function buildGeometryRepairTargets(shots) {
       const overlapHeight = bounds ? Math.max(0, Math.min(headBounds.maxY, bounds.maxY) - Math.max(headBounds.minY, bounds.minY)) : 0;
       const faceOverlapHead = Boolean(headBounds && bounds && overlapWidth * overlapHeight / Math.max(1, headBounds.width * headBounds.height) > 0.08);
       const visibleBounds = getVectorPathBounds(layer.path_d);
+      const fineLineDetail = isFineLineDetailLayer(layer);
       const minimumVisibleArea = role === "effect" ? 0.00015 : role === "ingredient" ? 0.004 :
         ["tool", "utensil", "appliance", "appliance_component"].includes(role) ? 0.0025 : 0.001;
-      const hasInsufficientVisibleArea = !visibleBounds || visibleBounds.width < 12 ||
-        visibleBounds.height < 12 || visibleBounds.areaRatio < minimumVisibleArea;
+      const hasInsufficientVisibleArea = fineLineDetail ? !isValidFineLineDetail(layer) :
+        (!visibleBounds || visibleBounds.width < 12 || visibleBounds.height < 12 || visibleBounds.areaRatio < minimumVisibleArea);
       const hasUnclearSubjectScale = isMainSubject && visibleBounds &&
         (visibleBounds.areaRatio < 0.06 || visibleBounds.areaRatio > 0.78);
       // The strict validator requires a readable main subject occupying 6%-78% of the canvas.
       const invalidFineLineDetail = isFineLineDetailLayer(layer) && !isValidFineLineDetail(layer);
+      const invalidDetailedGeometry = fineLineDetail ? !isValidFineLineDetail(layer) : !isDetailedVectorPath(layer.path_d, role, layer.part_id);
       if (faceOverlapHead || duplicatedInsideShot || hasInsufficientVisibleArea || hasUnclearSubjectScale || invalidFineLineDetail ||
-          (!isNonObjectRole && (!isDetailedVectorPath(layer.path_d, role, layer.part_id) ||
-            (!isReusableRole && !isFineLineDetailLayer(layer) && duplicateScenes.get(id)?.duplicateSceneIndexes?.has(sceneIndex))))) required.add(id);
+          (!isNonObjectRole && (invalidDetailedGeometry ||
+            (!isReusableRole && !fineLineDetail && duplicateScenes.get(id)?.duplicateSceneIndexes?.has(sceneIndex))))) required.add(id);
     }
     if (!required.size) return null;
     return {
