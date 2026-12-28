@@ -1368,7 +1368,7 @@ export default async function handler(req, res) {
         return parsed;
       } catch (error) {
         const message = String(error?.message || error);
-        const positionMatch = message.match(/position (\\d+)/i);
+        const positionMatch = message.match(/position (\d+)/i);
         const errorPosition = positionMatch ? Number(positionMatch[1]) : null;
         const diagnostic = {
           message: message.slice(0, 240),
