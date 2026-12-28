@@ -527,7 +527,7 @@ try {
           return response({ choices: [{ message: { content: '{"shots":[{"scene_index":0' }, finish_reason: "length" }], usage: { completion_tokens: 6300 } });
         }
         if (target.includes("generativelanguage.googleapis.com")) {
-          return response({ candidates: [{ content: { parts: [{ text: JSON.stringify({ shots }) }] } }] });
+          return response({ candidates: [{ content: { parts: [{ text: JSON.stringify({ scenes: shots.map(shot => ({ ...shot })) }) }] } }] });
         }
         throw new Error("Unexpected provider in truncated Groq fallback test: " + target);
       };
