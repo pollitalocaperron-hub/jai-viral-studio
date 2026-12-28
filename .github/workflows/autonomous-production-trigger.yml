@@ -1,0 +1,105 @@
+name: J.A.I. autonomous production trigger (Development preview only)
+
+on:
+  push:
+    branches:
+      - jai/build-production-checkpoint-recovery
+    paths:
+      - "tests/triggers/autonomous-production-runner"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jai-autonomous-production-trigger
+  cancel-in-progress: false
+
+jobs:
+  trigger:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Seed a fresh development checkpoint and call the protected Worker trigger
+        env:
+          JAI_REMOTE_WORKER_URL: https://jai-viral-studio-api-dev.cesarjulio21hdz.workers.dev
+          JAI_PRODUCTION_TOPIC_FILE: tests/triggers/autonomous-production-runner
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          import { randomBytes } from "node:crypto";
+
+          const worker = String(process.env.JAI_REMOTE_WORKER_URL || "").replace(/\\/+$/, "");
+          const topic = fs.readFileSync(process.env.JAI_PRODUCTION_TOPIC_FILE, "utf8").trim();
+          if (!worker.startsWith("https://") || !topic || topic.length > 300) {
+            throw new Error("The development Worker URL or scientific production topic is invalid.");
+          }
+
+          const health = await fetch(worker + "/healthz");
+          if (!health.ok) throw new Error("Development Worker health check failed: HTTP " + health.status);
+
+          const productionId = "jai_auto_" + randomBytes(16).toString("hex");
+          const token = randomBytes(32).toString("hex");
+          const checkpoint = {
+            version: 1,
+            runId: "jai-runner-" + productionId,
+            status: "pending",
+            currentStage: null,
+            completed: [],
+            outputs: {},
+            attempts: {},
+            error: null,
+            context: { topic },
+            updatedAt: new Date().toISOString()
+          };
+          const stageNames = ["plan", "director", "visuals", "inspection", "narration", "timeline", "render"];
+          const stages = stageNames.map(name => ({ name, status: "pending", attempts: 0, detail: {} }));
+
+          const seed = await fetch(worker + "/api/productions/" + encodeURIComponent(productionId) + "/checkpoint", {
+            method: "PUT",
+            headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+            body: JSON.stringify({ status: "pending", checkpoint, stages })
+          });
+          if (!seed.ok) {
+            const detail = await seed.json().catch(() => ({}));
+            throw new Error("Could not seed the development checkpoint: HTTP " + seed.status + " " + JSON.stringify(detail));
+          }
+
+          const trigger = await fetch(worker + "/api/productions/trigger", {
+            method: "POST",
+            headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+            body: JSON.stringify({ productionId, topic })
+          });
+          const result = await trigger.json().catch(() => ({}));
+          if (trigger.status !== 202 || result.accepted !== true) {
+            throw new Error("The protected Worker trigger did not accept the production: HTTP " + trigger.status + " " + JSON.stringify(result));
+          }
+
+          fs.mkdirSync("artifacts/autonomous-trigger", { recursive: true });
+          const evidence = {
+            accepted: true,
+            workflow: result.workflow,
+            topic,
+            productionId,
+            queueFile: result.queueFile,
+            queueCommit: result.commit,
+            checkpointSeeded: true,
+            workerHealth: "ok"
+          };
+          fs.writeFileSync("artifacts/autonomous-trigger/trigger-evidence.json", JSON.stringify(evidence, null, 2));
+          console.log("PASS: development checkpoint seeded and protected Worker trigger accepted.");
+          console.log(JSON.stringify(evidence, null, 2));
+          NODE
+      - name: Preserve trigger evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jai-autonomous-trigger-evidence
+          path: artifacts/autonomous-trigger/
+          if-no-files-found: warn
+          retention-days: 7
