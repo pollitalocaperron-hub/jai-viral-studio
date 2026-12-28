@@ -101,26 +101,58 @@ const sceneTimes = Array.from({ length: 4 }, (_, i) => {
   const start = i * 9, end = start + 9;
   return "0:" + String(start).padStart(2, "0") + " - 0:" + String(end).padStart(2, "0");
 });
-const story = sceneTimes.map((time, index) => ({
-  time, objective: "Explicar la etapa " + (index + 1),
-  teaching_point: "La etapa transforma una condición inicial en un resultado observable.",
-  visual_proof: "La representación muestra el cambio específico de esta etapa.",
-  visual_subject: "El objeto principal del proceso",
-  visual_state: "Estado inicial y resultado visibles",
-  visual_action: "El objeto cambia de forma observable",
-  visual_composition: "Sujeto central con encuadre vertical equilibrado",
-  visual_environment: "Entorno pertinente al proceso explicado",
-  visual_prompt_en: "A realistic educational scene showing a clear subject in its natural environment, with precise materials, balanced cinematic lighting, a central focal action, portrait-safe framing, coherent proportions, and enough visual detail to demonstrate the specific teaching point without labels or decorative clutter.",
-  visual_medium: "Ilustración educativa realista",
-  animation_type: "Transformación progresiva",
-  motion_sequence: ["Mostrar el estado inicial", "Revelar el cambio y su resultado"],
-  continuity_anchor: "Conservar la identidad, escala y paleta del sujeto",
-  visual: "El objeto principal en su entorno",
-  animation: "Transformación progresiva",
-  on_screen_text: "Etapa " + (index + 1),
-  transition: "fade"
-}));
-const retention_map = Array.from({ length: 12 }, (_, index) => {
+const formatSceneTime = seconds => "0:" + String(Math.floor(Number(seconds) || 0)).padStart(2, "0");
+const story = realScenePlan?.shots?.length
+  ? realScenePlan.shots.map((shot, index) => ({
+      time: formatSceneTime(shot.start_seconds) + " - " + formatSceneTime(shot.end_seconds),
+      objective: shot.subject || "Explicar la etapa " + (index + 1),
+      teaching_point: shot.visual_state || shot.narration_segment || "",
+      visual_proof: shot.visual_action || shot.visual_state || "",
+      visual_subject: shot.subject || "Objeto científico principal",
+      visual_state: shot.visual_state || "",
+      visual_action: shot.visual_action || "",
+      visual_composition: shot.visual_prompt_en || "Composición educativa vertical centrada en el proceso.",
+      visual_environment: shot.background_color || "Entorno científico pertinente",
+      visual_prompt_en: shot.visual_prompt_en || "",
+      visual_medium: "Ilustración científica vectorial",
+      animation_type: "Movimiento científico dirigido",
+      motion_sequence: (shot.animation_steps || []).map(step => step.action).filter(Boolean),
+      continuity_anchor: shot.continuity_anchor || "Conservar identidad, escala y paleta del sujeto",
+      visual: shot.visual_action || shot.subject || "",
+      animation: "Movimiento científico dirigido",
+      on_screen_text: shot.subtitle || shot.subject || "Etapa " + (index + 1),
+      transition: "fade"
+    }))
+  : sceneTimes.map((time, index) => ({
+      time, objective: "Explicar la etapa " + (index + 1),
+      teaching_point: "La etapa transforma una condición inicial en un resultado observable.",
+      visual_proof: "La representación muestra el cambio específico de esta etapa.",
+      visual_subject: "El objeto principal del proceso",
+      visual_state: "Estado inicial y resultado visibles",
+      visual_action: "El objeto cambia de forma observable",
+      visual_composition: "Sujeto central con encuadre vertical equilibrado",
+      visual_environment: "Entorno pertinente al proceso explicado",
+      visual_prompt_en: "A realistic educational scene showing a clear subject in its natural environment, with precise materials, balanced cinematic lighting, a central focal action, portrait-safe framing, coherent proportions, and enough visual detail to demonstrate the specific teaching point without labels or decorative clutter.",
+      visual_medium: "Ilustración educativa realista",
+      animation_type: "Transformación progresiva",
+      motion_sequence: ["Mostrar el estado inicial", "Revelar el cambio y su resultado"],
+      continuity_anchor: "Conservar la identidad, escala y paleta del sujeto",
+      visual: "El objeto principal en su entorno",
+      animation: "Transformación progresiva",
+      on_screen_text: "Etapa " + (index + 1),
+      transition: "fade"
+    }));
+;
+const retention_map = realScenePlan?.shots?.length
+  ? realScenePlan.shots.map((shot, index) => ({
+      time: formatSceneTime(shot.start_seconds) + " - " + formatSceneTime(shot.end_seconds),
+      new_stimulus: shot.visual_action || "Estímulo científico " + (index + 1),
+      narrative_advance: shot.narration_segment || shot.visual_state || "",
+      curiosity: shot.subtitle || shot.subject || "Qué revela la siguiente etapa",
+      visual_action: shot.visual_action || "",
+      on_screen_text: shot.subtitle || "Etapa " + (index + 1)
+    }))
+  : Array.from({ length: 12 }, (_, index) => {
   const start = index * 3, end = start + 3;
   return {
     time: "0:" + String(start).padStart(2, "0") + " - 0:" + String(end).padStart(2, "0"),
@@ -131,18 +163,22 @@ const retention_map = Array.from({ length: 12 }, (_, index) => {
     on_screen_text: "Paso " + (index + 1)
   };
 });
+const narrativeScript = realScenePlan?.shots?.length
+  ? realScenePlan.shots.map(shot => String(shot.narration_segment || "")).filter(Boolean).join(" ")
+  : Array.from({ length: 84 }, () => "palabra").join(" ");
+const narrativeWordCount = narrativeScript.trim().split(/\s+/).filter(Boolean).length;
 const plan = {
   clarification_required: false, clarification_question: null,
-  category: "Educación", angle: "Explicación por etapas",
-  hook: "Observa cómo cambia el proceso",
-  script: Array.from({ length: 84 }, () => "palabra").join(" "),
-  research_brief: ["Resumen de investigación simulado para la prueba de integración."],
-  research_sources: [], causal_chain: ["Inicio", "Transformación", "Resultado"],
+  category: "Educación", angle: "Explicación científica por etapas",
+  hook: realScenePlan?.shots?.[0]?.narration_segment || "Observa cómo cambia el proceso",
+  script: narrativeScript,
+  research_brief: ["Guion de integración alineado con el plan científico dirigido por IA."],
+  research_sources: [], causal_chain: story.map(scene => scene.teaching_point).filter(Boolean),
   concept_explanations: [], fact_audit: [], story, retention_map,
-  editorial_warnings: [], verification: "Contrato simulado", quality_check: "Contrato simulado",
+  editorial_warnings: [], verification: "Contrato de integración", quality_check: "Contrato de integración",
   duration_validation: {
-    script_word_count: 84, estimated_narration_seconds: 36, storyboard_seconds: 36,
-    scene_count: 4, scene_coverage_valid: true, retention_blocks: 12,
+    script_word_count: narrativeWordCount, estimated_narration_seconds: 36, storyboard_seconds: 36,
+    scene_count: story.length, scene_coverage_valid: true, retention_blocks: retention_map.length,
     retention_map_valid: true, narration_within_tolerance: true,
     word_count_within_target: true, within_tolerance: true,
     status: "duración coherente", warning: ""
@@ -371,7 +407,7 @@ try {
   await page.goto("http://127.0.0.1:4174/?jaiRemoteRecovery=1", { waitUntil: "domcontentloaded" });
   assert.equal(await page.locator("#pipelineProgress [data-pipeline]").count(), 7, "The production UI must expose all seven orchestrated stages");
   assert.equal(await page.locator("#pipelineOverall").innerText(), "0 de 7 etapas", "The initial progress counter must match the seven-stage pipeline");
-  await page.locator("#topic").fill(realScenePlan ? "Cómo preparar una hamburguesa jugosa en sartén" : "Cómo se transforma el chocolate al calentarse");
+  await page.locator("#topic").fill(realScenePlan ? "Cómo funciona la fotosíntesis: de la luz solar a la energía química" : "Cómo se transforma el chocolate al calentarse");
   await page.route("https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/images/generations", async route => {
     counters.images++;
     await route.abort("blockedbyclient");
@@ -447,7 +483,7 @@ try {
     item.subject_layers === 1 && item.animation_steps >= 2 &&
     item.distinct_animation_targets >= 2 && item.described_actions === item.animation_steps
   ), "Every shot must contain six semantic layers, a dominant subject, detailed functional geometry and two described physical actions.");
-  assert.ok(await page.evaluate(() => typeof paintChefSceneEnhancements === "function"), "Culinary scenes must render the detailed chef, kitchen, cookware, food and utensil illustration layers.");
+  if (!realScenePlan) assert.ok(await page.evaluate(() => typeof paintChefSceneEnhancements === "function"), "Culinary fixture scenes must retain their detailed chef, kitchen, cookware, food and utensil illustration layers.");
   assert.equal(counters.assetSearch, 0, "The directed-scene pipeline must not substitute Openverse photos for authored scene layers.");
   assert.equal(await page.locator("#timelineTracks .scene").count(), realScenePlan ? realScenePlan.shots.length : 8, "The editable timeline must contain one full-duration shot per real conceptual scene.");
   const timelineText = await page.locator("#timelineTracks").innerText();
@@ -660,7 +696,11 @@ try {
     const visionResponse=apiResponse();
     await inspectVisualHandler({
       method:"POST", headers:{},
-      body:{topic:"Cómo preparar una hamburguesa jugosa en sartén",script:"El chef prepara, sazona, cocina y presenta una hamburguesa.",style_profile_id:"cinematic-cartoon-story",images:visionImages}
+      body:{
+        topic: realScenePlan ? "Cómo funciona la fotosíntesis: de la luz solar a la energía química" : "Cómo preparar una hamburguesa jugosa en sartén",
+        script: realScenePlan ? realScenePlan.shots.map(shot => String(shot.narration_segment || "")).join(" ") : "El chef prepara, sazona, cocina y presenta una hamburguesa.",
+        style_profile_id:"cinematic-cartoon-story",images:visionImages
+      }
     },visionResponse);
     const visionData=visionResponse.body || {};
     assert.equal(visionResponse.statusCode,200,"Gemini Vision must inspect the actual exported MP4 frames: "+JSON.stringify(visionData));
