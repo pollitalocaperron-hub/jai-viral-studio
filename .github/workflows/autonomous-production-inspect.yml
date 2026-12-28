@@ -85,7 +85,9 @@ jobs:
                 provider: probeBody.provider || null,
                 error: probeBody.error || probeBody.message || probeBody.raw || "Director API returned a non-JSON error.",
                 diagnosticCode: probeBody.diagnosticCode || null,
-                providerFailures: redact(probeBody.provider_failures || probeBody.providerFailures || [])
+                providerFailures: redact(probeBody.provider_failures || probeBody.providerFailures || []),
+                sceneDiagnostics: redact(probeBody.sceneDiagnostics || []),
+                directorOutputSummary: redact(probeBody.directorOutputSummary || null)
               };
             } else {
               const shots = Array.isArray(probeBody.shots) ? probeBody.shots : [];
