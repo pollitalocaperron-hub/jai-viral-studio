@@ -745,6 +745,7 @@ try {
       const detail = firstShot.layers.find(layer => layer.id === "detail");
       const prop = firstShot.layers.find(layer => layer.id === "prop");
       detail.role = "subject";
+      detail.path_d = "M 120 900 C 140 860 190 860 210 900 C 230 940 200 980 165 980 C 130 980 100 940 120 900 Z";
       prop.role = "main_subject";
       const calls = [];
       globalThis.fetch = async url => {
