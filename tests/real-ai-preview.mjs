@@ -142,6 +142,8 @@ for (let sceneIndex = 0; sceneIndex < story.length; sceneIndex++) {
         Math.abs(Number(to.rotation) - Number(from.rotation)) * 1.5, Math.abs(Number(to.scale) - Number(from.scale)) * 100);
       if (!Number.isFinite(delta) || delta < 48) throw new Error("Every physical action must move its target by at least 48 px equivalents.");
     }
+    const forbiddenOverlay = layerArray.find(layer => ["subtitles_area", "caption_area", "safe_area", "title_card", "empty_frame"].includes(String(layer.id || "").toLowerCase()));
+    if (forbiddenOverlay) throw new Error("The real science director must not spend a visual layer on subtitle/title placeholders: " + forbiddenOverlay.id);
     for (const layer of layerArray) {
       const role = String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
       const fineLine = isFineLineDetailLayer(layer);
