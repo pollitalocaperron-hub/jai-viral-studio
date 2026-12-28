@@ -968,6 +968,14 @@ export default async function handler(req, res) {
     const cleanedRaw = raw.replace(/^\\x60\\x60\\x60(?:json)?\\s*/i, "").replace(/\\s*\\x60\\x60\\x60\\s*$/, "").trim();
     const repairedAnimationArrays = cleanedRaw.replace(/("from_transform"\s*:\s*\[[^\]]+\])\s*,\s*(\[[^\]]+\])/g, '$1,"to_transform":$2');
     const candidates = [cleanedRaw, repairedAnimationArrays].filter((item, index, list) => list.indexOf(item) === index);
+    // Some observed Gemini responses append one or two unmatched JSON closing delimiters.
+    // Accept only a successfully parsed document followed exclusively by those delimiters.
+    for (const source of [cleanedRaw, repairedAnimationArrays]) {
+      for (let trim = 1; trim <= 3; trim++) {
+        const suffix = source.slice(-trim);
+        if (/^[}\\]]+$/.test(suffix)) candidates.push(source.slice(0, -trim).trim());
+      }
+    }
     // Gemini may emit the complete shot list as a top-level array, occasionally followed
     // by one unmatched envelope brace. Extract exactly one balanced root document; never
     // concatenate or silently discard arbitrary trailing text.
