@@ -933,6 +933,30 @@ try {
       assert.ok(target.current_bounds?.area_ratio < 0.06, "The repair target must carry its measured undersized area.");
     }
 
+    // Open scientific line details must be repairable when invalid, but valid open strokes must not loop through repair.
+    {
+      const story = makeValidPlan().story;
+      const shots = makeValidDirectorShots(story);
+      const vein = shots[0].layers.find(layer => layer.id === "detail");
+      assert.ok(vein, "The fixture must include a detail layer.");
+      vein.id = "vein_1";
+      vein.description = "Nervadura principal de la hoja";
+      vein.role = "detail";
+      vein.path_d = "M 360 220 L 360 880 Z";
+      vein.fill = "#E9D16C";
+      vein.stroke = "#25364A";
+      vein.stroke_width = 3;
+      const invalidTargets = buildGeometryRepairTargets(shots);
+      assert.ok(invalidTargets.find(item => item.shot_index === 0)?.layers.some(layer => layer.id === "vein_1"),
+        "A closed or filled scientific vein must be selected for focused geometry repair.");
+
+      vein.path_d = "M 350 220 C 355 400 365 600 370 880";
+      vein.fill = "none";
+      const validTargets = buildGeometryRepairTargets(shots);
+      assert.equal(validTargets.find(item => item.shot_index === 0)?.layers.some(layer => layer.id === "vein_1") || false, false,
+        "A valid open stroke must not be selected again by the geometry repair selector.");
+    }
+
     // A non-quota Groq outage must route to Gemini and accept a complete, validated real-format shot payload.
     {
       const providerCalls = [];
