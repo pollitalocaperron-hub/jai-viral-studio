@@ -2289,6 +2289,41 @@ try {
     assert.equal(repaired.body.fallback_mode, false);
   }
 
+  // An undersized essential ingredient is routed to a targeted repair using the same 0.4% area contract as validation.
+  {
+    const story = makeValidPlan().story;
+    const shots = makeValidDirectorShots(story);
+    const drop = shots[0].layers.find(layer => layer.id === "prop");
+    drop.id = "water_drop_1";
+    drop.description = "Gota de agua reconocible que entra en la hoja";
+    drop.role = "ingredient";
+    drop.path_d = "M 340 500 C 350 480 370 480 380 500 C 390 520 370 540 360 550 C 350 540 330 520 340 500 Z";
+    const repairedPath = "M 300 480 C 315 445 345 430 370 445 C 405 465 410 510 390 540 C 370 570 335 575 310 550 C 290 530 285 500 300 480 Z";
+    let calls = 0;
+    globalThis.fetch = async (url, options = {}) => {
+      calls++;
+      assert.ok(String(url).includes("generativelanguage.googleapis.com"));
+      if (calls === 1) return response({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify({ shots }) }] } }] });
+      const prompt = JSON.parse(options.body || "{}").contents?.[0]?.parts?.[0]?.text || "";
+      assert.match(prompt, /ingrediente esencial demasiado pequeño/i);
+      assert.match(prompt, /0\.4% del lienzo/);
+      return response({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify({
+        repairs: [{ shot_index: 0, shot_id: shots[0].shot_id, scene_index: 0, layers: [{
+          id: "water_drop_1", path_d: repairedPath
+        }] }]
+      }) }] } }] });
+    };
+    const repaired = mockResponse();
+    await directScenesHandler({ method: "POST", body: {
+      topic: "Fotosíntesis", script: "El agua asciende por la hoja.", story, retention_map: [], provider_preference: "gemini"
+    } }, repaired);
+    assert.equal(repaired.statusCode, 200, JSON.stringify(repaired.body));
+    assert.equal(calls, 2);
+    const dropAfterRepair = repaired.body.shots[0].layers.find(layer => layer.id === "water_drop_1");
+    assert.equal(dropAfterRepair.path_d, repairedPath);
+    assert.equal(repaired.body.fallback_mode, false);
+  }
+
   // Particle layers must use the effect geometry contract instead of being rejected as full-size props.
   {
     const story = makeValidPlan().story;
