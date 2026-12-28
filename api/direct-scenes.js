@@ -1553,16 +1553,19 @@ export default async function handler(req, res) {
   if (parsed && !reusableShotPlan) normalizeProviderCharacterRigs(parsed.shots);
   let validationError = parsed ? validateShots(parsed?.shots, story) : "El director no devolvió JSON válido. Metadatos Gemini: " + JSON.stringify(geminiResponseMeta);
   let characterRigRepairApplied = false;
-  const incompleteRigMatch = String(validationError || "").match(/El personaje de la toma (\d+) está incompleto: requiere cabeza, torso y al menos un brazo\/mano/i);
+  const incompleteRigMatch = String(validationError || "").match(/El personaje de la toma (\\d+) está incompleto: requiere cabeza, torso y al menos un brazo\\/mano/i);
   if (parsed && incompleteRigMatch && !visualRepairMode && provider.startsWith("Gemini")) {
-    const targetShot = parsed.shots[Number(incompleteRigMatch[1]) - 1];
-    if (targetShot) {
-      const repairFeedback = [{
-        shot_id: String(targetShot.shot_id), scene_index: Number(targetShot.scene_index),
-        reason: "Rig incompleto: falta una extremidad anatómica visible separada de cabeza y torso.",
-        issues: ["El chef debe mostrar cabeza, torso y al menos un brazo/mano en capas distintas; el objeto no puede sustituir la mano."],
-        layer_feedback: [{ layer_id: null, reason: "No existe una mano o brazo anatómico visible.", repair_instruction: "Añade una mano o brazo detallado dentro del límite de seis capas, reemplazando una capa ambiental redundante si hace falta." }]
-      }];
+    const incompleteRigShots = parsed.shots.filter(shot => {
+      const parts = new Set((Array.isArray(shot.layers) ? shot.layers : []).map(layer => String(layer.part_id || "").toLowerCase().replace(/[ -]+/g, "_")));
+      return parts.has("head") && parts.has("torso") && ![...parts].some(part => /arm|hand/.test(part));
+    });
+    const repairFeedback = incompleteRigShots.map(shot => ({
+      shot_id: String(shot.shot_id), scene_index: Number(shot.scene_index),
+      reason: "Rig incompleto: falta una extremidad anatómica visible separada de cabeza y torso.",
+      issues: ["El personaje debe mostrar cabeza, torso y al menos un brazo/mano en capas distintas; un utensilio u objeto no sustituye la mano."],
+      layer_feedback: [{ layer_id: null, reason: "No existe una mano o brazo anatómico visible.", repair_instruction: "Añade una mano o brazo detallado dentro del límite de seis capas, reemplazando una capa ambiental redundante si hace falta." }]
+    }));
+    if (repairFeedback.length) {
       const repairResponse = {
         statusCode: 200, body: null, headers: {},
         setHeader() {},
@@ -1580,7 +1583,7 @@ export default async function handler(req, res) {
           parsed.shots = repairResponse.body.shots;
           validationError = validateShots(parsed.shots, story);
           characterRigRepairApplied = !validationError;
-          if (characterRigRepairApplied) console.info("[JAI][Scene Director] Gemini completó el rig anatómico sin alterar la estructura de seis capas:", String(targetShot.shot_id));
+          if (characterRigRepairApplied) console.info("[JAI][Scene Director] Gemini completó los rigs anatómicos solicitados en seis capas:", JSON.stringify(repairFeedback.map(item => item.shot_id)));
           else console.warn("[JAI][Scene Director] La reparación anatómica no superó la validación:", validationError);
         } else {
           console.warn("[JAI][Scene Director] La reparación anatómica no se aplicó; se conserva el plan original:", repairResponse.body?.error || repairResponse.statusCode);
