@@ -1367,7 +1367,17 @@ export default async function handler(req, res) {
         }
         return parsed;
       } catch (error) {
-        const diagnostic = { message: String(error?.message || error).slice(0, 240), length: candidate.length, preview: candidate.slice(0, 220), tail: candidate.slice(-160) };
+        const message = String(error?.message || error);
+        const positionMatch = message.match(/position (\\d+)/i);
+        const errorPosition = positionMatch ? Number(positionMatch[1]) : null;
+        const diagnostic = {
+          message: message.slice(0, 240),
+          length: candidate.length,
+          error_position: errorPosition,
+          error_context: Number.isInteger(errorPosition) ? candidate.slice(Math.max(0, errorPosition - 180), Math.min(candidate.length, errorPosition + 220)) : undefined,
+          preview: candidate.slice(0, 220),
+          tail: candidate.slice(-160)
+        };
         parseDiagnostics.push(diagnostic);
         console.warn("[JAI][Scene Director] JSON parse/normalization failed:", JSON.stringify(diagnostic));
       }
