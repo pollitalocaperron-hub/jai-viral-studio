@@ -1136,6 +1136,28 @@ try {
     assert.equal(signatureResponse.body.shot_count, shots.length);
   }
 
+  // A complete Gemini shots envelope may be followed by delimiter-only noise such as "}][".
+  // Recover the valid root, but never accept arbitrary textual suffixes.
+  {
+    const story = makeValidPlan().story;
+    const shots = makeValidDirectorShots(story);
+    const noisyEnvelope = JSON.stringify({ shots }) + "}][";
+    globalThis.fetch = async url => {
+      const target = String(url);
+      if (target.includes("api.groq.com")) return response({ error: { message: "Temporary Groq service unavailable" } }, 503);
+      if (target.includes("generativelanguage.googleapis.com")) return response({
+        candidates: [{ content: { parts: [{ text: noisyEnvelope }] } }]
+      });
+      throw new Error("Unexpected provider in Gemini delimiter-noise regression: " + target);
+    };
+    const responseWithDelimiterNoise = mockResponse();
+    await directScenesHandler({ method: "POST", body: { topic: "Sobre JSON Gemini", script: "Cuatro escenas completas.", story, retention_map: [] } }, responseWithDelimiterNoise);
+    assert.equal(responseWithDelimiterNoise.statusCode, 200, JSON.stringify(responseWithDelimiterNoise.body));
+    assert.equal(responseWithDelimiterNoise.body.fallback_mode, false);
+    assert.equal(responseWithDelimiterNoise.body.shot_count, shots.length);
+    assert.deepEqual([...new Set(responseWithDelimiterNoise.body.shots.map(shot => shot.scene_index))], [0, 1, 2, 3]);
+  }
+
   // Gemini must repair a valid JSON plan when every conceptual scene reuses the same subject geometry.
   {
     const story = makeValidPlan().story;
