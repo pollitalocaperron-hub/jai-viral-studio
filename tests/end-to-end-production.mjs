@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import inspectVisualHandler from "../api/inspect-visual.js";
+import directScenesHandler from "../api/direct-scenes.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const TEST_VISUAL_ASSETS = [
@@ -192,6 +193,13 @@ const server = http.createServer((req, res) => {
     }
     if (req.url === "/api/direct-scenes") {
       counters.directScenes++;
+      if (realScenePlan && Array.isArray(body.repair_feedback) && body.repair_feedback.length) {
+        const repairResponse = apiResponse();
+        await directScenesHandler({ method: "POST", headers: {}, body }, repairResponse);
+        res.statusCode = repairResponse.statusCode;
+        res.end(JSON.stringify(repairResponse.body || { error: "El director real no devolvió respuesta de reparación." }));
+        return;
+      }
       if (realScenePlan) {
         assert.match(String(realScenePlan.provider||""), /^(Groq|Gemini)/, "The MP4 integration must use an actual AI-generated scene plan.");
         assert.equal(realScenePlan.fallback_mode, false);
@@ -259,6 +267,15 @@ const server = http.createServer((req, res) => {
       counters.inspect++;
       const images = Array.isArray(body.images) ? body.images : [];
       counters.inspectedImages += images.length;
+      if (realScenePlan) {
+        // Real AI plans must be audited by the actual Gemini Vision handler against
+        // the rasterized frame payloads. A JSON-valid plan is never sufficient for success.
+        const inspectionResponse = apiResponse();
+        await inspectVisualHandler({ method: "POST", headers: {}, body }, inspectionResponse);
+        res.statusCode = inspectionResponse.statusCode;
+        res.end(JSON.stringify(inspectionResponse.body || { error: "Gemini Vision no devolvió resultados." }));
+        return;
+      }
       res.end(JSON.stringify({ inspection_mode: "simulated", results: images.map((_, scene_index) => ({
         scene_index, status: "pass", score: 96,
         reason: "Resultado sintético de fixture; no analiza píxeles ni acredita calidad artística.",
@@ -477,17 +494,30 @@ try {
   assert.equal(await page.locator("#mediaTracks .media-clip.audio").count(), 1, "Narration must populate the audio track");
 
   await page.locator("#inspectVisuals").click();
-  await page.waitForFunction(() => (document.querySelector("#visualAuditStatus")?.textContent || "").includes("PRUEBA DE INSPECCIÓN SIMULADA"), null, { timeout: 20000 });
   const expectedInspectionBatches=Math.ceil((realScenePlan?.shots?.length ?? 8)/4);
-  assert.equal(counters.inspect, expectedInspectionBatches, "Every directed shot must be inspected in batches of at most four, matching the inspector API limit");
-  assert.equal(counters.inspectedImages, realScenePlan ? realScenePlan.shots.length : 8, "Every directed shot must be independently inspected before export");
-  assert.match(await page.locator("#visualAuditStatus").innerText(), /PRUEBA DE INSPECCIÓN SIMULADA.*no acredita calidad artística real/i, "Fixture inspection must be visibly distinguished from real visual quality approval");
-  assert.equal(await page.locator("#renderVideo").isEnabled(), false, "A simulated inspection must never unlock final export");
-  assert.equal(await page.locator("#downloadVideo").isVisible(), false, "The download link appears only after render and technical QC complete");
-  const manualApprovals=page.locator("#visualScenes .visual-card button:enabled");
-  while(await manualApprovals.count()) await manualApprovals.first().click();
-  assert.equal(await page.locator("#renderVideo").isEnabled(), true, "Explicit per-shot manual review must unlock the export gate after simulated inspection");
-  assert.match(await page.locator("#renderStatus").innerText(), /Control de calidad aprobado|puede exportarse/i, "The UI confirms the manually reviewed 2D render is ready");
+  if (realScenePlan) {
+    await page.waitForFunction(() => {
+      const status = document.querySelector("#visualAuditStatus")?.textContent || "";
+      return /Gemini Vision aprobó todas|Gemini Vision dejó|No se pudo completar el ciclo de inspección|Gemini alcanzó su límite gratuito/.test(status);
+    }, null, { timeout: 240000 });
+    const visualAuditText = await page.locator("#visualAuditStatus").innerText();
+    assert.ok(counters.inspect >= expectedInspectionBatches, "Every real AI-directed shot must reach the live Gemini Vision endpoint");
+    assert.ok(counters.inspectedImages >= realScenePlan.shots.length, "Gemini Vision must receive every real AI-directed frame, including re-inspections after repair");
+    assert.match(visualAuditText, /Gemini Vision aprobó todas las \d+ tomas/, "A real AI scene plan is successful only after Gemini Vision approves every rendered shot; JSON validity or manual approval cannot substitute");
+    assert.equal(await page.locator("#renderVideo").isEnabled(), true, "Only a complete real Gemini Vision pass may unlock MP4 export for a real AI plan");
+    assert.equal(await page.locator("#downloadVideo").isVisible(), false, "The download link appears only after render and technical QC complete");
+  } else {
+    await page.waitForFunction(() => (document.querySelector("#visualAuditStatus")?.textContent || "").includes("PRUEBA DE INSPECCIÓN SIMULADA"), null, { timeout: 20000 });
+    assert.equal(counters.inspect, expectedInspectionBatches, "Every directed shot must be inspected in batches of at most four, matching the inspector API limit");
+    assert.equal(counters.inspectedImages, 8, "Every fixture shot must be independently inspected before export");
+    assert.match(await page.locator("#visualAuditStatus").innerText(), /PRUEBA DE INSPECCIÓN SIMULADA.*no acredita calidad artística real/i, "Fixture inspection must be visibly distinguished from real visual quality approval");
+    assert.equal(await page.locator("#renderVideo").isEnabled(), false, "A simulated inspection must never unlock final export");
+    assert.equal(await page.locator("#downloadVideo").isVisible(), false, "The download link appears only after render and technical QC complete");
+    const manualApprovals=page.locator("#visualScenes .visual-card button:enabled");
+    while(await manualApprovals.count()) await manualApprovals.first().click();
+    assert.equal(await page.locator("#renderVideo").isEnabled(), true, "Explicit per-shot manual review must unlock the export gate after simulated inspection");
+    assert.match(await page.locator("#renderStatus").innerText(), /Control de calidad aprobado|puede exportarse/i, "The UI confirms the manually reviewed 2D render is ready");
+  }
 
   // Exercise the real export button; save its generated Blob for independent FFprobe inspection.
   await page.locator("#renderVideo").click();
