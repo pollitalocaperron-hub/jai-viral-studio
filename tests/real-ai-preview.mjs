@@ -194,4 +194,4 @@ if (characterIds.size || (data.character_bible || []).length || (data.reusable_r
 fs.mkdirSync("artifacts", { recursive: true });
 fs.writeFileSync("artifacts/jai-real-scene-plan.json", JSON.stringify(data, null, 2));
 
-console.log("PASS production scene director: " + data.provider + "; " + data.shots.length + " validated vector shots; open scientific strokes and multi-curve particles validated; fallback=false");
+console.log("PASS production scene director: " + data.provider + "; " + data.shots.length + " validated vector shots; open scientific strokes, multi-curve particles and alternating free-provider repairs validated; fallback=false");
