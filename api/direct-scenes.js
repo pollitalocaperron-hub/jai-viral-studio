@@ -1403,7 +1403,7 @@ export default async function handler(req, res) {
   }
   let validationError = parsed ? validateShots(parsed?.shots, story) : "El director no devolvió JSON válido. Metadatos Gemini: " + JSON.stringify(geminiResponseMeta);
   const duplicateCompositionError = /reutilizó la misma composición completa en escenas distintas/i.test(String(validationError || ""));
-  const detailedGeometryError = /La capa .+? de la toma \\d+ necesita una silueta ilustrada funcional y detallada|La capa .+? necesita una silueta ilustrada funcional y detallada|placeholder geométrico|geometría vectorial visible|invade la zona de cabeza\\/cara/i.test(String(validationError || ""));
+  const detailedGeometryError = /La capa .+? de la toma \d+ necesita una silueta ilustrada funcional y detallada|La capa .+? necesita una silueta ilustrada funcional y detallada|placeholder geométrico|geometría vectorial visible|invade la zona de cabeza\/cara/i.test(String(validationError || ""));
   if (parsed && validationError && provider.startsWith("Gemini") && (duplicateCompositionError || detailedGeometryError)) {
     try {
       let targets = [];
@@ -1415,7 +1415,7 @@ export default async function handler(req, res) {
         }));
       } else {
         const allTargets = buildGeometryRepairTargets(parsed.shots);
-        const issueMatch = String(validationError).match(/La capa ([a-zA-Z0-9_-]+) de la toma (\\d+)/i);
+        const issueMatch = String(validationError).match(/La capa ([a-zA-Z0-9_-]+) de la toma (\d+)/i);
         const shotIndex = issueMatch ? Number(issueMatch[2]) - 1 : null;
         const layerId = issueMatch ? issueMatch[1] : null;
         targets = allTargets.map(item => ({
@@ -1434,7 +1434,7 @@ export default async function handler(req, res) {
         "Cada path_d debe ser una ruta SVG completa, detallada, dentro del lienzo 720x1280 y coherente con la descripción, estado y acción de su toma.",
         "Devuelve SOLO un objeto JSON con una propiedad repairs (arreglo). Cada elemento incluye shot_index, shot_id, scene_index y layers; cada capa incluye id y path_d. Incluye exactamente una reparación por cada ID solicitado y ninguna capa adicional.",
         "Objetivos: " + JSON.stringify(targets)
-      ].join("\\n\\n");
+      ].join("\n\n");
       const repairResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
         method: "POST",
         headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
