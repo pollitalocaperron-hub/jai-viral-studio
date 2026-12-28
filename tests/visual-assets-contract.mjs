@@ -80,7 +80,9 @@ assert.match(direct, /const isNonObjectRole = \["environment", "context", "backg
 assert.match(direct, /const articulatedPart = \/hand\|finger\|thumb\|eye\|ear\|nose\|mouth\|small_detail\/i/);
 assert.match(direct, /const minimumVisibleArea = effect \? 0\.00015 : articulatedPart \? 0\.0005 : 0\.001/);
 assert.match(direct, /bounds\.width >= \(articulatedPart \? 10 : 12\).*bounds\.height >= \(articulatedPart \? 10 : 12\)/, "Small articulated parts retain curve/detail checks with a proportionate minimum visible area.");
-assert.match(direct, /Las piezas articuladas de personaje también deben superar el área visible mínima de 0\.001 del lienzo/);
+assert.match(direct, /Las piezas articuladas de personaje también deben superar el área visible mínima/);
+assert.match(direct, /Visibilidad obligatoria: toda capa no-effect/);
+assert.match(direct, /área >=0\.2% del lienzo/);
 
 assert.match(renderer, /minLength=effect\?20:60/);
 assert.match(renderer, /distinctSceneGeometry/);
