@@ -719,6 +719,51 @@ try {
       assert.equal(repaired.body.shots[0].layers.find(layer => layer.id === "prop").path_d, repairedPath, "Only the later duplicate prop path must be replaced.");
     }
 
+    // Small environment roots must be selected for repair because the validator applies a visibility floor to every role.
+    {
+      const story = makeValidPlan().story;
+      const shots = makeValidDirectorShots(story);
+      const firstShot = shots[0];
+      const roots = firstShot.layers.find(layer => layer.id === "context");
+      assert.ok(roots, "The fixture must include an environment/context layer.");
+      roots.id = "roots";
+      roots.role = "environment";
+      roots.description = "Sistema de raíces visible debajo de la planta";
+      roots.path_d = "M340,1200 C350,1220 370,1220 380,1200 Z";
+      const repairedPath = "M 220 1050 C 240 990 290 970 320 1010 C 350 970 400 990 420 1050 C 440 1110 390 1170 320 1150 C 250 1170 200 1110 220 1050 Z";
+      const calls = [];
+      globalThis.fetch = async (url, options = {}) => {
+        const target = String(url);
+        calls.push(target);
+        if (target.includes("api.groq.com")) {
+          return response({ choices: [{ message: { content: JSON.stringify({ shots }) }, finish_reason: "stop" }] });
+        }
+        if (target.includes("generativelanguage.googleapis.com")) {
+          const prompt = JSON.parse(options.body || "{}").contents?.[0]?.parts?.[0]?.text || "";
+          assert.match(prompt, /Visibilidad obligatoria/);
+          assert.match(prompt, /raíces/);
+          assert.match(prompt, /"id":"roots"/);
+          return response({ candidates: [{
+            finishReason: "STOP",
+            content: { parts: [{ text: JSON.stringify({ repairs: [{
+              shot_index: 0, shot_id: firstShot.shot_id, scene_index: firstShot.scene_index,
+              layers: [{ id: "roots", path_d: repairedPath }]
+            }] }) }] }
+          }] });
+        }
+        throw new Error("Unexpected provider in undersized environment vector repair regression: " + target);
+      };
+      const repaired = mockResponse();
+      await directScenesHandler({ method: "POST", body: {
+        topic: "Fotosíntesis y sistema de raíces", script: "La planta absorbe agua por sus raíces.", story, retention_map: []
+      } }, repaired);
+      assert.equal(repaired.statusCode, 200, JSON.stringify(repaired.body));
+      assert.match(repaired.body.provider, /reparación geométrica del plan Groq/i);
+      assert.equal(repaired.body.fallback_mode, false);
+      assert.equal(calls.length, 2, "A tiny environment path must receive one targeted Gemini repair.");
+      assert.equal(repaired.body.shots[0].layers.find(layer => layer.id === "roots").path_d, repairedPath);
+    }
+
     // A non-quota Groq outage must route to Gemini and accept a complete, validated real-format shot payload.
     {
       const providerCalls = [];
