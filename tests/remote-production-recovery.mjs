@@ -13,7 +13,7 @@ const remote = new Map(), artifacts = new Map();
 const fetchImpl = async (url, init = {}) => {
   if (String(url).endsWith("/api/productions/trigger")) {
     const payload = JSON.parse(init.body);
-    assert.match(init.headers.Authorization, /^Bearer [a-f0-9]{64}$/);
+    assert.match(init.headers.Authorization, /^Bearer [A-Za-z0-9_-]{64}$/);
     assert.ok(payload.productionId && payload.topic);
     return Response.json({ accepted: true, productionId: payload.productionId, topic: payload.topic }, { status: 202 });
   }
@@ -23,7 +23,7 @@ const fetchImpl = async (url, init = {}) => {
   assert.ok(match);
   const [, id, resource, query] = match;
   const auth = init.headers.Authorization;
-  assert.match(auth, /^Bearer [a-f0-9]{64}$/);
+  assert.match(auth, /^Bearer [A-Za-z0-9_-]{64}$/);
   if (resource === "checkpoint") {
     if (init.method === "GET") {
       const record = remote.get(id);
@@ -112,4 +112,24 @@ assert.ok(activation.productionId);
 assert.equal(remote.get(activation.productionId).checkpoint.status, "pending", "Runner dispatch must create a resumable remote checkpoint first.");
 assert.ok(remote.get(activation.productionId).checkpoint.projectSnapshot.remoteMedia.audio, "Runner activation must upload the current narration before dispatch.");
 assert.ok(remote.get(activation.productionId).checkpoint.projectSnapshot.images[0].remoteMedia, "Runner activation must upload current images before dispatch.");
+const runnerIdentity = { id: "jai_runner_resume_12345678", token: "a".repeat(31) + "-_" + "b".repeat(31) };
+const runnerTopic = "Autonomous runner resume";
+const runnerStorageRecords = new Map([[
+  "jai.remote-production.v1:" + runnerTopic,
+  JSON.stringify(runnerIdentity)
+]]);
+const runnerStorage = {
+  getItem(key) { return runnerStorageRecords.get(key) || null; },
+  setItem(key, value) { runnerStorageRecords.set(key, value); }
+};
+const runnerCheckpoint = { status: "pending", context: { topic: runnerTopic }, completed: [], outputs: {}, attempts: {} };
+remote.set(runnerIdentity.id, { checkpoint: runnerCheckpoint, stages: [] });
+const runnerRecovery = createRemoteProductionRecovery({
+  baseUrl: "https://worker.example.workers.dev/",
+  storage: runnerStorage, fetchImpl, cryptoImpl: fakeCrypto
+});
+assert.deepEqual(await runnerRecovery.load(runnerTopic), runnerCheckpoint,
+  "The autonomous runner must reuse its URL-safe callback credential and original production identity.");
+assert.deepEqual(JSON.parse(runnerStorageRecords.get("jai.remote-production.v1:" + runnerTopic)), runnerIdentity,
+  "A valid URL-safe runner credential must not be silently replaced with a browser-generated identity.");
 console.log("Remote production recovery and chunked media contract: PASS");
