@@ -997,8 +997,11 @@ export default async function handler(req, res) {
         const rootCandidate = raw.slice(rootStart, rootEnd);
         const recognizedPrefix = !prefix || prefix === "JSON response:";
         const recognizedSuffix = !suffix || (rootCandidate.startsWith("[") && suffix === "}") || suffix === "End of response.";
-        if (recognizedPrefix && recognizedSuffix) candidates.push(rootCandidate);
-        else parseDiagnostics.push({ kind: "json-root-trailing-content", prefix_preview: prefix.slice(0, 80), suffix_length: suffix.length, suffix_preview: suffix.slice(0, 100) });
+        if (recognizedPrefix && recognizedSuffix) {
+          candidates.push(rootCandidate);
+          const repairedRoot = rootCandidate.replace(/("from_transform"\\s*:\\s*\\[[^\\]]+\\])\\s*,\\s*(\\[[^\\]]+\\])/g, '$1,"to_transform":$2');
+          if (repairedRoot !== rootCandidate) candidates.push(repairedRoot);
+        } else parseDiagnostics.push({ kind: "json-root-trailing-content", prefix_preview: prefix.slice(0, 80), suffix_length: suffix.length, suffix_preview: suffix.slice(0, 100) });
       }
     }
     for (const candidate of [...candidates, ...candidates.map(item => item.replace(/(^|[,{]\\s*)_comment"/gm, '$1"_comment"')).filter((item, index) => item !== candidates[index])]) {
