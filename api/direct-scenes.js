@@ -252,7 +252,8 @@ function normalizeSubjectRoleCardinality(shots) {
     const characterTorso = layers.find(layer =>
       clean(layer?.character_id, 80) && String(layer?.part_id || "").toLowerCase().replace(/[ -]+/g, "_") === "torso"
     );
-    let keep = characterTorso && candidates.includes(characterTorso) ? characterTorso : null;
+    if (characterTorso && !candidates.includes(characterTorso)) candidates.unshift(characterTorso);
+    let keep = characterTorso || null;
     if (!keep && candidates.length) {
       const subjectTokens = tokenize(shot?.subject);
       const score = layer => {
