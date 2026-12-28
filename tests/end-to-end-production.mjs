@@ -481,7 +481,7 @@ try {
   const expectedInspectionBatches=Math.ceil((realScenePlan?.shots?.length ?? 8)/4);
   assert.equal(counters.inspect, expectedInspectionBatches, "Every directed shot must be inspected in batches of at most four, matching the inspector API limit");
   assert.equal(counters.inspectedImages, realScenePlan ? realScenePlan.shots.length : 8, "Every directed shot must be independently inspected before export");
-  assert.match(await page.locator("#visualAuditStatus").innerText(), /PRUEBA SIMULADA.*no acredita calidad artística real/i, "Fixture inspection must be visibly distinguished from real visual quality approval");
+  assert.match(await page.locator("#visualAuditStatus").innerText(), /PRUEBA DE INSPECCIÓN SIMULADA.*no acredita calidad artística real/i, "Fixture inspection must be visibly distinguished from real visual quality approval");
   assert.equal(await page.locator("#renderVideo").isEnabled(), false, "A simulated inspection must never unlock final export");
   assert.equal(await page.locator("#downloadVideo").isVisible(), false, "The download link appears only after render and technical QC complete");
   const manualApprovals=page.locator("#visualScenes .visual-card button:enabled");
