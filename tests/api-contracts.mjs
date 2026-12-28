@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import generateHandler from "../api/generate.js";
 import narrateHandler from "../api/narrate.js";
 import inspectVisualHandler from "../api/inspect-visual.js";
-import directScenesHandler, { buildGeometryRepairTargets } from "../api/direct-scenes.js";
+import directScenesHandler, { buildGeometryRepairTargets, isFineLineDetailLayer, isValidFineLineDetail } from "../api/direct-scenes.js";
 import { resolveLayerMotionChain, resolveMotionTransform, resolvePartParentsFromRigs } from "../jai-2d-motion-engine.js";
 import { resolveVisualStyleProfile } from "../api/visual-style-profiles.js";
 
@@ -952,6 +952,8 @@ try {
 
       vein.path_d = "M 350 220 C 355 400 365 600 370 880";
       vein.fill = "none";
+      assert.equal(isFineLineDetailLayer(vein), true, "The semantic line classifier must recognize Spanish scientific vein details.");
+      assert.equal(isValidFineLineDetail(vein), true, "An open, unfilled, stroked scientific vein must satisfy the fine-line contract.");
       const validTargets = buildGeometryRepairTargets(shots);
       const validLineTarget = validTargets.find(item => item.shot_index === 0)?.layers.find(layer => layer.id === "vein_1");
       assert.equal(Boolean(validLineTarget), false,
