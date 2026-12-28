@@ -967,6 +967,14 @@ try {
       const semanticIngredientTargets = buildGeometryRepairTargets(shots);
       assert.ok(semanticIngredientTargets.find(item => item.shot_index === 0)?.layers.some(layer => layer.id === "glucose_product"),
         "A small glucose molecule must be selected for repair even when the provider mislabeled its role as detail.");
+
+      vein.id = "sugar_particle";
+      vein.description = "Partícula de azúcar esencial";
+      vein.role = "effect";
+      vein.path_d = "M 40 300 C 45 290 55 290 60 300 C 65 310 55 320 50 325 C 45 320 35 310 40 300 Z";
+      const semanticEffectTargets = buildGeometryRepairTargets(shots);
+      assert.ok(semanticEffectTargets.find(item => item.shot_index === 0)?.layers.some(layer => layer.id === "sugar_particle"),
+        "A semantic ingredient must keep the ingredient size threshold even when its provider role is effect.");
     }
 
     // Geometry repair may change only the vector paint contract; semantic and animation metadata must survive.
