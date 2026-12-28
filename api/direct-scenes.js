@@ -1553,7 +1553,7 @@ export default async function handler(req, res) {
   if (parsed && !reusableShotPlan) normalizeProviderCharacterRigs(parsed.shots);
   let validationError = parsed ? validateShots(parsed?.shots, story) : "El director no devolvió JSON válido. Metadatos Gemini: " + JSON.stringify(geminiResponseMeta);
   let characterRigRepairApplied = false;
-  const incompleteRigMatch = String(validationError || "").match(/El personaje de la toma (\\d+) está incompleto: requiere cabeza, torso y al menos un brazo\\/mano/i);
+  const incompleteRigMatch = String(validationError || "").match(/El personaje de la toma (\d+) está incompleto: requiere cabeza, torso y al menos un brazo\/mano/i);
   if (parsed && incompleteRigMatch && !visualRepairMode && provider.startsWith("Gemini")) {
     const targetShot = parsed.shots[Number(incompleteRigMatch[1]) - 1];
     if (targetShot) {
