@@ -1535,7 +1535,9 @@ export default async function handler(req, res) {
       }))
     }));
     return res.status(502).json({ error: validationError + diagnostics, diagnosticCode: "SCENE_DIRECTOR_INVALID_SHOTS", sceneDiagnostics,
-      provider, providerFailures: [groqFailure, geminiFailure].filter(Boolean), groqResponseMeta, geminiResponseMeta, directorOutputSummary, validationError: providerValidationError, fallbackReason });
+      provider, providerFailures: [groqFailure, geminiFailure].filter(Boolean), groqResponseMeta, geminiResponseMeta, directorOutputSummary, parseDiagnostics,
+      outputLength: String(output || "").length, outputPreview: String(output || "").slice(0, 1200), outputTail: String(output || "").slice(-600),
+      validationError: providerValidationError, fallbackReason });
   }
   const normalized = shots.map((shot, index) => ({
     ...shot, shot_id: clean(shot.shot_id, 80) || "shot-" + String(index + 1).padStart(2, "0"), style_profile_id: styleProfile.id,
