@@ -487,6 +487,45 @@ function mergeGeometryRepairPaths(shots, repair) {
   }
   return updated;
 }
+function buildDuplicateSceneGeometryRepairTargets(shots) {
+  const representatives = new Map();
+  for (let shotIndex = 0; shotIndex < (Array.isArray(shots) ? shots.length : 0); shotIndex++) {
+    const shot = shots[shotIndex], sceneIndex = Number(shot?.scene_index);
+    if (Number.isInteger(sceneIndex) && !representatives.has(sceneIndex)) representatives.set(sceneIndex, { shot, shotIndex });
+  }
+  const signatures = new Map();
+  for (const [sceneIndex, entry] of representatives) {
+    const layers = (entry.shot.layers || []).filter(layer =>
+      ["subject", "main_subject", "primary_subject", "detail", "prop", "object", "tool", "ingredient", "appliance", "appliance_component", "effect", "evidence"]
+        .includes(String(layer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_")));
+    const signature = layers.map(layer => String(layer.path_d || "").replace(/\\s+/g, " ").trim()).sort().join("|");
+    if (!signatures.has(signature)) signatures.set(signature, []);
+    signatures.get(signature).push(sceneIndex);
+  }
+  const targets = [];
+  for (const scenes of signatures.values()) {
+    if (scenes.length < 2) continue;
+    // Keep the first scene as the visual reference; repair only repeated later states.
+    for (const sceneIndex of scenes.slice(1)) {
+      const entry = representatives.get(sceneIndex);
+      const layers = (entry?.shot.layers || []).filter(layer =>
+        ["detail", "prop", "object", "tool", "ingredient", "appliance", "appliance_component", "effect", "evidence", "subject", "main_subject", "primary_subject"]
+          .includes(String(layer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_")));
+      const target = layers.find(layer => !["subject", "main_subject", "primary_subject"].includes(String(layer.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_"))) || layers[0];
+      if (!entry || !target) continue;
+      targets.push({
+        shot_index: entry.shotIndex,
+        shot_id: String(entry.shot.shot_id || ""),
+        scene_index: sceneIndex,
+        subject: clean(entry.shot.subject, 160),
+        state: clean(entry.shot.visual_state, 180),
+        action: clean(entry.shot.visual_action, 180),
+        layer: { id: String(target.id), role: clean(target.role, 60), description: clean(target.description, 180), current_path: String(target.path_d || "").slice(0, 1200) }
+      });
+    }
+  }
+  return targets;
+}
 function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) {
   if (!Array.isArray(shots) || shots.length < story.length || shots.length > story.length * 5) {
     return "El director debe entregar al menos una toma visual por cada escena conceptual; llegaron " + (Array.isArray(shots) ? shots.length : "un formato inválido") + ".";
@@ -1336,6 +1375,43 @@ export default async function handler(req, res) {
     applyMinimumVisibleActionMotion(parsed.shots);
   }
   let validationError = parsed ? validateShots(parsed?.shots, story) : "El director no devolvió JSON válido. Metadatos Gemini: " + JSON.stringify(geminiResponseMeta);
+  if (parsed && validationError && provider.startsWith("Gemini") && /reutilizó la misma composición completa en escenas distintas/i.test(validationError)) {
+    try {
+      const targets = buildDuplicateSceneGeometryRepairTargets(parsed.shots);
+      if (!targets.length) throw new Error("No se identificaron capas semánticas concretas para reparar las escenas duplicadas.");
+      const expected = targets.map(item => Number(item.shot_index) + ":" + String(item.layer.id));
+      const repairPrompt = [
+        "Eres un director de arte vectorial 2D. La validación detectó que varias escenas consecutivas reutilizan exactamente la misma geometría para representar estados físicos diferentes.",
+        "Repara únicamente las capas indicadas. Conserva identidad del sujeto, encuadre, paleta, personaje, anatomía, tiempos, IDs y todas las demás capas. Cambia la silueta o los detalles internos de path_d para que el estado físico solicitado sea visualmente distinto y reconocible.",
+        "No añadas texto, no sustituyas el sujeto por otro objeto y no uses una variación cosmética mínima. Representa el cambio de estado con geometría funcional y específica.",
+        "Devuelve SOLO JSON: {\\"repairs\\":[{\\"shot_index\\":0,\\"shot_id\\":\\"id exacto\\",\\"scene_index\\":0,\\"layers\\":[{\\"id\\":\\"id exacto\\",\\"path_d\\":\\"ruta SVG completa\\\"}]}]}. Incluye exactamente una reparación por cada objetivo y ninguna capa adicional.",
+        "Objetivos: " + JSON.stringify(targets)
+      ].join("\\n\\n");
+      const repairResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
+        method: "POST",
+        headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: repairPrompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.1, maxOutputTokens: 2600 } }),
+        signal: AbortSignal.timeout(24000)
+      });
+      const repairRaw = await repairResponse.text();
+      const repairData = parseProviderPayload(repairRaw, repairResponse, "Gemini geometry repair");
+      const repairText = repairData?.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "";
+      const repair = parseGeometryRepairOutput(repairText);
+      const returned = (repair?.repairs || []).flatMap(item => (item.layers || []).map(layer => Number(item.shot_index) + ":" + String(layer.id || "")));
+      if (returned.length !== expected.length || new Set(returned).size !== expected.length || expected.some(key => !returned.includes(key))) {
+        throw new Error("Gemini no devolvió exactamente las capas requeridas para diferenciar las escenas.");
+      }
+      const updated = mergeGeometryRepairPaths(parsed.shots, repair);
+      if (updated !== expected.length) throw new Error("La reparación geométrica aplicó " + updated + "/" + expected.length + " capas.");
+      validationError = validateShots(parsed.shots, story);
+      if (validationError) throw new Error("La geometría reparada no superó la validación completa: " + validationError);
+      provider = "Gemini 3.5 Flash-Lite (reparación de geometría entre escenas)";
+      console.info("[JAI][Scene Director] Gemini reparó geometría repetida entre escenas:", JSON.stringify({ repairedLayers: updated, scenes: targets.map(item => item.scene_index) }));
+    } catch (repairError) {
+      validationError = "La geometría repetida entre escenas no pudo repararse sin relajar la validación: " + String(repairError?.message || repairError).slice(0, 420);
+      console.error("[JAI][Scene Director] Falló la reparación de geometría entre escenas:", String(repairError?.message || repairError).slice(0, 500));
+    }
+  }
   let providerValidationError = validationError;
   let failClosedValidation = false;
   // Strict structured output fixes the cross-layer target contract before application validation.
