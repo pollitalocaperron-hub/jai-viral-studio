@@ -1072,6 +1072,7 @@ export default async function handler(req, res) {
   if (req.method !== "POST") { res.setHeader("Allow", "POST"); return res.status(405).json({ error: "Método no permitido." }); }
   const { topic, script, story, retention_map = [], style_profile_id = "", shot_plan = null, previous_shots = null, repair_feedback = [] } = req.body || {};
   const visualRepairMode = Array.isArray(repair_feedback) && repair_feedback.length > 0;
+  const requireRealAI = req.body?.require_real_ai === true || req.body?.requireRealAI === true;
   if (visualRepairMode) {
     if (!Array.isArray(previous_shots) || previous_shots.length < 4 || previous_shots.length > 8) {
       return res.status(400).json({ error: "La reparación visual requiere el plan anterior completo (4–8 tomas).", diagnosticCode: "VISUAL_REPAIR_PLAN_REQUIRED" });
@@ -1275,6 +1276,15 @@ export default async function handler(req, res) {
       diagnosticCode: quotaExhausted ? "VISUAL_REPAIR_QUOTA_EXHAUSTED" : "VISUAL_REPAIR_PROVIDER_UNAVAILABLE",
       retryAfterSeconds: Math.max(Number(geminiFailure?.retryAfterSeconds) || 0, Number(groqFailure?.retryAfterSeconds) || 0) || null,
       checkpointPreserved: true, repair_mode: true,
+      providerFailures: [groqFailure, geminiFailure].filter(Boolean)
+    });
+  }
+  if (!output && requireRealAI) {
+    const quotaExhausted = [groqFailure, geminiFailure].some(item => Number(item?.status) === 429);
+    return res.status(quotaExhausted ? 429 : 503).json({
+      error: "Los proveedores gratuitos de IA no están disponibles. El modo de producción real no sustituirá la dirección por geometría local.",
+      diagnosticCode: quotaExhausted ? "FREE_PROVIDER_QUOTA_EXHAUSTED" : "REAL_AI_PROVIDER_UNAVAILABLE",
+      checkpointPreserved: true,
       providerFailures: [groqFailure, geminiFailure].filter(Boolean)
     });
   }
