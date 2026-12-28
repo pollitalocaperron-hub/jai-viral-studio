@@ -1090,7 +1090,7 @@ try {
       calls++;
       const request = JSON.parse(options.body);
       assert.equal(request.response_format.type, "json_object");
-      assert.ok(request.messages[1].content.includes("una o dos tomas visuales por escena"));
+      assert.ok(request.messages[1].content.includes("exactamente una toma visual por escena"));
       assert.ok(request.messages[1].content.includes("exactamente seis capas independientes") && request.messages[1].content.includes("m contiene dos o tres pasos"));
       assert.ok(request.messages[1].content.includes("No devuelvas character_rig global"));
       assert.ok(request.max_completion_tokens <= 10000, "Groq request stays within the free TPM budget.");
