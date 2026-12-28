@@ -9,52 +9,52 @@ function apiResponse() {
     end() { return this; }
   };
 }
-const topic = "Cómo preparar una hamburguesa jugosa en sartén";
-const narration = "El chef prepara la cocina y coloca la carne sobre la tabla. Sazona la carne y la lleva a una sartén caliente. La voltea cuando aparece una costra dorada y añade queso para que se derrita. Finalmente monta la hamburguesa con pan, vegetales y la presenta lista para comer.";
+const topic = "Cómo ocurre la fotosíntesis dentro de una hoja";
+const narration = "La fotosíntesis comienza cuando la hoja capta la energía de la luz solar. El agua absorbida por las raíces llega a las células de la hoja mientras el dióxido de carbono entra por pequeños poros. Dentro de los cloroplastos, la clorofila transforma la energía luminosa y permite convertir agua y dióxido de carbono en glucosa. Como resultado, la planta almacena energía química y libera oxígeno al ambiente.";
 const story = [
   {
     "time": "00:00–00:09",
-    "objective": "Presentar al mismo chef y preparar los ingredientes",
-    "teaching_point": "El chef organiza ingredientes y utensilios",
-    "visual_proof": "Chef, tabla, carne y cocina reconocibles",
-    "visual_subject": "Chef cartoon preparando carne",
-    "visual_state": "Ingredientes y utensilios listos",
-    "visual_action": "El chef toma la carne y la coloca sobre la tabla",
-    "visual_composition": "Plano vertical medio de cocina",
-    "continuity_anchor": "Mismo chef con gorro blanco, chaqueta crema y pañuelo rojo"
+    "objective": "Mostrar cómo la hoja capta energía luminosa",
+    "teaching_point": "La clorofila absorbe energía de la luz solar",
+    "visual_proof": "Rayos de luz alcanzan una hoja verde y sus cloroplastos",
+    "visual_subject": "Hoja verde con estructura celular visible",
+    "visual_state": "La luz incide sobre la superficie de la hoja",
+    "visual_action": "Los rayos solares llegan a la hoja y la energía se dirige hacia los cloroplastos",
+    "visual_composition": "Diagrama botánico vertical con hoja protagonista y acercamiento celular",
+    "continuity_anchor": "Mantener la misma hoja, paleta verde y estilo de ilustración científica"
   },
   {
     "time": "00:09–00:18",
-    "objective": "Sazonar la carne y calentar la sartén",
-    "teaching_point": "La carne se sazona antes de cocinar",
-    "visual_proof": "La mano del chef añade especias a la carne",
-    "visual_subject": "Chef sazonando una hamburguesa",
-    "visual_state": "Carne cruda con especias",
-    "visual_action": "El chef espolvorea especias y acerca la sartén",
-    "visual_composition": "Plano medio con detalle de manos",
-    "continuity_anchor": "Mismo rostro, gorro, chaqueta, pañuelo, cocina y tabla"
+    "objective": "Explicar la entrada de agua y dióxido de carbono",
+    "teaching_point": "El agua llega desde las raíces y el CO2 entra por los estomas",
+    "visual_proof": "Flechas muestran agua ascendiendo y moléculas de CO2 entrando en la hoja",
+    "visual_subject": "Hoja, raíces, vasos conductores y moléculas de agua y CO2",
+    "visual_state": "Los reactivos se desplazan hacia el tejido fotosintético",
+    "visual_action": "El agua asciende por los vasos y las moléculas de CO2 atraviesan los estomas",
+    "visual_composition": "Corte transversal de hoja con rutas moleculares claramente separadas",
+    "continuity_anchor": "Conservar la misma hoja y representar H2O y CO2 con símbolos consistentes"
   },
   {
     "time": "00:18–00:27",
-    "objective": "Cocinar y voltear la carne para dorarla",
-    "teaching_point": "El calor forma una costra dorada",
-    "visual_proof": "La espátula voltea la carne en la sartén",
-    "visual_subject": "Chef cocinando carne en sartén",
-    "visual_state": "Carne dorada sobre superficie caliente",
-    "visual_action": "El chef desliza la espátula y voltea la carne",
-    "visual_composition": "Detalle dinámico de sartén y chef",
-    "continuity_anchor": "Conservar el mismo chef y la misma sartén con la carne en progreso"
+    "objective": "Mostrar la transformación energética dentro del cloroplasto",
+    "teaching_point": "La clorofila capta luz y el cloroplasto produce azúcares",
+    "visual_proof": "Cloroplasto ampliado con tilacoides, luz y moléculas en transformación",
+    "visual_subject": "Cloroplasto verde con membranas internas reconocibles",
+    "visual_state": "La energía luminosa impulsa las reacciones fotosintéticas",
+    "visual_action": "La luz activa los tilacoides y las moléculas se reorganizan para formar glucosa",
+    "visual_composition": "Diagrama científico ampliado del interior del cloroplasto",
+    "continuity_anchor": "Mantener la estructura del cloroplasto y conectar visualmente con la hoja anterior"
   },
   {
     "time": "00:27–00:36",
-    "objective": "Añadir queso y presentar la hamburguesa terminada",
-    "teaching_point": "El queso se derrite y se monta el pan",
-    "visual_proof": "Queso fundido y hamburguesa completa",
-    "visual_subject": "Chef montando hamburguesa terminada",
-    "visual_state": "Hamburguesa caliente lista para servir",
-    "visual_action": "El chef coloca queso, monta el pan y presenta el plato",
-    "visual_composition": "Plano final vertical de presentación",
-    "continuity_anchor": "Mismo chef, vestuario, cocina y utensilios; resultado coherente con la carne cocinada"
+    "objective": "Presentar los productos de la fotosíntesis",
+    "teaching_point": "La planta almacena glucosa y libera oxígeno",
+    "visual_proof": "Molécula de glucosa queda en la hoja y moléculas de oxígeno salen al aire",
+    "visual_subject": "Hoja con glucosa y moléculas de oxígeno identificadas",
+    "visual_state": "La energía queda almacenada y el oxígeno se libera",
+    "visual_action": "La glucosa se desplaza hacia el tejido vegetal y el oxígeno sale por los estomas",
+    "visual_composition": "Plano final de hoja con flechas de salida y resumen visual de reactivos y productos",
+    "continuity_anchor": "Conservar hoja, colores, etiquetas y coherencia con el proceso explicado"
   }
 ]
 let responseStatus = 200;
