@@ -587,6 +587,14 @@ try {
       const probe = spawnSync("ffprobe", ["-v", "error", "-show_entries", "format=format_name,duration:stream=codec_type,codec_name,width,height,sample_rate,channels", "-of", "json", rejectedPath], { encoding: "utf8" });
       diagnostic.rejectedBlob = { mime: rejected.mime, size: rejected.size, ffprobeStatus: probe.status, ffprobeStdout: probe.stdout || "", ffprobeStderr: probe.stderr || "", ffprobeError: probe.error?.message || null };
     }
+    if (realScenePlan && diagnostic.mp4Inspection?.visualAudit) {
+      const visualReport = diagnostic.mp4Inspection.visualAudit;
+      assert.equal(visualReport.media, "final-mp4", "The rejection report must come from the encoded MP4, not only its pre-render preview.");
+      assert.equal(visualReport.shot_count, realScenePlan.shots.length, "Every directed shot must be represented in the final MP4 visual audit.");
+      assert.ok(visualReport.rejected > 0, "A hidden download link after MP4 QC must be backed by actual Gemini Vision visual rejection.");
+      assert.equal(await page.locator("#downloadVideo").isVisible(), false, "A visually rejected encoded MP4 must never be published for download.");
+      fs.writeFileSync(path.join(root, "artifacts", "jai-final-mp4-vision-report.json"), JSON.stringify(visualReport, null, 2));
+    }
     fs.writeFileSync(path.join(root, "artifacts", "jai-browser-diagnostic.json"), JSON.stringify({ diagnostic, errors: errors.slice(-30) }, null, 2));
     throw new Error("Application rejected final MP4; independent FFprobe diagnostics: " + JSON.stringify(diagnostic));
   }
