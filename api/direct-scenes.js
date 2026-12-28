@@ -962,7 +962,9 @@ export default async function handler(req, res) {
   const parseDiagnostics = [];
   const parseDirectorOutput = (value, story) => {
     const raw = String(value || "").trim();
-    const candidates = [raw.replace(/^\\x60\\x60\\x60(?:json)?\\s*/i, "").replace(/\\s*\\x60\\x60\\x60\\s*$/, "").trim()];
+    const cleanedRaw = raw.replace(/^\\x60\\x60\\x60(?:json)?\\s*/i, "").replace(/\\s*\\x60\\x60\\x60\\s*$/, "").trim();
+    const repairedAnimationArrays = cleanedRaw.replace(/("from_transform"\\s*:\\s*\\[[^\\]]+\\])\\s*,\\s*(\\[[^\\]]+\\])/g, '$1,"to_transform":$2');
+    const candidates = [cleanedRaw, repairedAnimationArrays].filter((item, index, list) => list.indexOf(item) === index);
     const objectStart = raw.indexOf("{");
     if (objectStart >= 0) {
       let depth = 0, inString = false, escaped = false;
