@@ -1724,7 +1724,7 @@ export default async function handler(req, res) {
       const requestedShots = repairTargets.map(item => item.shot);
       const repairPrompt = [
         "REPARACIÓN ESTRUCTURAL DIRIGIDA DEL DIRECTOR J.A.I.",
-        "Repara exclusivamente las tomas incluidas abajo. Devuelve solo JSON válido: {\\"shots\\":[...]} con exactamente una toma por cada shot_id solicitado y ninguna toma adicional.",
+        "Repara exclusivamente las tomas incluidas abajo. Devuelve solo JSON válido con una propiedad shots que contenga exactamente una toma por cada shot_id solicitado y ninguna toma adicional.",
         "Cada toma debe contener exactamente seis capas visuales independientes y funcionales. No elimines el sujeto principal, ingredientes/objetos esenciales ni partes anatómicas obligatorias de un personaje completo. Si sobra una capa ambiental/decorativa redundante, puedes sustituirla por la capa funcional que falta; el color de fondo ya está definido en background_color.",
         "Cada animation_steps.target_id debe apuntar a la capa que realmente ejecuta la acción descrita. No asignes una acción de herramienta a la capa de fondo o a una superficie que no se mueve. Usa entre dos y tres acciones sobre capas funcionales distintas.",
         "Conserva exactamente shot_id, scene_index, start_seconds, end_seconds, narration_segment, subtitle, visual_action, visual_state y continuity_anchor. Conserva las capas correctas sin rediseñarlas; corrige solo el número/selección de capas y los destinos de animación defectuosos.",
