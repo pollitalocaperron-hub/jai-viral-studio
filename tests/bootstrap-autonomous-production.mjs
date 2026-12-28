@@ -2,16 +2,17 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
 
-const worker = String(process.env.JAI_REMOTE_WORKER_URL || "").replace(/\\/+$/, "");
+let worker = String(process.env.JAI_REMOTE_WORKER_URL || "");
+while (worker.endsWith("/")) worker = worker.slice(0, -1);
 const topicFile = String(process.env.JAI_PRODUCTION_TOPIC_FILE || "tests/triggers/autonomous-production-runner");
 const token = String(process.env.JAI_RUNNER_CALLBACK_SECRET || "");
 const runId = String(process.env.GITHUB_RUN_ID || "");
 const topic = fs.readFileSync(topicFile, "utf8").trim();
 
-assert.match(worker, /^https:\\/\\//, "A protected HTTPS development Worker URL is required.");
+assert.ok(worker.startsWith("https://"), "A protected HTTPS development Worker URL is required.");
 assert.match(token, /^[A-Za-z0-9_-]{64}$/, "The protected runner capability must contain exactly 64 URL-safe characters.");
 assert.ok(topic.length > 0 && topic.length <= 300, "The autonomous production topic must contain 1-300 characters.");
-assert.match(runId, /^\\d+$/, "A GitHub Actions run ID is required.");
+assert.ok(Number.isSafeInteger(Number(runId)) && Number(runId) > 0, "A GitHub Actions run ID is required.");
 
 const productionId = "jai_auto_" + runId + "_" + crypto.randomBytes(8).toString("hex");
 const checkpoint = {
