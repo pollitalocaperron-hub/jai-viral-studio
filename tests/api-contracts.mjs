@@ -2246,6 +2246,76 @@ try {
     assert.equal(calls.length, 2);
   }
 
+  // Botanical veins and vascular details are open stroked paths, not closed filled silhouettes.
+  {
+    const story = makeValidPlan().story;
+    const shots = makeValidDirectorShots(story).map(shot => ({
+      ...shot,
+      layers: shot.layers.map(layer => layer.id === "detail" ? {
+        ...layer, id: "vein_left", description: "Nervadura foliar fina que recorre la hoja",
+        role: "detail", path_d: "M 280 420 C 300 455 320 490 350 530",
+        fill: "none", stroke: "#285A32", stroke_width: 3
+      } : { ...layer })
+    }));
+    globalThis.fetch = async (url, options = {}) => {
+      assert.ok(String(url).includes("generativelanguage.googleapis.com"));
+      const prompt = JSON.parse(options.body || "{}").contents?.[0]?.parts?.[0]?.text || "";
+      assert.match(prompt, /OBLIGATORIO: cada toma contiene exactamente seis capas/);
+      return response({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify({ shots }) }] } }] });
+    };
+    const accepted = mockResponse();
+    await directScenesHandler({ method: "POST", body: {
+      topic: "Fotosíntesis", script: "La hoja conduce la energía solar.", story, retention_map: [], provider_preference: "gemini"
+    } }, accepted);
+    assert.equal(accepted.statusCode, 200, JSON.stringify(accepted.body));
+    assert.equal(accepted.body.fallback_mode, false);
+    for (const shot of accepted.body.shots) {
+      const vein = shot.layers.find(layer => layer.id === "vein_left");
+      assert.equal(vein.fill, "none");
+      assert.equal(/[Zz]/.test(vein.path_d), false, "A vein must remain an open curve, not a closed wedge.");
+      assert.ok(vein.path_d.length >= 20);
+    }
+  }
+
+  // A closed triangular placeholder for a vein is repaired into an open stroked curve without weakening validation.
+  {
+    const story = makeValidPlan().story;
+    const shots = makeValidDirectorShots(story).map(shot => ({
+      ...shot,
+      layers: shot.layers.map(layer => layer.id === "detail" ? {
+        ...layer, id: "vein_left", description: "Nervadura foliar fina que recorre la hoja",
+        role: "detail", path_d: "M 280 420 Q 315 475 350 530 Z",
+        fill: "#285A32", stroke: "#285A32", stroke_width: 3
+      } : { ...layer })
+    }));
+    const repairedPath = "M 280 420 C 300 455 320 490 350 530";
+    let calls = 0;
+    globalThis.fetch = async (url, options = {}) => {
+      calls++;
+      assert.ok(String(url).includes("generativelanguage.googleapis.com"));
+      if (calls === 1) return response({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify({ shots }) }] } }] });
+      const prompt = JSON.parse(options.body || "{}").contents?.[0]?.parts?.[0]?.text || "";
+      assert.match(prompt, /trazo vectorial abierto/i);
+      assert.match(prompt, /SIN Z/);
+      return response({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify({
+        repairs: [{ shot_index: 0, shot_id: shots[0].shot_id, scene_index: 0, layers: [{
+          id: "vein_left", path_d: repairedPath, fill: "none", stroke: "#285A32", stroke_width: 3
+        }] }]
+      }) }] } }] });
+    };
+    const repaired = mockResponse();
+    await directScenesHandler({ method: "POST", body: {
+      topic: "Fotosíntesis", script: "La hoja conduce la energía solar.", story, retention_map: [], provider_preference: "gemini"
+    } }, repaired);
+    assert.equal(repaired.statusCode, 200, JSON.stringify(repaired.body));
+    assert.equal(calls.length, 2);
+    const vein = repaired.body.shots[0].layers.find(layer => layer.id === "vein_left");
+    assert.equal(vein.path_d, repairedPath);
+    assert.equal(vein.fill, "none");
+    assert.equal(/[Zz]/.test(vein.path_d), false);
+    assert.equal(repaired.body.fallback_mode, false);
+  }
+
   // Particle layers must use the effect geometry contract instead of being rejected as full-size props.
   {
     const story = makeValidPlan().story;
