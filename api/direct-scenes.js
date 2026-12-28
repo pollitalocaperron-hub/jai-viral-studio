@@ -589,7 +589,8 @@ export function buildGeometryRepairTargets(shots) {
       const overlapHeight = bounds ? Math.max(0, Math.min(headBounds.maxY, bounds.maxY) - Math.max(headBounds.minY, bounds.minY)) : 0;
       const faceOverlapHead = Boolean(headBounds && bounds && overlapWidth * overlapHeight / Math.max(1, headBounds.width * headBounds.height) > 0.08);
       const visibleBounds = getVectorPathBounds(layer.path_d);
-      const minimumVisibleArea = role === "effect" ? 0.00015 : 0.001;
+      const minimumVisibleArea = role === "effect" ? 0.00015 : role === "ingredient" ? 0.004 :
+        ["tool", "utensil", "appliance", "appliance_component"].includes(role) ? 0.0025 : 0.001;
       const hasInsufficientVisibleArea = !visibleBounds || visibleBounds.width < 12 ||
         visibleBounds.height < 12 || visibleBounds.areaRatio < minimumVisibleArea;
       const hasUnclearSubjectScale = isMainSubject && visibleBounds &&
@@ -1805,7 +1806,7 @@ export default async function handler(req, res) {
   for (let geometryRepairRound = 0; geometryRepairRound < 12 && parsed && validationError && provider.startsWith("Gemini"); geometryRepairRound++) {
     const duplicateCompositionError = /reutilizó la misma composición completa en escenas distintas/i.test(String(validationError || ""));
     const duplicatePathError = /repite una ruta vectorial/i.test(String(validationError || ""));
-    const detailedGeometryError = /La capa .+? de la toma \d+ necesita una silueta ilustrada funcional y detallada|La capa .+? necesita una silueta ilustrada funcional y detallada|placeholder geométrico|geometría vectorial visible|invade la zona de cabeza\/cara|La tabla de trabajo ([a-zA-Z0-9_-]+) de la toma \d+ debe ser una superficie horizontal amplia y legible|repite una ruta vectorial|no tiene un sujeto principal con tamaño legible|trazo vectorial abierto/i.test(String(validationError || ""));
+    const detailedGeometryError = /La capa .+? de la toma \d+ necesita una silueta ilustrada funcional y detallada|La capa .+? necesita una silueta ilustrada funcional y detallada|placeholder geométrico|geometría vectorial visible|invade la zona de cabeza\/cara|La tabla de trabajo ([a-zA-Z0-9_-]+) de la toma \d+ debe ser una superficie horizontal amplia y legible|repite una ruta vectorial|no tiene un sujeto principal con tamaño legible|trazo vectorial abierto|ingrediente demasiado pequeño|no tiene tamaño funcional legible/i.test(String(validationError || ""));
     if (!(duplicateCompositionError || detailedGeometryError)) break;
     try {
       let targets = [];
@@ -1838,11 +1839,15 @@ export default async function handler(req, res) {
           ? "La tabla de trabajo debe leerse como una tabla de cortar horizontal, ancha y baja: superficie rectangular orgánica de madera con esquinas redondeadas, borde lateral visible, veta y marcas de corte discretas. Su ancho debe ser al menos 1.2 veces su alto y ocupar un área funcional suficiente; no la dibujes vertical ni como bloque alto."
           : /trazo vectorial abierto/i.test(String(validationError || ""))
           ? "La capa objetivo representa una estructura lineal fina (por ejemplo vena foliar, vaso conductor, estoma o membrana). No la dibujes como una silueta cerrada: entrega una curva Bézier ABIERTA, con fill=none, stroke de color visible y stroke_width >= 2. La ruta no debe contener Z; debe tener al menos 20 caracteres, una curva C/Q y una extensión visible mínima de 12x12 px. Conserva su ubicación anatómica y no la conviertas en una mancha ni en un triángulo."
+          : /ingrediente demasiado pequeño/i.test(String(validationError || ""))
+          ? "El objeto objetivo es un ingrediente esencial demasiado pequeño. Redibuja su silueta completa y amplíala alrededor de su centro actual hasta ocupar al menos 0.4% del lienzo 720x1280, idealmente 0.6%-1.5%. Mantén su forma reconocible, textura y relación espacial; no lo conviertas en un punto, círculo genérico ni partícula. Devuelve una ruta cerrada detallada con al menos 90 caracteres y dos curvas C/Q."
           : "Una o más capas son placeholders geométricos. Sustituye cada rectángulo o silueta simple por una forma funcional reconocible, con contorno orgánico, detalles internos y proporciones adecuadas al objeto descrito.",
         "Repara únicamente los IDs enumerados. Conserva todas las demás capas, el encuadre, paleta, personaje, anatomía, tiempos y relaciones espaciales. No uses rectángulos, óvalos básicos ni cambios cosméticos mínimos.",
         "Si el ID solicitado tiene rol subject, main_subject o primary_subject, su caja delimitadora debe ocupar entre 6% y 78% del lienzo 720x1280, preferiblemente 15%-35%; conserva el objeto principal grande y legible, no lo reduzcas a un detalle.",
         /trazo vectorial abierto/i.test(String(validationError || ""))
           ? "Para una vena, nervadura, vaso conductor, estoma, poro o membrana lineal: path_d abierto de al menos 20 caracteres con una curva C/Q, SIN Z; fill=none, stroke hexadecimal visible y stroke_width >=2. Devuelve también fill, stroke y stroke_width. El trazo debe medir al menos 12x12 px, seguir una trayectoria orgánica y no formar una cuña cerrada."
+          : /ingrediente demasiado pequeño/i.test(String(validationError || ""))
+          ? "La silueta cerrada del ingrediente debe tener área >=0.4% del lienzo, al menos 90 caracteres y dos curvas C/Q. Devuelve el contorno orgánico completo con textura y detalles internos, ampliado sin deformar ni cambiar su identidad."
           : "Cada path_d debe tener al menos 90 caracteres, terminar en Z, incluir al menos dos comandos C/Q o seis comandos L/H/V, ocupar un área visible mayor al 0.1% del lienzo y ser coherente con la descripción, estado y acción de su toma. Cada ruta reparada debe ser distinta de todas las otras rutas de su toma. No devuelvas rutas cortas, rectángulos simples ni geometría duplicada.",
         "Devuelve SOLO un objeto JSON con una propiedad repairs (arreglo). Cada elemento incluye shot_index, shot_id, scene_index y layers; cada capa incluye id y path_d. Incluye exactamente una reparación por cada ID solicitado y ninguna capa adicional.",
         "Objetivos: " + JSON.stringify(targets)
