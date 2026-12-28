@@ -671,6 +671,54 @@ try {
       assert.equal(calls.length, 5, "Repeated scene geometry must use one Groq direction request and four bounded Gemini shot-repair batches rather than one oversized repair.");
     }
 
+    // Duplicate paths involving a subject/background role must still target only the later redundant layer.
+    {
+      const story = makeValidPlan().story;
+      const shots = makeValidDirectorShots(story);
+      const firstShot = shots[0];
+      const subject = firstShot.layers.find(layer => layer.id === "subject");
+      const prop = firstShot.layers.find(layer => layer.id === "prop");
+      assert.ok(subject && prop, "The fixture must include a subject and a distinct prop.");
+      firstShot.layers = [subject, ...firstShot.layers.filter(layer => layer !== subject && layer !== prop), prop];
+      prop.description = "Cloroplasto verde con membranas internas y grana";
+      prop.role = "prop";
+      const subjectPath = subject.path_d;
+      prop.path_d = subjectPath;
+      const repairedPath = "M 180 880 C 170 850 195 825 230 830 C 250 790 300 795 315 835 C 350 825 380 850 365 885 C 345 925 210 930 180 880 Z M 230 865 C 250 845 285 845 305 865 C 285 885 250 885 230 865 Z";
+      const calls = [];
+      globalThis.fetch = async (url, options = {}) => {
+        const target = String(url);
+        calls.push(target);
+        if (target.includes("api.groq.com")) {
+          return response({ choices: [{ message: { content: JSON.stringify({ shots }) }, finish_reason: "stop" }] });
+        }
+        if (target.includes("generativelanguage.googleapis.com")) {
+          const prompt = JSON.parse(options.body || "{}").contents?.[0]?.parts?.[0]?.text || "";
+          assert.match(prompt, /ruta duplicada/);
+          assert.match(prompt, /path_d nuevo/);
+          assert.match(prompt, /"id":"prop"/);
+          return response({ candidates: [{
+            finishReason: "STOP",
+            content: { parts: [{ text: JSON.stringify({ repairs: [{
+              shot_index: 0, shot_id: firstShot.shot_id, scene_index: firstShot.scene_index,
+              layers: [{ id: "prop", path_d: repairedPath }]
+            }] }) }] }
+          }] });
+        }
+        throw new Error("Unexpected provider in cross-role duplicate path repair regression: " + target);
+      };
+      const repaired = mockResponse();
+      await directScenesHandler({ method: "POST", body: {
+        topic: "Fotosíntesis y cloroplastos", script: "La hoja convierte luz en energía química.", story, retention_map: []
+      } }, repaired);
+      assert.equal(repaired.statusCode, 200, JSON.stringify(repaired.body));
+      assert.match(repaired.body.provider, /reparación geométrica del plan Groq/i);
+      assert.equal(repaired.body.fallback_mode, false);
+      assert.equal(calls.length, 2, "One Groq plan must receive one targeted Gemini repair, not a full-plan fallback.");
+      assert.equal(repaired.body.shots[0].layers.find(layer => layer.id === "subject").path_d, subjectPath, "The first valid subject path must remain untouched.");
+      assert.equal(repaired.body.shots[0].layers.find(layer => layer.id === "prop").path_d, repairedPath, "Only the later duplicate prop path must be replaced.");
+    }
+
     // A non-quota Groq outage must route to Gemini and accept a complete, validated real-format shot payload.
     {
       const providerCalls = [];
