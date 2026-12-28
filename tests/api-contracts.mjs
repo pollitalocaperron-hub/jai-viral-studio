@@ -534,7 +534,7 @@ try {
               ...step, from_transform: Object.values(step.from_transform), to_transform: Object.values(step.to_transform)
             }))
           }));
-          const malformedJson = JSON.stringify({ scenes: malformedScenes }).replace(/("from_transform":\\[[^\\]]+\\]),"to_transform":(\\[[^\\]]+\\])/g, "$1,$2");
+          const malformedJson = JSON.stringify({ scenes: malformedScenes }).replace(/("from_transform":\[[^\]]+\]),"to_transform":(\[[^\]]+\])/g, "$1,$2");
           return response({ candidates: [{ content: { parts: [{ text: malformedJson }] } }] });
         }
         throw new Error("Unexpected provider in truncated Groq fallback test: " + target);
