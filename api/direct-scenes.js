@@ -546,11 +546,17 @@ function alignSingleShotScenesToStoryboard(shots, story) {
     }
   }
 }
-function isDetailedVectorPath(path, role = "", partId = "") {
+function isScientificParticleLayer(layer) {
+  const identity = [layer?.id, layer?.description].map(value => String(value || "")).join(" ")
+    .toLowerCase().replace(/[_-]+/g, " ").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  return /\b(oxygen|bubble|molecule|co2|glucose|oxigeno|burbuja|molecula|glucosa)\b/.test(identity);
+}
+function isDetailedVectorPath(path, role = "", partId = "", layer = null) {
   const value = String(path || "").trim();
   const effect = String(role || "").trim().toLowerCase() === "effect";
   const articulatedPart = /hand|finger|thumb|eye|ear|nose|mouth|small_detail/i.test(String(partId || ""));
-  const minLength = effect ? 20 : 60, minCurves = effect ? 1 : 2, minLines = effect ? 4 : 6;
+  const scientificParticle = isScientificParticleLayer(layer);
+  const minLength = effect ? 20 : 60, minCurves = scientificParticle ? 3 : effect ? 1 : 2, minLines = scientificParticle ? 8 : effect ? 4 : 6;
   const bounds = getVectorPathBounds(value);
   // Small anatomical pieces occupy less canvas area by design; keep the same curve/segment
   // complexity checks while using a proportionate visibility floor for those parts.
@@ -626,7 +632,7 @@ export function buildGeometryRepairTargets(shots) {
         (visibleBounds.areaRatio < 0.06 || visibleBounds.areaRatio > 0.78);
       // The strict validator requires a readable main subject occupying 6%-78% of the canvas.
       const invalidFineLineDetail = isFineLineDetailLayer(layer) && !isValidFineLineDetail(layer);
-      const invalidDetailedGeometry = fineLineDetail ? !isValidFineLineDetail(layer) : !isDetailedVectorPath(layer.path_d, role, layer.part_id);
+      const invalidDetailedGeometry = fineLineDetail ? !isValidFineLineDetail(layer) : !isDetailedVectorPath(layer.path_d, role, layer.part_id, layer);
       if (faceOverlapHead || duplicatedInsideShot || hasInsufficientVisibleArea || hasUnclearSubjectScale || invalidFineLineDetail ||
           (!isNonObjectRole && (invalidDetailedGeometry ||
             (!isReusableRole && !fineLineDetail && duplicateScenes.get(id)?.duplicateSceneIndexes?.has(sceneIndex))))) required.add(id);
@@ -845,9 +851,10 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
       const isEffectLayer = layerRole === "effect";
       const isFineLineDetail = isFineLineDetailLayer(layer);
       if (!isFineLineDetail && !/[Zz]/.test(path)) return "La capa " + id + " de la toma " + (index + 1) + " no contiene una ruta vectorial segura y cerrada.";
+      const isScientificParticle = isScientificParticleLayer(layer);
       const minPathLength = isFineLineDetail ? 18 : isEffectLayer ? 20 : 60;
-      const minCurveCount = isEffectLayer || isFineLineDetail ? 1 : 2;
-      const minLineCount = isFineLineDetail ? 2 : isEffectLayer ? 4 : 6;
+      const minCurveCount = isScientificParticle ? 3 : isEffectLayer || isFineLineDetail ? 1 : 2;
+      const minLineCount = isScientificParticle ? 8 : isFineLineDetail ? 2 : isEffectLayer ? 4 : 6;
       if (requireNarrativeCharacter && !["environment", "context", "background"].includes(layerRole) &&
           (path.length < minPathLength || ((path.match(/[CcQq]/g) || []).length < minCurveCount && (path.match(/[LlHhVv]/g) || []).length < minLineCount))) {
         return "La capa " + id + " de la toma " + (index + 1) + " necesita una silueta ilustrada funcional y detallada, no un placeholder geométrico.";
