@@ -764,21 +764,28 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
     if (!subjectBounds.length || !subjectBounds.some(bounds => bounds.areaRatio >= 0.06 && bounds.areaRatio <= 0.78)) {
       return "La toma " + (index + 1) + " no tiene un sujeto principal con tamaño legible: la silueta debe ocupar entre 6% y 78% del lienzo.";
     }
+    // Essential ingredients and functional tools must remain legible in every
+    // visual style, including object-only scientific explainers without characters.
+    for (const layer of shot.layers) {
+      const role = String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+      const description = String(layer.description || "").toLowerCase();
+      const bounds = getVectorPathBounds(layer.path_d);
+      if ((role === "ingredient" || /\b(beef|steak|patty|burger|meat|cheese|bun|vegetable|water|agua|molecule|molécula)\b/.test(description)) &&
+          bounds && bounds.areaRatio < 0.004) {
+        return "La capa " + layer.id + " de la toma " + (index + 1) + " es un ingrediente demasiado pequeño para reconocerse (área " + bounds.areaRatio.toFixed(4) + ").";
+      }
+      if ((["tool", "utensil", "appliance", "appliance_component"].includes(role) ||
+          /\b(knife|spatula|skillet|pan|pot|shaker|utensil|herramienta|utensilio)\b/.test(description)) &&
+          bounds && bounds.areaRatio < 0.0025) {
+        return "La herramienta " + layer.id + " de la toma " + (index + 1) + " no tiene tamaño funcional legible (área " + bounds.areaRatio.toFixed(4) + ").";
+      }
+    }
     if (requireNarrativeCharacter) {
       for (const layer of shot.layers) {
         const role = String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
         const description = String(layer.description || "").toLowerCase();
         const bounds = getVectorPathBounds(layer.path_d);
         const part = String(layer.part_id || "").toLowerCase().replace(/[ -]+/g, "_");
-        if ((role === "ingredient" || /\b(beef|steak|patty|burger|meat|cheese|bun|vegetable)\b/.test(description)) &&
-            bounds && bounds.areaRatio < 0.004) {
-          return "La capa " + layer.id + " de la toma " + (index + 1) + " es un ingrediente demasiado pequeño para reconocerse (área " + bounds.areaRatio.toFixed(4) + ").";
-        }
-        if ((["tool", "utensil", "appliance", "appliance_component"].includes(role) ||
-            /\b(knife|spatula|skillet|pan|pot|shaker|utensil)\b/.test(description)) &&
-            bounds && bounds.areaRatio < 0.0025) {
-          return "La herramienta " + layer.id + " de la toma " + (index + 1) + " no tiene tamaño funcional legible (área " + bounds.areaRatio.toFixed(4) + ").";
-        }
         if (/\b(cutting board|chopping board|wooden board)\b/.test(description) &&
             bounds && (bounds.areaRatio < 0.02 || bounds.width < bounds.height * 1.2)) {
           return "La tabla de trabajo " + layer.id + " de la toma " + (index + 1) + " debe ser una superficie horizontal amplia y legible.";
