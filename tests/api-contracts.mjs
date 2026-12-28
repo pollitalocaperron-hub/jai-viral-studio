@@ -524,6 +524,72 @@ try {
       assert.notEqual(repairResponse.body.shots[0].layers.find(layer => layer.id === "prop").path_d, oldPath,
         "The affected layer geometry must actually change after visual feedback.");
     }
+    // If Gemini Vision repair returns unchanged paths, the director must make one strict geometry retry.
+    {
+      const previousShots = makeValidDirectorShots(story);
+      const revisedShots = structuredClone(previousShots);
+      const oldPath = previousShots[0].layers.find(layer => layer.id === "prop").path_d;
+      const newPath = oldPath.replace(/-?\d+(?:\.\d+)?/g, value => String(Number(value) + 14));
+      revisedShots[0].layers.find(layer => layer.id === "prop").path_d = newPath;
+      const calls = [];
+      globalThis.fetch = async (url, options = {}) => {
+        calls.push(String(url));
+        assert.ok(String(url).includes("generativelanguage.googleapis.com"), "Visual repair retry must use Gemini only.");
+        const prompt = JSON.parse(options.body || "{}").contents?.[0]?.parts?.[0]?.text || "";
+        if (calls.length === 1) {
+          assert.match(prompt, /REPARACIÓN VISUAL DIRIGIDA POR GEMINI VISION/);
+          return response({ candidates: [{ content: { parts: [{ text: JSON.stringify({ shots: [previousShots[0]] }) }] } }] });
+        }
+        assert.match(prompt, /REINTENTO GEOMÉTRICO OBLIGATORIO/);
+        assert.match(prompt, /DEBES modificar la geometría/);
+        assert.match(prompt, /"target_layer_ids":\["prop"\]/);
+        return response({ candidates: [{ content: { parts: [{ text: JSON.stringify({ shots: [revisedShots[0]] }) }] } }] });
+      };
+      const repaired = mockResponse();
+      await directScenesHandler({ method: "POST", body: {
+        topic: "Proceso de prueba", script: "Una narración breve.", story, retention_map: [],
+        previous_shots: previousShots,
+        repair_feedback: [{
+          shot_id: previousShots[0].shot_id, scene_index: 0,
+          reason: "El utensilio tapa el ingrediente.",
+          issues: ["El utensilio tapa el ingrediente."],
+          layer_feedback: [{ layer_id: "prop", reason: "Tapa el ingrediente", repair_instruction: "Mueve el utensilio al lateral y deja visible el ingrediente." }]
+        }]
+      } }, repaired);
+      assert.equal(repaired.statusCode, 200, JSON.stringify(repaired.body));
+      assert.equal(calls.length, 2, "An unchanged first response must receive exactly one bounded geometry retry.");
+      assert.match(repaired.body.provider, /reintento geométrico/i);
+      assert.equal(repaired.body.repair_mode, true);
+      assert.equal(repaired.body.fallback_mode, false);
+      assert.equal(repaired.body.shots[0].layers.find(layer => layer.id === "prop").path_d === oldPath, false);
+    }
+    // Two unchanged Gemini responses must fail closed and preserve the previous plan.
+    {
+      const previousShots = makeValidDirectorShots(story);
+      let providerCalls = 0;
+      globalThis.fetch = async url => {
+        providerCalls++;
+        assert.ok(String(url).includes("generativelanguage.googleapis.com"));
+        return response({ candidates: [{ content: { parts: [{ text: JSON.stringify({ shots: [previousShots[0]] }) }] } }] });
+      };
+      const blocked = mockResponse();
+      await directScenesHandler({ method: "POST", body: {
+        topic: "Proceso de prueba", script: "Una narración breve.", story, retention_map: [],
+        previous_shots: previousShots,
+        repair_feedback: [{
+          shot_id: previousShots[0].shot_id, scene_index: 0,
+          reason: "El objeto no se reconoce.",
+          issues: ["La forma del objeto no es legible."],
+          layer_feedback: [{ layer_id: "prop", reason: "Forma irreconocible", repair_instruction: "Redibuja el contorno del objeto." }]
+        }]
+      } }, blocked);
+      assert.equal(providerCalls, 2);
+      assert.equal(blocked.statusCode, 502);
+      assert.equal(blocked.body.diagnosticCode, "VISUAL_REPAIR_GEOMETRY_UNCHANGED");
+      assert.equal(blocked.body.checkpointPreserved, true);
+      assert.equal(blocked.body.repair_mode, true);
+      assert.equal(blocked.body.fallback_mode, undefined);
+    }
     {
       const previousShots = makeValidDirectorShots(story);
       let providerCalls = 0;
