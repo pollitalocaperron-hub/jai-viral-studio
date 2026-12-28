@@ -1421,6 +1421,7 @@ export default async function handler(req, res) {
         targets = allTargets.map(item => ({
           ...item,
           layers: item.layers.filter(layer => !layerId || (Number(item.shot_index) === shotIndex && String(layer.id) === layerId))
+            .map(layer => ({ ...layer, current_path: String(parsed.shots[Number(item.shot_index)]?.layers?.find(candidate => String(candidate.id) === String(layer.id))?.path_d || "").slice(0, 1800) }))
         })).filter(item => item.layers.length);
       }
       if (!targets.length) throw new Error("No se identificaron capas concretas para la reparación geométrica dirigida.");
@@ -1431,7 +1432,7 @@ export default async function handler(req, res) {
           ? "Las escenas consecutivas reutilizan la misma composición. Conserva identidad y continuidad, pero representa con geometría propia el estado físico diferente de cada escena."
           : "Una o más capas son placeholders geométricos. Sustituye cada rectángulo o silueta simple por una forma funcional reconocible, con contorno orgánico, detalles internos y proporciones adecuadas al objeto descrito.",
         "Repara únicamente los IDs enumerados. Conserva todas las demás capas, el encuadre, paleta, personaje, anatomía, tiempos y relaciones espaciales. No uses rectángulos, óvalos básicos ni cambios cosméticos mínimos.",
-        "Cada path_d debe ser una ruta SVG completa, detallada, dentro del lienzo 720x1280 y coherente con la descripción, estado y acción de su toma.",
+        "Cada path_d debe tener al menos 90 caracteres, terminar en Z, incluir al menos dos comandos C/Q o seis comandos L/H/V, ocupar un área visible mayor al 0.1% del lienzo y ser coherente con la descripción, estado y acción de su toma. No devuelvas rutas cortas ni rectángulos simples.",
         "Devuelve SOLO un objeto JSON con una propiedad repairs (arreglo). Cada elemento incluye shot_index, shot_id, scene_index y layers; cada capa incluye id y path_d. Incluye exactamente una reparación por cada ID solicitado y ninguna capa adicional.",
         "Objetivos: " + JSON.stringify(targets)
       ].join("\n\n");
@@ -1452,6 +1453,34 @@ export default async function handler(req, res) {
       const updated = mergeGeometryRepairPaths(parsed.shots, repair);
       if (updated !== expected.length) throw new Error("La reparación geométrica aplicó " + updated + "/" + expected.length + " capas.");
       validationError = validateShots(parsed.shots, story);
+      if (validationError) {
+        const retryTargets = targets.map(item => ({
+          ...item,
+          layers: (item.layers || []).map(layer => ({
+            ...layer,
+            current_path: String(parsed.shots[Number(item.shot_index)]?.layers?.find(candidate => String(candidate.id) === String(layer.id))?.path_d || "").slice(0, 1800)
+          }))
+        }));
+        const retryPrompt = repairPrompt + "\\n\\nSEGUNDO INTENTO OBLIGATORIO: la primera ruta fue rechazada por el validador con este error: " + validationError +
+          ". Corrige específicamente ese defecto. La ruta debe cumplir todos los mínimos de longitud, curvas, cierre Z y área visible; no repitas la geometría rechazada. Objetivos actuales: " + JSON.stringify(retryTargets);
+        const retryResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
+          method: "POST",
+          headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
+          body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: retryPrompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.1, maxOutputTokens: 3200 } }),
+          signal: AbortSignal.timeout(24000)
+        });
+        const retryRaw = await retryResponse.text();
+        const retryData = parseProviderPayload(retryRaw, retryResponse, "Gemini geometry repair retry");
+        const retryText = retryData?.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "";
+        const retryRepair = parseGeometryRepairOutput(retryText);
+        const retryReturned = (retryRepair?.repairs || []).flatMap(item => (item.layers || []).map(layer => Number(item.shot_index) + ":" + String(layer.id || "")));
+        if (retryReturned.length !== expected.length || new Set(retryReturned).size !== expected.length || expected.some(key => !retryReturned.includes(key))) {
+          throw new Error("Gemini no devolvió exactamente las capas requeridas en el segundo intento geométrico.");
+        }
+        const retryUpdated = mergeGeometryRepairPaths(parsed.shots, retryRepair);
+        if (retryUpdated !== expected.length) throw new Error("El segundo intento geométrico aplicó " + retryUpdated + "/" + expected.length + " capas.");
+        validationError = validateShots(parsed.shots, story);
+      }
       if (validationError) throw new Error("La geometría reparada no superó la validación completa: " + validationError);
       provider = "Gemini 3.5 Flash-Lite (reparación geométrica dirigida)";
       console.info("[JAI][Scene Director] Gemini reparó geometría dirigida:", JSON.stringify({ repairedLayers: updated, scenes: targets.map(item => item.scene_index) }));
