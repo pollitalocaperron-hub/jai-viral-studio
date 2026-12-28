@@ -992,10 +992,13 @@ export default async function handler(req, res) {
         }
       }
       if (rootEnd > rootStart) {
+        const prefix = raw.slice(0, rootStart).trim();
         const suffix = raw.slice(rootEnd).trim();
         const rootCandidate = raw.slice(rootStart, rootEnd);
-        if (!suffix || (rootCandidate.startsWith("[") && suffix === "}")) candidates.push(rootCandidate);
-        else parseDiagnostics.push({ kind: "json-root-trailing-content", suffix_length: suffix.length, suffix_preview: suffix.slice(0, 100) });
+        const recognizedPrefix = !prefix || prefix === "JSON response:";
+        const recognizedSuffix = !suffix || (rootCandidate.startsWith("[") && suffix === "}") || suffix === "End of response.";
+        if (recognizedPrefix && recognizedSuffix) candidates.push(rootCandidate);
+        else parseDiagnostics.push({ kind: "json-root-trailing-content", prefix_preview: prefix.slice(0, 80), suffix_length: suffix.length, suffix_preview: suffix.slice(0, 100) });
       }
     }
     for (const candidate of [...candidates, ...candidates.map(item => item.replace(/(^|[,{]\\s*)_comment"/gm, '$1"_comment"')).filter((item, index) => item !== candidates[index])]) {
