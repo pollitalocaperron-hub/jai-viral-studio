@@ -83,6 +83,7 @@ assert.match(direct, /bounds\.width >= \(articulatedPart \? 10 : 12\).*bounds\.h
 assert.match(direct, /Las piezas articuladas de personaje también deben superar el área visible mínima/);
 assert.match(direct, /Visibilidad obligatoria: toda capa no-effect/);
 assert.match(direct, /área >=0\.2% del lienzo/);
+assert.match(direct, /su caja delimitadora debe ocupar entre 6% y 78% del lienzo 720x1280/);
 
 assert.match(renderer, /minLength=effect\?20:60/);
 assert.match(renderer, /distinctSceneGeometry/);
