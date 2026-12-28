@@ -741,6 +741,11 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
         if (headBounds) for (const layer of shot.layers) {
           if (clean(layer.character_id, 80) === clean(headLayer.character_id, 80)) continue;
           const role = String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+          const layerId = String(layer.id || "").trim();
+          const description = String(layer.description || "").trim();
+          const isBackground = role === "background" ||
+            (role === "environment" && (/^(bg|background)(?:[_-]|$)/i.test(layerId) || /\b(background|fondo)\b/i.test(description)));
+          if (isBackground) continue;
           if (!["tool", "utensil", "appliance", "ingredient", "prop", "environment"].includes(role)) continue;
           const bounds = getVectorPathBounds(layer.path_d);
           if (!bounds) continue;
