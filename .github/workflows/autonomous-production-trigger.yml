@@ -34,7 +34,7 @@ jobs:
           import fs from "node:fs";
           import { randomBytes } from "node:crypto";
 
-          const worker = String(process.env.JAI_REMOTE_WORKER_URL || "").replace(/\\/+$/, "");
+          const worker = String(process.env.JAI_REMOTE_WORKER_URL || "").replace(/\/+$/, "");
           const topic = fs.readFileSync(process.env.JAI_PRODUCTION_TOPIC_FILE, "utf8").trim();
           if (!worker.startsWith("https://") || !topic || topic.length > 300) {
             throw new Error("The development Worker URL or scientific production topic is invalid.");
