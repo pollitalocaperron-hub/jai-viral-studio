@@ -736,7 +736,7 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
       layerPaths.add(normalizedPath); layerDescriptions.add(descriptionKey);
       layerIds.add(id);
     }
-    const subjectLayerCount = shot.layers.filter(layer => ["subject", "main_subject", "primary_subject"].includes(String(layer?.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_"))).length;
+    const subjectLayerCount = shot.layers.filter(layer => ["subject", "main_subject", "primary_subject"].includes(String(layer?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_"))).length;
     if (subjectLayerCount !== 1) return "La toma " + (index + 1) + " debe tener exactamente una capa de sujeto principal; detectadas: " + subjectLayerCount + ".";
     if (!subjectBounds.length || !subjectBounds.some(bounds => bounds.areaRatio >= 0.06 && bounds.areaRatio <= 0.78)) {
       return "La toma " + (index + 1) + " no tiene un sujeto principal con tamaño legible: la silueta debe ocupar entre 6% y 78% del lienzo.";
