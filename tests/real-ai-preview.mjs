@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import directScenesHandler from "../api/direct-scenes.js";
+import directScenesHandler, { isFineLineDetailLayer, isValidFineLineDetail } from "../api/direct-scenes.js";
 function apiResponse() {
   return {
     statusCode: 200, body: null, headers: {},
@@ -144,16 +144,20 @@ for (let sceneIndex = 0; sceneIndex < story.length; sceneIndex++) {
     }
     for (const layer of layerArray) {
       const role = String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
-      if (typeof layer.path_d !== "string" || !/[zZ]$/.test(layer.path_d) || /<svg|<path/i.test(layer.path_d)) {
-        throw new Error("Every exported scene layer must contain normalized, closed SVG path data.");
+      const fineLine = isFineLineDetailLayer(layer);
+      if (typeof layer.path_d !== "string" || (!fineLine && !/[zZ]$/.test(layer.path_d)) ||
+          (fineLine && !isValidFineLineDetail(layer)) || /<svg|<path/i.test(layer.path_d)) {
+        throw new Error("Every exported scene layer must contain normalized SVG geometry; scientific line details must remain valid open strokes.");
       }
-      const effect = role === "effect", minLength = effect ? 20 : 60, minCurves = effect ? 1 : 2, minLines = effect ? 3 : 6;
+      const effect = role === "effect", minLength = fineLine ? 18 : effect ? 20 : 60,
+        minCurves = fineLine || effect ? 1 : 2, minLines = fineLine ? 2 : effect ? 3 : 6;
       if (!["environment", "context", "background"].includes(role) &&
           (layer.path_d.length < minLength || ((layer.path_d.match(/[CcQq]/g) || []).length < minCurves && (layer.path_d.match(/[LlHhVv]/g) || []).length < minLines))) {
         throw new Error("The provider scene layer " + layer.id + " is not sufficiently detailed for its semantic role.");
       }
-      if (!/^#[0-9a-fA-F]{6}$/.test(layer.fill) || !/^#[0-9a-fA-F]{6}$/.test(layer.stroke)) {
-        throw new Error("Every scene layer must retain a valid illustrated fill and stroke.");
+      if ((!/^#[0-9a-fA-F]{6}$/.test(layer.fill) && !(fineLine && layer.fill === "none")) ||
+          !/^#[0-9a-fA-F]{6}$/.test(layer.stroke) || !Number.isFinite(Number(layer.stroke_width)) || Number(layer.stroke_width) < 1.5) {
+        throw new Error("Every scene layer must retain valid paint; scientific line details require fill=none and a visible stroke.");
       }
       if (layer.character_id || layer.part_id || layer.parent_part_id) {
         if (!layer.character_id || !layer.part_id) throw new Error("Character rig metadata must only appear on complete articulated character layers.");
