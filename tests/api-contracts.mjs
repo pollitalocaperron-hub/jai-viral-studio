@@ -1195,7 +1195,7 @@ try {
     placeholder.description = "Tabla de cortar de madera con borde biselado";
     placeholder.role = "prop";
     placeholder.path_d = "M 100 900 H 620 V 1020 H 100 Z";
-    const repairedPath = "M 100 900 C 110 875 140 865 170 875 L 560 875 C 590 875 615 890 620 920 L 610 990 C 600 1015 580 1025 550 1025 L 150 1025 C 120 1025 100 1005 95 980 Z M 145 930 C 190 910 230 910 270 930 C 310 950 350 950 390 930";
+    const repairedPath = "M 100 900 C 110 875 140 865 170 875 L 560 875 C 590 875 615 890 620 920 L 610 990 C 600 1015 580 1025 550 1025 L 150 1025 C 120 1025 100 1005 95 980 Z M 145 930 C 190 910 230 910 270 930 C 310 950 350 950 390 930 Z";
     let geminiCalls = 0;
     globalThis.fetch = async url => {
       const target = String(url);
