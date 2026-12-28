@@ -1685,6 +1685,39 @@ export default async function handler(req, res) {
     }
     return null;
   };
+  const requestGroqVisualRepair = async (repairPrompt, timeoutMs = 22000, maxTokens = 6000) => {
+    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + process.env.GROQ_API_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "openai/gpt-oss-120b",
+        messages: [
+          { role: "system", content: "Eres un director de arte vectorial 2D. Repara exclusivamente las tomas solicitadas, conserva shot_id, scene_index, tiempos, narración, subtítulos, IDs y seis capas por toma. Devuelve solo JSON válido con la propiedad shots; cambia de verdad los path_d de las capas señaladas." },
+          { role: "user", content: repairPrompt }
+        ],
+        response_format: { type: "json_object" },
+        temperature: 0.1,
+        reasoning_effort: "low",
+        max_completion_tokens: maxTokens
+      }),
+      signal: AbortSignal.timeout(timeoutMs)
+    });
+    const raw = await response.text();
+    const data = parseProviderPayload(raw, response, "Groq visual geometry repair");
+    if (data.choices?.[0]?.finish_reason === "length") {
+      const error = new Error("Groq truncó el JSON de reparación visual.");
+      error.status = 502;
+      throw error;
+    }
+    const output = data.choices?.[0]?.message?.content || "";
+    const parsed = output ? parseDirectorOutput(output, story) : null;
+    if (!Array.isArray(parsed?.shots)) {
+      const error = new Error("Groq no devolvió JSON completo con tomas para la reparación visual.");
+      error.status = 502;
+      throw error;
+    }
+    return { data, output, parsed, provider: "Groq GPT-OSS 120B" };
+  };
   let parsed = parseDirectorOutput(output, story);
   // Gemini can finish with STOP while returning an incomplete JSON document. Retry once with a
   // compact, complete-output instruction when enough of the function time budget remains.
@@ -1759,24 +1792,49 @@ export default async function handler(req, res) {
         "Conserva shot_id, scene_index, tiempos, narración, subtítulos, seis capas, IDs, roles y acciones. Devuelve solo JSON {shots:[...]} con exactamente estas tomas. " +
         "Objetivos que aún no muestran cambio geométrico: " + JSON.stringify(requested);
       try {
-        const retryResult = await fetchGeminiWithRetry(timeoutMs => fetch(
-          "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
-          {
-            method: "POST",
-            headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [{ role: "user", parts: [{ text: retryPrompt }] }],
-              generationConfig: { responseMimeType: "application/json", temperature: 0.15, maxOutputTokens: 6000, thinkingConfig: { thinkingLevel: "MINIMAL" } }
-            }),
-            signal: AbortSignal.timeout(timeoutMs)
+        let retryData = null, retryText = "", retryParsed = null, retryProvider = "Gemini 3.5 Flash-Lite";
+        try {
+          const retryResult = await fetchGeminiWithRetry(timeoutMs => fetch(
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+            {
+              method: "POST",
+              headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
+              body: JSON.stringify({
+                contents: [{ role: "user", parts: [{ text: retryPrompt }] }],
+                generationConfig: { responseMimeType: "application/json", temperature: 0.15, maxOutputTokens: 6000, thinkingConfig: { thinkingLevel: "MINIMAL" } }
+              }),
+              signal: AbortSignal.timeout(timeoutMs)
+            }
+          ), { timeoutMs: 22000, budgetMs: 23000, maxAttempts: 1 });
+          const retryResponse = retryResult.response;
+          const retryRaw = await retryResponse.text();
+          retryData = parseProviderPayload(retryRaw, retryResponse, "Gemini visual geometry retry");
+          retryText = retryData.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "";
+          retryParsed = retryText ? parseDirectorOutput(retryText, story) : null;
+          if (!Array.isArray(retryParsed?.shots)) {
+            const error = new Error("Gemini no devolvió JSON completo en el reintento geométrico.");
+            error.status = 502;
+            throw error;
           }
-        ), { timeoutMs: 22000, budgetMs: 23000, maxAttempts: 1 });
-        const retryResponse = retryResult.response;
-        const retryRaw = await retryResponse.text();
-        const retryData = parseProviderPayload(retryRaw, retryResponse, "Gemini visual geometry retry");
-        const retryText = retryData.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "";
-        const retryParsed = retryText ? parseDirectorOutput(retryText, story) : null;
-        if (!Array.isArray(retryParsed?.shots)) throw new Error("Gemini no devolvió JSON completo en el reintento geométrico.");
+        } catch (geminiVisualRepairError) {
+          const status = Number(geminiVisualRepairError?.status || 0);
+          if (!process.env.GROQ_API_KEY || ![0, 429, 502, 503, 504].includes(status)) throw geminiVisualRepairError;
+          console.warn("[JAI][Scene Director] Gemini no completó la reparación visual; se intenta Groq gratuito:", String(geminiVisualRepairError?.message || geminiVisualRepairError).slice(0, 240));
+          try {
+            const groqRetry = await requestGroqVisualRepair(retryPrompt, 22000, 6000);
+            retryData = groqRetry.data;
+            retryText = groqRetry.output;
+            retryParsed = groqRetry.parsed;
+            retryProvider = groqRetry.provider;
+            geminiFailure = { status: status || 502, message: String(geminiVisualRepairError?.message || geminiVisualRepairError).slice(0, 260), retryAfterSeconds: Number(geminiVisualRepairError?.retryAfterSeconds) || null };
+          } catch (groqVisualRepairError) {
+            groqVisualRepairError.providerFailures = [
+              { provider: "Gemini 3.5 Flash-Lite", status: status || 502, message: String(geminiVisualRepairError?.message || geminiVisualRepairError).slice(0, 240), retryAfterSeconds: Number(geminiVisualRepairError?.retryAfterSeconds) || null },
+              { provider: "Groq GPT-OSS 120B", status: Number(groqVisualRepairError?.status || 502), message: String(groqVisualRepairError?.message || groqVisualRepairError).slice(0, 240), retryAfterSeconds: Number(groqVisualRepairError?.retryAfterSeconds) || null }
+            ];
+            throw groqVisualRepairError;
+          }
+        }
         const merged = new Map((parsed.shots || []).map(shot => [String(shot.shot_id), shot]));
         for (const shot of retryParsed.shots) merged.set(String(shot.shot_id), shot);
         const mergedShots = [...merged.values()];
@@ -1791,14 +1849,15 @@ export default async function handler(req, res) {
           });
         }
         parsed.shots = mergedShots;
-        provider = "Gemini 3.5 Flash-Lite (reparación visual dirigida con reintento geométrico)";
+        provider = retryProvider + " (reparación visual dirigida con reintento geométrico)";
         geminiResponseMeta = {
           ...(geminiResponseMeta || {}),
           visualRepairRetry: true,
-          retryFinishReason: retryData.candidates?.[0]?.finishReason || null,
-          retryPromptTokenCount: retryData.usageMetadata?.promptTokenCount ?? null,
-          retryCandidatesTokenCount: retryData.usageMetadata?.candidatesTokenCount ?? null,
-          retryTotalTokenCount: retryData.usageMetadata?.totalTokenCount ?? null,
+          retryProvider,
+          retryFinishReason: retryProvider.startsWith("Gemini") ? retryData.candidates?.[0]?.finishReason || null : retryData.choices?.[0]?.finish_reason || null,
+          retryPromptTokenCount: retryProvider.startsWith("Gemini") ? retryData.usageMetadata?.promptTokenCount ?? null : retryData.usage?.prompt_tokens ?? null,
+          retryCandidatesTokenCount: retryProvider.startsWith("Gemini") ? retryData.usageMetadata?.candidatesTokenCount ?? null : retryData.usage?.completion_tokens ?? null,
+          retryTotalTokenCount: retryProvider.startsWith("Gemini") ? retryData.usageMetadata?.totalTokenCount ?? null : retryData.usage?.total_tokens ?? null,
           retriedShotIds: unchangedFeedback.map(item => String(item.shot_id))
         };
         console.info("[JAI][Scene Director] Gemini aplicó un reintento geométrico dirigido:", JSON.stringify({ shotIds: unchangedFeedback.map(item => String(item.shot_id)) }));
@@ -1807,9 +1866,10 @@ export default async function handler(req, res) {
         const message = String(retryError?.message || retryError).slice(0, 360);
         if (status === 429) {
           return res.status(429).json({
-            error: "Gemini alcanzó su cuota gratuita durante el reintento geométrico. No se aplicó una reparación parcial y el plan anterior se conserva.",
+            error: "Los proveedores gratuitos agotaron su cuota durante el reintento geométrico. No se aplicó una reparación parcial y el plan anterior se conserva.",
             diagnosticCode: "VISUAL_REPAIR_RETRY_QUOTA_EXHAUSTED",
             retryAfterSeconds: Number(retryError?.retryAfterSeconds) || null,
+            providerFailures: retryError.providerFailures || [{ provider: "Visual repair", status: 429, message, retryAfterSeconds: Number(retryError?.retryAfterSeconds) || null }],
             checkpointPreserved: true, repair_mode: true
           });
         }
