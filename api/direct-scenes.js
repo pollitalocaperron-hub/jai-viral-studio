@@ -971,7 +971,7 @@ export default async function handler(req, res) {
     // Gemini may emit the complete shot list as a top-level array, occasionally followed
     // by one unmatched envelope brace. Extract exactly one balanced root document; never
     // concatenate or silently discard arbitrary trailing text.
-    const rootStart = raw.search(/[\\[{]/);
+    const rootStart = raw.search(/[\[{]/);
     if (rootStart >= 0) {
       const stack = [];
       let inString = false, escaped = false, rootEnd = -1;
@@ -999,7 +999,7 @@ export default async function handler(req, res) {
         const recognizedSuffix = !suffix || (rootCandidate.startsWith("[") && suffix === "}") || suffix === "End of response.";
         if (recognizedPrefix && recognizedSuffix) {
           candidates.push(rootCandidate);
-          const repairedRoot = rootCandidate.replace(/("from_transform"\\s*:\\s*\\[[^\\]]+\\])\\s*,\\s*(\\[[^\\]]+\\])/g, '$1,"to_transform":$2');
+          const repairedRoot = rootCandidate.replace(/("from_transform"\s*:\s*\[[^\]]+\])\s*,\s*(\[[^\]]+\])/g, '$1,"to_transform":$2');
           if (repairedRoot !== rootCandidate) candidates.push(repairedRoot);
         } else parseDiagnostics.push({ kind: "json-root-trailing-content", prefix_preview: prefix.slice(0, 80), suffix_length: suffix.length, suffix_preview: suffix.slice(0, 100) });
       }
