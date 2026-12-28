@@ -2015,7 +2015,6 @@ export default async function handler(req, res) {
         console.warn("[JAI][Scene Director] La reparación corrigió una capa, pero queda otro defecto visual; se continúa con el siguiente objetivo:", validationError);
         continue;
       }
-      provider = (geometryRepairProviderUsed || "Gemini 3.5 Flash-Lite") + " (reparación geométrica dirigida)";
       console.info("[JAI][Scene Director] Gemini reparó geometría dirigida:", JSON.stringify({ repairedLayers: updated, scenes: targets.map(item => item.scene_index) }));
     } catch (repairError) {
       if (Number(repairError?.status) === 429) {
@@ -2030,6 +2029,9 @@ export default async function handler(req, res) {
       console.error("[JAI][Scene Director] Falló la reparación geométrica dirigida:", String(repairError?.message || repairError).slice(0, 500));
       break;
     }
+  }
+  if (!validationError && geometryRepairProviderUsed) {
+    provider = geometryRepairProviderUsed + " (reparación geométrica dirigida)";
   }
   // Gemini may return a parseable plan with a structural contract defect (for example, seven
   // layers in one shot). Repair only the affected shots, preserve their identity/timing, and
