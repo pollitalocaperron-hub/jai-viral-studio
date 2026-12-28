@@ -733,7 +733,7 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
       const isEffectLayer = layerRole === "effect";
       const detailIdentity = [id, clean(layer.description, 260)].join(" ").toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "");
       const isFineLineDetail = layerRole === "detail" &&
-        /\\b(vein|veins|vascular|vessel|stoma|stomata|pore|pores|cell.?grid|cell.?wall|membrane|capillary|filament|fiber|fibre|nerve|nervure|nervio|nervadura|estoma|poro|membrana|vaso conductor)\\b/.test(detailIdentity);
+        /\b(vein|veins|vascular|vessel|stoma|stomata|pore|pores|cell.?grid|cell.?wall|membrane|capillary|filament|fiber|fibre|nerve|nervure|nervio|nervadura|estoma|poro|membrana|vaso conductor)\b/.test(detailIdentity);
       const minPathLength = isEffectLayer || isFineLineDetail ? 20 : 60;
       const minCurveCount = isEffectLayer || isFineLineDetail ? 1 : 2;
       const minLineCount = isEffectLayer || isFineLineDetail ? 4 : 6;
