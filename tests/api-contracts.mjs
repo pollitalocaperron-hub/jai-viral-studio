@@ -1069,7 +1069,7 @@ try {
       assert.ok(bubbleTargets.find(item => item.shot_index === 0)?.layers.some(layer => layer.id === "oxygen_bubble_1"),
         "A primitive circle cannot satisfy the scientific oxygen bubble silhouette contract.");
 
-      vein.path_d = "M 350 300 C 350 280 370 270 390 290 C 410 310 400 340 380 350 C 360 360 340 330 350 300 Z";
+      vein.path_d = "M 300 300 C 300 270 340 250 380 280 C 420 310 410 370 370 390 C 330 410 280 360 300 300 Z";
       const detailedBubbleTargets = buildGeometryRepairTargets(shots);
       assert.ok(!detailedBubbleTargets.some(item => item.layers.some(layer => layer.id === "oxygen_bubble_1")),
         "A detailed multi-curve oxygen bubble must not be selected for unnecessary repair.");
