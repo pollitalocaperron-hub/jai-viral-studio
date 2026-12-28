@@ -190,13 +190,16 @@ function ensureDistinctSceneMotionTargets(shots) {
       const role = String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
       return String(layer.id) !== activeTarget && ["tool", "utensil", "appliance", "appliance_component", "ingredient", "object", "prop", "detail"].includes(role);
     };
-    const candidate = layers.find(isFunctional) || layers.find(layer => {
+    const articulatedLimb = layers.find(layer => String(layer.id) !== activeTarget &&
+      clean(layer.character_id, 80) && /^(hand|arm|forearm|upper_arm)$/.test(String(layer.part_id || "").toLowerCase().replace(/[ -]+/g, "_")));
+    const candidate = articulatedLimb || layers.find(isFunctional) || layers.find(layer => {
       const role = String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
       return String(layer.id) !== activeTarget && ["subject", "main_subject", "primary_subject"].includes(role);
     });
     if (candidate) {
       const step = steps[steps.length - 1];
       step.target_id = String(candidate.id);
+      if (articulatedLimb && candidate === articulatedLimb) step.action = "La mano o brazo articulado acompaña físicamente el movimiento del objeto en la zona de trabajo.";
     }
   }
 }
