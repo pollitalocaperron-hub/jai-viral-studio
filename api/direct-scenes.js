@@ -968,26 +968,40 @@ export default async function handler(req, res) {
     const cleanedRaw = raw.replace(/^\\x60\\x60\\x60(?:json)?\\s*/i, "").replace(/\\s*\\x60\\x60\\x60\\s*$/, "").trim();
     const repairedAnimationArrays = cleanedRaw.replace(/("from_transform"\s*:\s*\[[^\]]+\])\s*,\s*(\[[^\]]+\])/g, '$1,"to_transform":$2');
     const candidates = [cleanedRaw, repairedAnimationArrays].filter((item, index, list) => list.indexOf(item) === index);
-    const objectStart = raw.indexOf("{");
-    if (objectStart >= 0) {
-      let depth = 0, inString = false, escaped = false;
-      for (let index = objectStart; index < raw.length; index++) {
+    // Gemini may emit the complete shot list as a top-level array, occasionally followed
+    // by one unmatched envelope brace. Extract exactly one balanced root document; never
+    // concatenate or silently discard arbitrary trailing text.
+    const rootStart = raw.search(/[\\[{]/);
+    if (rootStart >= 0) {
+      const stack = [];
+      let inString = false, escaped = false, rootEnd = -1;
+      for (let index = rootStart; index < raw.length; index++) {
         const char = raw[index];
         if (inString) {
           if (escaped) escaped = false;
           else if (char === "\\\\") escaped = true;
           else if (char === '"') inString = false;
-        } else if (char === '"') inString = true;
-        else if (char === "{") depth++;
-        else if (char === "}" && --depth === 0) {
-          candidates.push(raw.slice(objectStart, index + 1));
-          break;
+          continue;
         }
+        if (char === '"') { inString = true; continue; }
+        if (char === "{" || char === "[") stack.push(char);
+        else if (char === "}" || char === "]") {
+          const expected = char === "}" ? "{" : "[";
+          if (stack.pop() !== expected) { stack.length = 0; break; }
+          if (!stack.length) { rootEnd = index + 1; break; }
+        }
+      }
+      if (rootEnd > rootStart) {
+        const suffix = raw.slice(rootEnd).trim();
+        const rootCandidate = raw.slice(rootStart, rootEnd);
+        if (!suffix || (rootCandidate.startsWith("[") && suffix === "}")) candidates.push(rootCandidate);
+        else parseDiagnostics.push({ kind: "json-root-trailing-content", suffix_length: suffix.length, suffix_preview: suffix.slice(0, 100) });
       }
     }
     for (const candidate of [...candidates, ...candidates.map(item => item.replace(/(^|[,{]\\s*)_comment"/gm, '$1"_comment"')).filter((item, index) => item !== candidates[index])]) {
       try {
-        const parsed = JSON.parse(candidate);
+        const parsedValue = JSON.parse(candidate);
+        const parsed = Array.isArray(parsedValue) ? { shots: parsedValue } : parsedValue;
         if (!Array.isArray(parsed?.shots) && Array.isArray(parsed?.scenes)) {
           const shots = [];
           parsed.scenes.forEach((scene, sceneIndex) => {
