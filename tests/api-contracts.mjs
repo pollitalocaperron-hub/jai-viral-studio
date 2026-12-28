@@ -2325,7 +2325,9 @@ try {
     assert.equal(repaired.statusCode, 200, JSON.stringify(repaired.body));
     assert.equal(calls, 3, "The bounded director repair must fix the existing scene defect and then enlarge the undersized ingredient.");
     const dropAfterRepair = repaired.body.shots[0].layers.find(layer => layer.id === "water_drop_1");
-    assert.equal(dropAfterRepair.path_d, repairedPath);
+    const expectedRelocatedPath = repairedPath.replace(/(-?\d+(?:\.\d+)?)(\s+)(-?\d+(?:\.\d+)?)/g,
+      (_, x, separator, y) => x + separator + (Number(y) + 417.5));
+    assert.equal(dropAfterRepair.path_d, expectedRelocatedPath, "Face-clearance correction must preserve the repaired silhouette while translating it out of the facial zone.");
     assert.equal(repaired.body.fallback_mode, false);
   }
 
