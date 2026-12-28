@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import generateHandler from "../api/generate.js";
 import narrateHandler from "../api/narrate.js";
 import inspectVisualHandler from "../api/inspect-visual.js";
-import directScenesHandler, { buildGeometryRepairTargets, isFineLineDetailLayer, isValidFineLineDetail } from "../api/direct-scenes.js";
+import directScenesHandler, { buildGeometryRepairTargets, isFineLineDetailLayer, isValidFineLineDetail, mergeGeometryRepairPaths } from "../api/direct-scenes.js";
 import { resolveLayerMotionChain, resolveMotionTransform, resolvePartParentsFromRigs } from "../jai-2d-motion-engine.js";
 import { resolveVisualStyleProfile } from "../api/visual-style-profiles.js";
 
@@ -967,6 +967,39 @@ try {
       const semanticIngredientTargets = buildGeometryRepairTargets(shots);
       assert.ok(semanticIngredientTargets.find(item => item.shot_index === 0)?.layers.some(layer => layer.id === "glucose_product"),
         "A small glucose molecule must be selected for repair even when the provider mislabeled its role as detail.");
+    }
+
+    // Geometry repair may change only the vector paint contract; semantic and animation metadata must survive.
+    {
+      const layer = {
+        id: "vein_1", description: "Nervadura principal", role: "detail",
+        path_d: "M 300 300 L 300 600 Z", fill: "#E9D16C", stroke: "#25364A",
+        stroke_width: 3, pivot_x: 321, pivot_y: 456, character_id: null,
+        part_id: null, parent_part_id: null, opacity: 0.85
+      };
+      const shots = [{ shot_id: "science-shot", scene_index: 0, layers: [layer] }];
+      const repairedPath = "M 310 300 C 315 400 325 500 330 600";
+      const changed = mergeGeometryRepairPaths(shots, { repairs: [{
+        shot_index: 0, layers: [{
+          id: "vein_1", path_d: repairedPath, fill: "none", stroke: "#112233",
+          stroke_width: 4, pivot_x: 700, pivot_y: 1200, role: "subject",
+          description: "tampered", character_id: "invented"
+        }]
+      }] });
+      assert.equal(changed, 1);
+      assert.equal(layer.path_d, repairedPath);
+      assert.equal(layer.fill, "none");
+      assert.equal(layer.stroke, "#112233");
+      assert.equal(layer.stroke_width, 4);
+      assert.equal(layer.id, "vein_1");
+      assert.equal(layer.description, "Nervadura principal");
+      assert.equal(layer.role, "detail");
+      assert.equal(layer.pivot_x, 321);
+      assert.equal(layer.pivot_y, 456);
+      assert.equal(layer.character_id, null);
+      assert.equal(layer.part_id, null);
+      assert.equal(layer.parent_part_id, null);
+      assert.equal(layer.opacity, 0.85);
     }
 
     // A non-quota Groq outage must route to Gemini and accept a complete, validated real-format shot payload.
