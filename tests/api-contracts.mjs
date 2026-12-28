@@ -2264,7 +2264,7 @@ try {
       assert.ok(String(url).includes("generativelanguage.googleapis.com"));
       if (calls === 1) return response({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify({ shots }) }] } }] });
       const prompt = JSON.parse(options.body || "{}").contents?.[0]?.parts?.[0]?.text || "";
-      assert.match(prompt, /trazo vectorial abierto/i);
+      assert.match(prompt, /estructura lineal fina/i);
       assert.match(prompt, /SIN Z/);
       return response({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify({
         repairs: [{ shot_index: 0, shot_id: shots[0].shot_id, scene_index: 0, layers: [{
