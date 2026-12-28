@@ -768,6 +768,53 @@ try {
       assert.equal(normalized.body.fallback_mode, false);
     }
 
+    // Object-only educational scenes choose the layer matching shot.subject and demote secondary plant parts.
+    {
+      const story = makeValidPlan().story;
+      const shots = makeValidDirectorShots(story);
+      for (const shot of shots) {
+        shot.subject = "Hoja de planta principal";
+        shot.visual_prompt_en = "A detailed botanical illustration showing a central green leaf, chloroplasts, visible veins, water droplets and roots in a clear portrait composition.";
+        const descriptions = {
+          subject: "Hoja verde de la planta principal",
+          head: "Cloroplasto con membranas internas",
+          arm: "Raíces finas debajo de la hoja",
+          context: "Entorno vegetal claro",
+          detail: "Nervaduras visibles de la hoja",
+          prop: "Gotas de agua sobre la superficie"
+        };
+        for (const layer of shot.layers) {
+          layer.character_id = null;
+          layer.part_id = null;
+          layer.parent_part_id = null;
+          layer.description = descriptions[layer.id] || layer.description;
+        }
+        shot.layers.find(layer => layer.id === "subject").role = "subject";
+        shot.layers.find(layer => layer.id === "head").role = "main_subject";
+        shot.layers.find(layer => layer.id === "arm").role = "subject";
+        shot.layers.find(layer => layer.id === "detail").role = "subject";
+        shot.layers.find(layer => layer.id === "context").role = "environment";
+        shot.layers.find(layer => layer.id === "prop").role = "prop";
+      }
+      globalThis.fetch = async url => {
+        assert.ok(String(url).includes("api.groq.com"));
+        return response({ choices: [{ message: { content: JSON.stringify({ shots }) }, finish_reason: "stop" }] });
+      };
+      const normalized = mockResponse();
+      await directScenesHandler({ method: "POST", body: {
+        topic: "Fotosíntesis: anatomía de una hoja", script: "La hoja contiene cloroplastos y recibe agua desde las raíces.", story, retention_map: []
+      } }, normalized);
+      assert.equal(normalized.statusCode, 200, JSON.stringify(normalized.body));
+      for (const shot of normalized.body.shots) {
+        const subjects = shot.layers.filter(layer => ["subject", "main_subject", "primary_subject"].includes(String(layer.role).toLowerCase()));
+        assert.equal(subjects.length, 1);
+        assert.equal(subjects[0].id, "subject", "The layer whose semantics match the storyboard subject remains dominant.");
+        assert.equal(shot.layers.find(layer => layer.id === "head").role, "ingredient");
+        assert.equal(shot.layers.find(layer => layer.id === "arm").role, "ingredient");
+      }
+      assert.equal(normalized.body.fallback_mode, false);
+    }
+
     // Duplicate paths involving a subject/background role must still target only the later redundant layer.
     {
       const story = makeValidPlan().story;
