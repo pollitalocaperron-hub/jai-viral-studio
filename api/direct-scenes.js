@@ -157,6 +157,10 @@ function normalizeProviderCharacterRigs(shots) {
             !nonAnatomicalRoles.has(normalizeRole(candidate)) && String(candidate.part_id || "").toLowerCase().replace(/[ -]+/g, "_") === "arm") ? "arm" : "torso";
           layer.parent_part_id = clean(layer.parent_part_id, 80) || (hasAnatomicalParent ? originalPart : fallbackParent);
           layer.part_id = clean(layer.id, 80) || (role + "_attachment");
+          // An explicitly identified anatomical part remains anatomy even when the provider
+          // labels its visual layer "detail". Promote only layers with a stable character ID
+          // and an exact anatomical part_id; props/effects without that contract stay excluded.
+          layer.role = "subject";
         } else {
           layer.part_id = null;
           layer.parent_part_id = null;
