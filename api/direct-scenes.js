@@ -666,7 +666,7 @@ function parseGeometryRepairOutput(raw) {
   }
   return null;
 }
-export async function requestGeminiGeometryRepairWithGroqFallback(prompt, timeoutMs = 26000, maxTokens = 3200) {
+export export async function requestGeminiGeometryRepairWithGroqFallback(prompt, timeoutMs = 26000, maxTokens = 3200) {
   try {
     const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
       method: "POST",
@@ -1944,7 +1944,7 @@ export default async function handler(req, res) {
           : /ingrediente demasiado pequeño/i.test(String(validationError || ""))
           ? "La silueta cerrada del ingrediente debe tener área >=0.4% del lienzo, al menos 90 caracteres y dos curvas C/Q. Devuelve el contorno orgánico completo con textura y detalles internos, ampliado sin deformar ni cambiar su identidad."
           : "Cada path_d debe tener al menos 90 caracteres, terminar en Z, incluir al menos dos comandos C/Q o seis comandos L/H/V, ocupar un área visible mayor al 0.1% del lienzo y ser coherente con la descripción, estado y acción de su toma. Cada ruta reparada debe ser distinta de todas las otras rutas de su toma. No devuelvas rutas cortas, rectángulos simples ni geometría duplicada.",
-        "Devuelve SOLO un objeto JSON con una propiedad repairs (arreglo). Cada elemento incluye shot_index, shot_id, scene_index y layers; cada capa incluye id y path_d. Incluye exactamente una reparación por cada ID solicitado y ninguna capa adicional.",
+        "Devuelve SOLO un objeto JSON con una propiedad repairs (arreglo). Cada elemento incluye shot_index, shot_id, scene_index y layers; cada capa incluye id y path_d; para trazos abiertos incluye también fill, stroke y stroke_width. Incluye exactamente una reparación por cada ID solicitado y ninguna capa adicional.",
         "Objetivos: " + JSON.stringify(targets)
       ].join("\n\n");
       const repairResult = await requestGeminiGeometryRepairWithGroqFallback(repairPrompt, 26000, 3200);
