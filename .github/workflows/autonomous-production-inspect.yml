@@ -1,0 +1,83 @@
+name: J.A.I. inspect remote production checkpoint (Development only)
+
+on:
+  push:
+    branches:
+      - jai/build-production-checkpoint-recovery
+    paths:
+      - "tests/triggers/autonomous-production-inspect"
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Inspect preserved remote checkpoint without modifying it
+        env:
+          JAI_REMOTE_WORKER_URL: https://jai-viral-studio-api-dev.cesarjulio21hdz.workers.dev
+          JAI_RUNNER_CALLBACK_SECRET: ${{ secrets.JAI_RUNNER_CALLBACK_SECRET }}
+          PRODUCTION_ID_FILE: tests/triggers/autonomous-production-inspect
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const productionId = fs.readFileSync(process.env.PRODUCTION_ID_FILE, "utf8").trim();
+          if (!/^[A-Za-z0-9_-]{8,100}$/.test(productionId)) throw new Error("Invalid production ID.");
+          const response = await fetch(process.env.JAI_REMOTE_WORKER_URL + "/api/productions/" + encodeURIComponent(productionId) + "/checkpoint", {
+            headers: { Authorization: "Bearer " + process.env.JAI_RUNNER_CALLBACK_SECRET }
+          });
+          if (!response.ok) throw new Error("Worker checkpoint read failed (HTTP " + response.status + ").");
+          const result = await response.json();
+          const checkpoint = result.checkpoint;
+          if (!checkpoint) throw new Error("Worker returned no checkpoint for the requested production.");
+          const redact = (value, depth = 0, key = "") => {
+            if (/token|secret|base64|data_url|audio_blob|image_data|remoteMedia/i.test(key)) return "[omitted]";
+            if (typeof value === "string") return value.length > 1200 ? value.slice(0, 1200) + "…[truncated]" : value;
+            if (value === null || typeof value !== "object") return value;
+            if (depth > 8) return "[depth-limited]";
+            if (Array.isArray(value)) return value.slice(0, 40).map(item => redact(item, depth + 1, key));
+            const out = {};
+            for (const [childKey, child] of Object.entries(value)) {
+              if (/^src$|^url$|^blob$/i.test(childKey)) continue;
+              out[childKey] = redact(child, depth + 1, childKey);
+            }
+            return out;
+          };
+          const diagnostic = {
+            productionId,
+            topic: checkpoint.context?.topic,
+            status: checkpoint.status,
+            currentStage: checkpoint.currentStage,
+            completed: checkpoint.completed,
+            attempts: checkpoint.attempts,
+            error: checkpoint.error,
+            outputKeys: Object.keys(checkpoint.outputs || {}),
+            outputs: redact(checkpoint.outputs || {}),
+            projectSnapshot: redact({
+              topic: checkpoint.projectSnapshot?.topic,
+              story: checkpoint.projectSnapshot?.story,
+              visualPlan: checkpoint.projectSnapshot?.visualPlan,
+              script: checkpoint.projectSnapshot?.script
+            })
+          };
+          fs.mkdirSync("artifacts/remote-checkpoint", { recursive: true });
+          fs.writeFileSync("artifacts/remote-checkpoint/diagnostics.json", JSON.stringify(diagnostic, null, 2));
+          console.log("REMOTE_CHECKPOINT_DIAGNOSTICS_BEGIN");
+          console.log(JSON.stringify(diagnostic, null, 2).slice(0, 28000));
+          console.log("REMOTE_CHECKPOINT_DIAGNOSTICS_END");
+          console.log("PASS: remote checkpoint read-only inspection completed; no state was modified.");
+          NODE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jai-remote-checkpoint-diagnostics
+          path: artifacts/remote-checkpoint/diagnostics.json
+          retention-days: 7
