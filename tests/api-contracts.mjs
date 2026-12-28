@@ -1111,6 +1111,46 @@ try {
     assert.deepEqual([...new Set(topLevelArrayResponse.body.shots.map(shot => shot.scene_index))], [0, 1, 2, 3]);
   }
 
+  // Gemini must repair a valid JSON plan when every conceptual scene reuses the same subject geometry.
+  {
+    const story = makeValidPlan().story;
+    const shots = makeValidDirectorShots(story);
+    for (const shot of shots) for (const layer of shot.layers) {
+      if (["detail", "prop"].includes(layer.id)) layer.role = "environment";
+    }
+    const repairTargets = [];
+    for (let sceneIndex = 1; sceneIndex < story.length; sceneIndex++) {
+      const shotIndex = shots.findIndex(shot => shot.scene_index === sceneIndex);
+      const shot = shots[shotIndex];
+      const layer = shot.layers.find(item => item.id === "subject");
+      const offset = sceneIndex * 12;
+      const detail = " M " + (270 + offset) + " 600 C " + (280 + offset) + " 580 " + (300 + offset) + " 580 " + (310 + offset) + " 600 C " + (300 + offset) + " 620 " + (280 + offset) + " 620 " + (270 + offset) + " 600 Z";
+      repairTargets.push({ shot_index: shotIndex, shot_id: shot.shot_id, scene_index: sceneIndex, layers: [{ id: "subject", path_d: layer.path_d + detail }] });
+    }
+    let geminiCalls = 0;
+    globalThis.fetch = async url => {
+      const target = String(url);
+      if (target.includes("api.groq.com")) return response({ error: { message: "Temporary Groq service unavailable" } }, 503);
+      if (target.includes("generativelanguage.googleapis.com")) {
+        geminiCalls++;
+        const text = geminiCalls === 1 ? JSON.stringify(shots) : JSON.stringify({ repairs: repairTargets });
+        return response({ candidates: [{ content: { parts: [{ text }] } }] });
+      }
+      throw new Error("Unexpected provider in duplicate-scene geometry repair regression: " + target);
+    };
+    const repairedSceneResponse = mockResponse();
+    await directScenesHandler({ method: "POST", body: { topic: "Estados físicos distintos", script: "El proceso cambia en cada etapa.", story, retention_map: [] } }, repairedSceneResponse);
+    assert.equal(repairedSceneResponse.statusCode, 200, JSON.stringify(repairedSceneResponse.body));
+    assert.equal(geminiCalls, 2, "Gemini must perform one focused geometry repair after the duplicate-scene validation fails");
+    assert.match(repairedSceneResponse.body.provider, /reparación de geometría entre escenas/i);
+    assert.equal(repairedSceneResponse.body.shot_count, shots.length);
+    for (let sceneIndex = 1; sceneIndex < story.length; sceneIndex++) {
+      const before = shots.find(shot => shot.scene_index === 0).layers.find(layer => layer.id === "subject").path_d;
+      const after = repairedSceneResponse.body.shots.find(shot => shot.scene_index === sceneIndex).layers.find(layer => layer.id === "subject").path_d;
+      assert.notEqual(after, before, "Every repeated scene subject must receive its own repaired geometry");
+    }
+  }
+
   // Groq compact JSON mode is expanded and fully validated by the application.
   {
     const story = makeValidPlan().story;
