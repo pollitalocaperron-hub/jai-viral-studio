@@ -643,11 +643,44 @@ try {
     }
     {
       const previousShots = makeValidDirectorShots(story);
+      const revisedShots = structuredClone(previousShots);
+      const oldPath = previousShots[0].layers.find(layer => layer.id === "prop").path_d;
+      revisedShots[0].layers.find(layer => layer.id === "prop").path_d =
+        oldPath.replace(/-?\d+(?:\.\d+)?/g, value => String(Number(value) + 22));
+      const calls = [];
+      globalThis.fetch = async (url, options = {}) => {
+        calls.push(String(url));
+        if (String(url).includes("generativelanguage.googleapis.com")) {
+          return response({ error: { message: "Gemini free quota exhausted" } }, 429, { "Retry-After": "900" });
+        }
+        const body = JSON.parse(options.body || "{}");
+        assert.match(body.messages?.[1]?.content || "", /REPARACIÓN VISUAL DIRIGIDA POR GEMINI VISION/);
+        return response({ choices: [{
+          finish_reason: "stop",
+          message: { content: JSON.stringify({ shots: [revisedShots[0]] }) }
+        }] });
+      };
+      const recoveredRepair = mockResponse();
+      await directScenesHandler({ method: "POST", body: {
+        topic: "Proceso de prueba", script: "Una narración breve.", story, retention_map: [],
+        previous_shots: previousShots,
+        repair_feedback: [{ shot_id: previousShots[0].shot_id, scene_index: 0, issues: ["La cara está tapada."] }]
+      } }, recoveredRepair);
+      assert.equal(recoveredRepair.statusCode, 200, JSON.stringify(recoveredRepair.body));
+      assert.equal(calls.length, 2);
+      assert.ok(calls[0].includes("generativelanguage.googleapis.com"));
+      assert.ok(calls[1].includes("api.groq.com"));
+      assert.match(recoveredRepair.body.provider, /Groq GPT-OSS 120B/);
+      assert.equal(recoveredRepair.body.repair_mode, true);
+      assert.equal(recoveredRepair.body.fallback_mode, false);
+      assert.notEqual(recoveredRepair.body.shots[0].layers.find(layer => layer.id === "prop").path_d, oldPath);
+    }
+    {
+      const previousShots = makeValidDirectorShots(story);
       let providerCalls = 0;
-      globalThis.fetch = async url => {
+      globalThis.fetch = async () => {
         providerCalls++;
-        assert.ok(String(url).includes("generativelanguage.googleapis.com"), "Quota-limited repair must not retry Groq.");
-        return response({ error: { message: "Gemini free quota exhausted" } }, 429, { "Retry-After": "900" });
+        return response({ error: { message: "Free provider quota exhausted" } }, 429, { "Retry-After": "900" });
       };
       const blockedRepair = mockResponse();
       await directScenesHandler({ method: "POST", body: {
@@ -655,13 +688,14 @@ try {
         previous_shots: previousShots,
         repair_feedback: [{ shot_id: previousShots[0].shot_id, scene_index: 0, issues: ["La cara está tapada."] }]
       } }, blockedRepair);
-      assert.equal(providerCalls, 1);
+      assert.equal(providerCalls, 2, "Gemini quota exhaustion must attempt Groq once before failing closed.");
       assert.equal(blockedRepair.statusCode, 429);
       assert.equal(blockedRepair.body.diagnosticCode, "VISUAL_REPAIR_QUOTA_EXHAUSTED");
       assert.equal(blockedRepair.body.checkpointPreserved, true);
       assert.equal(blockedRepair.body.repair_mode, true);
+      assert.equal(blockedRepair.body.providerFailures.length, 2);
       assert.equal(blockedRepair.body.fallback_mode, undefined,
-        "A quota-limited visual repair must not substitute generic local drawings.");
+        "Dual quota exhaustion must never substitute generic local drawings.");
     }
 
     const oneShotPerScene = shots.filter((shot, index) => index % 5 === 0).map(shot => ({
