@@ -88,8 +88,8 @@ if (responseStatus < 200 || responseStatus >= 300) {
 if (data.fallback_mode || !/^(Groq|Gemini)/.test(String(data.provider || ""))) {
   throw new Error("SCENE DIRECTOR NOT VALIDATED: provider=" + (data.provider || "unknown") + ", fallback=" + Boolean(data.fallback_mode) + ", diagnostics=" + JSON.stringify({providerFailures:data.providerFailures,groq:data.groqResponseMeta,gemini:data.geminiResponseMeta,directorOutputSummary:data.directorOutputSummary,parseDiagnostics:data.parseDiagnostics,outputPreview:data.outputPreview,outputTail:data.outputTail,validationError:data.validationError,fallbackReason:data.fallbackReason}));
 }
-if (data.vector_preview_ready !== true || !Array.isArray(data.shots) || data.shots.length < story.length || data.shots.length > story.length * 2) {
-  throw new Error("The real provider must return one or two complete animated shots per conceptual scene.");
+if (data.vector_preview_ready !== true || !Array.isArray(data.shots) || data.shots.length !== story.length) {
+  throw new Error("The real provider must return exactly one complete animated shot per conceptual scene for the four-shot visual audit.");
 }
 const sceneRange = (time, index) => {
   const matches = [...String(time || "").matchAll(/(\d{2}):(\d{2})/g)];
