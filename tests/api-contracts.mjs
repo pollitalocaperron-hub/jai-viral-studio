@@ -1386,6 +1386,58 @@ try {
     assert.equal(normalizedProp.parent_part_id, "torso");
   }
 
+  // Gemini's first valid plan may omit a complete hand/arm rig. The director requests one scoped repair instead of fabricating anatomy or accepting the incomplete plan.
+  {
+    const story = makeValidPlan().story;
+    const shots = makeValidDirectorShots(story);
+    const originalArms = new Map();
+    for (const shot of shots) {
+      shot.subject = "Chef cartoon que manipula ingredientes";
+      const arm = shot.layers.find(layer => layer.id === "arm");
+      originalArms.set(shot.shot_id, { ...arm });
+      shot.layers = shot.layers.filter(layer => layer.id !== "arm");
+      shot.layers.push({
+        id: "counter", description: "Superficie de trabajo de cocina", role: "environment",
+        path_d: "M 80 900 C 150 870 570 870 640 900 L 620 1100 L 100 1100 Z M 120 940 C 220 920 500 920 600 940 L 590 1060 L 130 1060 Z",
+        fill: "#D8E1E8", stroke: "#25364A", stroke_width: 6, pivot_x: 360, pivot_y: 1000
+      });
+      shot.animation_steps[0].target_id = "detail";
+      shot.animation_steps[0].action = "El detalle se mueve junto al ingrediente";
+    }
+    const repairedShots = shots.map(shot => ({
+      ...shot,
+      layers: [...shot.layers.filter(layer => layer.id !== "counter"), originalArms.get(shot.shot_id)],
+      animation_steps: shot.animation_steps.map((step, index) => index === 0
+        ? { ...step, target_id: "arm", action: "El brazo articulado acerca la mano al ingrediente" }
+        : { ...step })
+    }));
+    let geminiCalls = 0;
+    globalThis.fetch = async url => {
+      const target = String(url);
+      if (target.includes("api.groq.com")) return response({ error: { message: "Temporary Groq service unavailable" } }, 503);
+      if (target.includes("generativelanguage.googleapis.com")) {
+        geminiCalls++;
+        const text = JSON.stringify({ shots: geminiCalls === 1 ? shots : repairedShots });
+        return response({
+          candidates: [{ finishReason: "STOP", content: { parts: [{ text }] } }],
+          usageMetadata: { promptTokenCount: 1200, candidatesTokenCount: 1100, totalTokenCount: 2300 }
+        });
+      }
+      throw new Error("Unexpected provider in automatic character rig repair regression: " + target);
+    };
+    const rigRepairResponse = mockResponse();
+    await directScenesHandler({ method: "POST", body: { topic: "Chef con anatomía completa", script: "El chef manipula los ingredientes con sus manos.", story, retention_map: [] } }, rigRepairResponse);
+    assert.equal(rigRepairResponse.statusCode, 200, JSON.stringify(rigRepairResponse.body));
+    assert.equal(rigRepairResponse.body.fallback_mode, false);
+    assert.equal(rigRepairResponse.body.character_rig_repair_applied, true);
+    assert.equal(geminiCalls, 2, "One scoped Gemini repair must complete all missing rigs after the original plan is parsed.");
+    assert.ok(rigRepairResponse.body.shots.every(shot => shot.layers.length === 6 &&
+      shot.layers.some(layer => layer.part_id === "head") &&
+      shot.layers.some(layer => layer.part_id === "torso") &&
+      shot.layers.some(layer => layer.part_id === "arm" || layer.part_id === "hand")),
+      "Every character scene must retain exactly six layers and a complete articulated rig.");
+  }
+
   // Groq compact JSON mode is expanded and fully validated by the application.
   {
     const story = makeValidPlan().story;
