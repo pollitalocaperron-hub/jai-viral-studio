@@ -1688,7 +1688,7 @@ export default async function handler(req, res) {
               // Normalize provider SVG markup before portrait fitting; raw XML has no measurable vector bounds.
               normalizeDirectorLayer(layer);
               const vectorPath = typeof layer.path_d === "string" ? layer.path_d.trim() : "";
-              if (vectorPath.length >= 10 && vectorPath.length <= 1600 && /^[MmLlHhVvCcSsQqTtAaZz0-9.,+\-\s]+$/.test(vectorPath) && !/[Zz]/.test(vectorPath)) {
+              if (!isFineLineDetailLayer(layer) && vectorPath.length >= 10 && vectorPath.length <= 1600 && /^[MmLlHhVvCcSsQqTtAaZz0-9.,+\-\s]+$/.test(vectorPath) && !/[Zz]/.test(vectorPath)) {
                 layer.path_d = vectorPath + " Z";
               }
             }
