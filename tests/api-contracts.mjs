@@ -2552,28 +2552,39 @@ try {
       } : { ...layer })
     }));
     const repairedPath = "M 280 420 C 300 455 320 490 350 530";
-    let calls = 0;
+    const calls = [];
+    let repairIndex = 0;
     globalThis.fetch = async (url, options = {}) => {
-      calls++;
-      assert.ok(String(url).includes("generativelanguage.googleapis.com"));
-      if (calls === 1) return response({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify({ shots }) }] } }] });
-      const prompt = JSON.parse(options.body || "{}").contents?.[0]?.parts?.[0]?.text || "";
+      const target = String(url);
+      calls.push(target);
+      if (calls.length === 1) {
+        assert.ok(target.includes("generativelanguage.googleapis.com"));
+        return response({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify({ shots }) }] } }] });
+      }
+      const requestBody = JSON.parse(options.body || "{}");
+      const prompt = target.includes("api.groq.com")
+        ? requestBody.messages?.[1]?.content || ""
+        : requestBody.contents?.[0]?.parts?.[0]?.text || "";
       assert.match(prompt, /estructura lineal fina/i);
       assert.match(prompt, /SIN Z/);
-      const shotIndex = calls - 2;
+      const shotIndex = repairIndex++;
       assert.ok(shotIndex >= 0 && shotIndex < shots.length, "Each remaining invalid shot must receive one bounded geometry repair.");
-      return response({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify({
-        repairs: [{ shot_index: shotIndex, shot_id: shots[shotIndex].shot_id, scene_index: shots[shotIndex].scene_index, layers: [{
-          id: "vein_left", path_d: repairedPath, fill: "none", stroke: "#285A32", stroke_width: 3
-        }] }]
-      }) }] } }] });
+      const repairs = { repairs: [{ shot_index: shotIndex, shot_id: shots[shotIndex].shot_id, scene_index: shots[shotIndex].scene_index, layers: [{
+        id: "vein_left", path_d: repairedPath, fill: "none", stroke: "#285A32", stroke_width: 3
+      }] }] };
+      if (target.includes("api.groq.com")) {
+        return response({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(repairs) } }] });
+      }
+      assert.ok(target.includes("generativelanguage.googleapis.com"));
+      return response({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify(repairs) }] } }] });
     };
     const repaired = mockResponse();
     await directScenesHandler({ method: "POST", body: {
       topic: "Fotosíntesis", script: "La hoja conduce la energía solar.", story, retention_map: [], provider_preference: "gemini"
     } }, repaired);
     assert.equal(repaired.statusCode, 200, JSON.stringify(repaired.body));
-    assert.equal(calls, shots.length + 1, "The director must iterate until all eight shots pass, not stop after repairing only the first defect.");
+    assert.equal(calls.length, shots.length + 1, "The director must iterate until all eight shots pass, alternating free providers as needed.");
+    assert.ok(calls.some(url => url.includes("api.groq.com")), "At least one geometry repair must alternate to Groq after Gemini.");
     for (const shot of repaired.body.shots) {
       const vein = shot.layers.find(layer => layer.id === "vein_left");
       assert.equal(vein.path_d, repairedPath);
