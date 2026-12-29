@@ -3,9 +3,14 @@ import { auditRenderedShot } from "../jai-visual-audit.js";
 
 function frame(shift = 0) {
   const width = 720, height = 1280, data = new Uint8ClampedArray(width * height * 4);
-  const bg = [18, 32, 48];
-  for (let i = 0; i < width * height; i++) {
-    data[i * 4] = bg[0]; data[i * 4 + 1] = bg[1]; data[i * 4 + 2] = bg[2]; data[i * 4 + 3] = 255;
+  const corners = { tl: [8, 18, 36], tr: [24, 42, 58], bl: [28, 38, 48], br: [54, 52, 60] };
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const fx = x / (width - 1), fy = y / (height - 1);
+    const top = corners.tl.map((value, c) => value * (1 - fx) + corners.tr[c] * fx);
+    const bottom = corners.bl.map((value, c) => value * (1 - fx) + corners.br[c] * fx);
+    const color = top.map((value, c) => Math.round(value * (1 - fy) + bottom[c] * fy));
+    const i = (y * width + x) * 4;
+    data[i] = color[0]; data[i + 1] = color[1]; data[i + 2] = color[2]; data[i + 3] = 255;
   }
   const shapes = [
     [160 + shift, 260, 400 + shift, 720, [226, 154, 72]],
@@ -45,6 +50,7 @@ const shot = {
 const pass = auditRenderedShot({ shot, width: 720, height: 1280, pixels: frame(24), earlyPixels: frame(0), latePixels: frame(48) });
 assert.equal(pass.status, "pass", JSON.stringify(pass));
 assert.ok(pass.metrics.raster.colorBins >= 8);
+assert.equal(pass.metrics.raster.backgroundModel, "bilinear-corner-gradient", "Raster QC must account for illustrated gradient backdrops.");
 assert.ok(pass.metrics.frameDifferenceRatio >= .0008);
 assert.equal(pass.metrics.motion.physicalTargets, 2);
 
