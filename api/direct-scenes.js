@@ -575,8 +575,7 @@ function alignSingleShotScenesToStoryboard(shots, story) {
 function isScientificParticleLayer(layer) {
   const identity = [layer?.id, layer?.description].map(value => String(value || "")).join(" ")
     .toLowerCase().replace(/[_-]+/g, " ").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-  const bubble = /\b(bubble|bubbles|burbuja|burbujas)\b/.test(identity);
-  return !bubble && /\b(oxygen|molecule|co2|glucose|oxigeno|molecula|glucosa)\b/.test(identity);
+  return /\b(oxygen|bubble|bubbles|molecule|co2|glucose|oxigeno|burbuja|burbujas|molecula|glucosa)\b/.test(identity);
 }
 export function isDetailedVectorPath(path, role = "", partId = "", layer = null) {
   const value = String(path || "").trim();
