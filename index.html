@@ -883,12 +883,14 @@ async function inspectVisuals(internal=false){
   jaiLastStageError={status:error?.status||error?.statusCode||null,retryAfterSeconds:error?.retryAfterSeconds||null,code:error?.code||null};
   const providerUnavailable=error?.status===429||error?.status===503||error?.status===504||error?.statusCode===429||error?.name==="TimeoutError"||error?.name==="AbortError"||error?.name==="TypeError";
   const hasExplicitVisualRejection=visualAuditResults.some(item=>item&&!item.local_preflight&&item.status==="revise");
-  const localResults=providerUnavailable&&!hasExplicitVisualRejection
-   ?runLocalVisualPreflight(currentShotPlan.map((shot,index)=>({shot,sceneIndex:Number(shot.scene_index),auditIndex:index})))
-   :runLocalVisualPreflight(currentShotPlan.map((shot,index)=>({shot,sceneIndex:Number(shot.scene_index),auditIndex:index})));
-  if(providerUnavailable&&!hasExplicitVisualRejection)visualAuditResults=localResults;
+  const hasSimulatedInspection=visualAuditResults.some(item=>item?.simulated===true);
+  const localResults=runLocalVisualPreflight(currentShotPlan.map((shot,index)=>({shot,sceneIndex:Number(shot.scene_index),auditIndex:index})));
+  // A quota fallback may replace missing semantic results, but it must never erase a
+  // previously simulated inspection. Simulated approval remains blocked until explicit
+  // per-shot manual review; a later local raster pass is not semantic approval.
+  if(providerUnavailable&&!hasExplicitVisualRejection&&!hasSimulatedInspection)visualAuditResults=localResults;
   else localResults.forEach((item,index)=>{if(!visualAuditResults[index])visualAuditResults[index]=item;});
-  const localPassed=providerUnavailable&&!hasExplicitVisualRejection&&localResults.length===currentShotPlan.length&&localResults.every(item=>item.status==="pass");
+  const localPassed=providerUnavailable&&!hasExplicitVisualRejection&&!hasSimulatedInspection&&localResults.length===currentShotPlan.length&&localResults.every(item=>item.status==="pass");
   if(localPassed){
    setPipelineStage("audit",100,"Auditoría local independiente aprobada · "+localResults.length+" tomas","done");
    $("visualAuditStatus").textContent="Gemini Vision no está disponible (cuota/servicio); sin consumir otro proveedor, la auditoría local independiente aprobó todas las "+localResults.length+" tomas tras comprobar seis capas, diversidad cromática, ocupación, contraste, contornos y movimiento real entre fotogramas. Esta verificación raster no sustituye una revisión semántica humana; la exportación solo se habilita si los demás controles también pasan.";
