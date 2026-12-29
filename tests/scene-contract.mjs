@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { normalizeLegacyShot, validateSceneContract, getSceneReadiness } from "../api/jai-scene-contract.js";
-import { normalizeScientificFineLineLayer, isValidFineLineDetail, isDetailedVectorPath } from "../api/direct-scenes.js";
+import { normalizeScientificFineLineLayer, isValidFineLineDetail, isDetailedVectorPath, normalizeOversizedSemanticEffects } from "../api/direct-scenes.js";
 
 const legacy = {
   shot_id: "shot-01", scene_index: 0, start_seconds: 0, end_seconds: 4.5,
@@ -39,4 +39,19 @@ assert.equal(isDetailedVectorPath(compactEffect, "effect", "", { id: "small_glow
   "A compact effect must remain valid and visible.");
 assert.equal(isDetailedVectorPath(oversizedEffect, "effect", "", { id: "giant_spark", description: "Destello", role: "effect" }), false,
   "A giant effect must be rejected before it can obscure the main scene.");
+const oversizedSparkLayer = {
+  id: "energy_spark", description: "Chispa de energía luminosa", role: "effect",
+  path_d: oversizedEffect, fill: "#FFD700", stroke: "#FFAA00", stroke_width: 2,
+  pivot_x: 360, pivot_y: 420
+};
+const effectRepair = normalizeOversizedSemanticEffects([{ layers: [oversizedSparkLayer] }]);
+assert.equal(effectRepair.corrected, 1, "A clearly identified oversized spark may receive a local geometry-only correction.");
+assert.equal(oversizedSparkLayer.geometry_autocorrected, true);
+assert.equal(oversizedSparkLayer.geometry_correction_reason, "oversized_semantic_spark_replaced_with_compact_vector_burst");
+assert.equal(isDetailedVectorPath(oversizedSparkLayer.path_d, "effect", "", oversizedSparkLayer), true,
+  "The corrected spark must remain a compact, valid effect layer.");
+const unknownOversizedEffect = { ...oversizedSparkLayer, id: "unknown_fx", description: "Decorative background slab", path_d: oversizedEffect, geometry_autocorrected: false };
+const unknownRepair = normalizeOversizedSemanticEffects([{ layers: [unknownOversizedEffect] }]);
+assert.equal(unknownRepair.corrected, 0, "Unrecognized oversized effects must not be silently replaced with generic local geometry.");
+assert.equal(unknownOversizedEffect.path_d, oversizedEffect);
 
