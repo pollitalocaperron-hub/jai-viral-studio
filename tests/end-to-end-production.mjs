@@ -312,6 +312,18 @@ const server = http.createServer((req, res) => {
         // Exercise the production quota-independent fallback deterministically:
         // the app must audit every rendered shot locally and keep semantic approval distinct.
         if (process.env.JAI_FORCE_LOCAL_VISUAL_AUDIT === "1") {
+          const realPlanInspectionBatches = Math.ceil(realScenePlan.shots.length / 4);
+          // The first batch validates per-shot local preflight; the second validates
+          // the encoded MP4. A later orchestration retry deliberately returns a
+          // simulated result so the checkpoint test proves it remains blocked.
+          if (counters.inspect > realPlanInspectionBatches * 2) {
+            res.end(JSON.stringify({ inspection_mode: "simulated", results: images.map((_, scene_index) => ({
+              scene_index, status: "pass", score: 96,
+              reason: "Simulación de checkpoint; no acredita calidad artística.",
+              issues: []
+            })) }));
+            return;
+          }
           res.statusCode = 429;
           res.end(JSON.stringify({ error: "Gemini Vision quota exhausted (deterministic fallback test)." }));
           return;
@@ -831,6 +843,13 @@ try {
   assert.equal(autoScrollTransitions.length, 2, "Automatic navigation must scroll once per stage transition, not on every progress update");
   assert.ok(autoScrollTransitions.every(item => item.behavior === "smooth" || item.behavior === "auto"), "Automatic stage navigation must use supported scroll behavior");
 
+  // Force a fresh inspection in the orchestrator scenario. The prior local
+  // pass belongs to the completed export and must not mask the simulated QA stop.
+  await page.evaluate(() => {
+    visualAuditResults = Array.from({ length: currentShotPlan.length }, () => null);
+    renderVisualScenes();
+    updateRenderGate();
+  });
   const providerCallsBeforeOrchestration = { ...counters };
   const immediateResetStatus = await page.evaluate(() => {
     // Dispatch both clicks in one browser task so the reset check observes the
