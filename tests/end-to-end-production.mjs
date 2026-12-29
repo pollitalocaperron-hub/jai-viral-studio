@@ -576,7 +576,7 @@ try {
   if (realScenePlan) {
     await page.waitForFunction(() => {
       const status = document.querySelector("#visualAuditStatus")?.textContent || "";
-      return /Gemini Vision aprobó todas|Gemini Vision dejó|Auditoría local independiente aprobó|No se pudo completar el ciclo de inspección|Gemini alcanzó su límite gratuito/.test(status);
+      return /Gemini Vision aprobó todas|Gemini Vision dejó|auditoría local independiente aprobó|No se pudo completar el ciclo de inspección|Gemini alcanzó su límite gratuito/.test(status);
     }, null, { timeout: 240000 });
     const visualAuditText = await page.locator("#visualAuditStatus").innerText();
     const visualAuditFailureEvidence = await page.evaluate(() => ({
@@ -595,7 +595,7 @@ try {
     );
     if (process.env.JAI_FORCE_LOCAL_VISUAL_AUDIT === "1") {
       assert.ok(localAuditFallback, "Quota-independent fallback must independently pass every real AI-directed shot, never a partial set: " + JSON.stringify(visualAuditFailureEvidence));
-      assert.match(visualAuditText, /Auditoría local independiente aprobó todas las \d+ tomas/, "The local pass must disclose its deterministic, non-semantic scope.");
+      assert.match(visualAuditText, /auditoría local independiente aprobó todas las \d+ tomas/, "The local pass must disclose its deterministic, non-semantic scope.");
       assert.equal(counters.inspect, expectedInspectionBatches, "The forced quota test must make only the single expected unavailable inspection request.");
       assert.equal(counters.inspectedImages, realScenePlan.shots.length, "The unavailable inspector request must still be associated with every directed shot.");
     } else {
