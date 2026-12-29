@@ -503,8 +503,14 @@ function normalizeDirectorLayer(layer) {
   const raw = String(layer?.path_d ?? "");
   const palette = { subject:"#E7A65A", head:"#F0C49A", arm:"#E7A65A", context:"#D8E1E8", detail:"#E9D16C", prop:"#8FA9C4" };
   const validPaint = value => /^#[0-9a-fA-F]{6}$/.test(String(value || "")) || value === "none";
-  if (!validPaint(layer.fill)) layer.fill = readDirectorSvgAttribute(raw,"fill") || palette[layer.id] || "#D8E1E8";
-  if (!validPaint(layer.stroke)) layer.stroke = readDirectorSvgAttribute(raw,"stroke") || "#25364A";
+  if (!validPaint(layer.fill)) {
+    const extractedFill = readDirectorSvgAttribute(raw,"fill");
+    layer.fill = validPaint(extractedFill) ? extractedFill : (palette[layer.id] || "#D8E1E8");
+  }
+  if (!validPaint(layer.stroke)) {
+    const extractedStroke = readDirectorSvgAttribute(raw,"stroke");
+    layer.stroke = validPaint(extractedStroke) && extractedStroke !== "none" ? extractedStroke : "#25364A";
+  }
   // Fine scientific structures are open strokes, never filled silhouettes; enforce the semantic paint contract at normalization.
   if (isFineLineDetailLayer(layer)) layer.fill = "none";
   else if (layer.fill === "none") layer.fill = palette[layer.id] || "#D8E1E8";
