@@ -568,6 +568,17 @@ try {
       return /Gemini Vision aprobó todas|Gemini Vision dejó|No se pudo completar el ciclo de inspección|Gemini alcanzó su límite gratuito/.test(status);
     }, null, { timeout: 240000 });
     const visualAuditText = await page.locator("#visualAuditStatus").innerText();
+    const visualAuditFailureEvidence = await page.evaluate(() => ({
+      status: document.querySelector("#visualAuditStatus")?.textContent || "",
+      stageError: jaiLastStageError || null,
+      inspection: { requests: visualAuditResults.length, results: visualAuditResults.map(item => item ? { scene_index:item.scene_index, shot_id:item.shot_id, status:item.status, simulated:item.simulated, score:item.score, reason:item.reason, issues:item.issues } : null) },
+      pipeline: typeof getPipelineState === "function" ? getPipelineState() : null
+    }));
+    fs.mkdirSync(path.join(root,"artifacts"),{recursive:true});
+    fs.writeFileSync(path.join(root,"artifacts","jai-visual-audit-evidence.json"),JSON.stringify({
+      visualAuditText, visualAuditFailureEvidence, counters,
+      expectedInspectionBatches, expectedShots: realScenePlan.shots.map(shot => ({shot_id:shot.shot_id,scene_index:shot.scene_index,layers:shot.layers?.length,animation_steps:shot.animation_steps?.length}))
+    },null,2));
     assert.ok(counters.inspect >= expectedInspectionBatches, "Every real AI-directed shot must reach the live Gemini Vision endpoint");
     assert.ok(counters.inspectedImages >= realScenePlan.shots.length, "Gemini Vision must receive every real AI-directed frame, including re-inspections after repair");
     assert.match(visualAuditText, /Gemini Vision aprobó todas las \d+ tomas/, "A real AI scene plan is successful only after Gemini Vision approves every rendered shot; JSON validity or manual approval cannot substitute");
