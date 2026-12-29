@@ -317,6 +317,17 @@ const server = http.createServer((req, res) => {
         // Counters are isolated from earlier fixture flows so a retry can never
         // accidentally receive a synthetic semantic approval.
         if (process.env.JAI_FORCE_LOCAL_VISUAL_AUDIT === "1") {
+          const realPlanInspectionBatches = Math.ceil(realScenePlan.shots.length / 4);
+          // First inspection round exercises local quota fallback. A later orchestrator
+          // retry returns an explicitly simulated result to verify checkpoint blocking.
+          if (realPlanInspectCalls > realPlanInspectionBatches) {
+            res.end(JSON.stringify({ inspection_mode: "simulated", results: images.map((_, scene_index) => ({
+              scene_index, status: "pass", score: 96,
+              reason: "Simulación de checkpoint; no acredita calidad artística.",
+              issues: []
+            })) }));
+            return;
+          }
           res.statusCode = 429;
           res.end(JSON.stringify({ error: "Gemini Vision quota exhausted (deterministic fallback test)." }));
           return;
