@@ -2495,6 +2495,26 @@ export default async function handler(req, res) {
           scene_index: target.scene_index,
           layers: target.layers.map(layer => ({ id: layer.id, face_overlap_head: layer.face_overlap_head === true }))
         }));
+        const applyScopedGeometryRepair = (targets, repair, responseText, finishReason, providerName) => {
+          const expected = targets.flatMap(target => target.layers.map(layer => target.shot_index + ":" + layer.id));
+          const expectedSet = new Set(expected);
+          const scopedRepair = {
+            repairs: (repair?.repairs || []).map(item => ({
+              ...item,
+              layers: (item.layers || []).filter(layer => expectedSet.has(Number(item.shot_index) + ":" + String(layer.id || "")))
+            })).filter(item => (item.layers || []).length > 0)
+          };
+          const returned = scopedRepair.repairs.flatMap(item => (item.layers || []).map(layer => Number(item.shot_index) + ":" + String(layer.id || "")));
+          const missing = expected.filter(key => !returned.includes(key));
+          if (missing.length || returned.length !== expected.length || new Set(returned).size !== expected.length) {
+            throw new Error(providerName + " geometry repair omitted or duplicated requested layer IDs: missing=" + JSON.stringify(missing) +
+              ", returned=" + JSON.stringify(returned) + ", finishReason=" + String(finishReason || "unknown") +
+              ", response=" + String(responseText || "").slice(0, 900));
+          }
+          const updated = mergeGeometryRepairPaths(parsed.shots, scopedRepair);
+          if (updated !== expected.length) throw new Error(providerName + " geometry repair applied " + updated + "/" + expected.length + " layers.");
+          return updated;
+        };
         const requestGeometryRepair = async (targets, attempt) => {
           const repairPrompt = [
             "Eres un ilustrador vectorial 2D profesional. Repara todas y solo las capas enumeradas.",
@@ -2507,52 +2527,60 @@ export default async function handler(req, res) {
             "Rutas no ambientales: mínimo 60 caracteres, dos curvas C/Q o seis segmentos L/H/V. Efectos: mínimo 20 caracteres y una curva o cuatro segmentos. Las piezas articuladas de personaje también deben superar el área visible mínima; amplía manos y dedos con silueta clara sin convertirlos en puntos o trazos diminutos, conservando su pivote y articulación. Cierra cada ruta con Z y conserva el área/posición semántica salvo cuando face_overlap_head=true: en ese caso redibuja TODA la capa para que quede por debajo de y=780 y no intersecte el rectángulo de cabeza/cara. Coordenadas en 0..720 x 0..1280.",
             "Intento: " + attempt + ". Objetivos exactos: " + JSON.stringify(summarizeRepairTargets(targets))
           ].join("\\n");
-          const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
-            method: "POST",
-            headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
-            body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: repairPrompt }] }], generationConfig: { responseMimeType: "application/json", temperature: attempt === 1 ? 0.15 : 0.05, maxOutputTokens: 4500 } }),
-            signal: AbortSignal.timeout(45000)
-          });
-          const raw = await response.text();
-          const data = parseProviderPayload(raw, response, "Gemini");
-          geminiResponseMeta = {
-            finishReason: data.candidates?.[0]?.finishReason || null,
-            promptTokenCount: data.usageMetadata?.promptTokenCount ?? null,
-            candidatesTokenCount: data.usageMetadata?.candidatesTokenCount ?? null,
-            totalTokenCount: data.usageMetadata?.totalTokenCount ?? null,
-            geometryRepairBatch: targets[0]?.shot_index,
-            geometryRepairAttempt: attempt
-          };
-          const responseText = data.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "";
-          const repair = parseGeometryRepairOutput(responseText);
-          const expected = targets.flatMap(target => target.layers.map(layer => target.shot_index + ":" + layer.id));
-          const expectedSet = new Set(expected);
-          // Providers may return a superset of the requested repairs. Scope the merge to
-          // this exact batch so extra valid paths cannot overwrite unrelated shots.
-          const scopedRepair = {
-            repairs: (repair?.repairs || []).map(item => ({
-              ...item,
-              layers: (item.layers || []).filter(layer => expectedSet.has(Number(item.shot_index) + ":" + String(layer.id || "")))
-            })).filter(item => (item.layers || []).length > 0)
-          };
-          const returned = scopedRepair.repairs.flatMap(item => (item.layers || []).map(layer => Number(item.shot_index) + ":" + String(layer.id || "")));
-          const updated = mergeGeometryRepairPaths(parsed.shots, scopedRepair);
-          const missing = expected.filter(key => !returned.includes(key));
-          if (missing.length || updated !== expected.length) {
-            throw new Error("Reparación geométrica incompleta: merged=" + updated + "/" + expected.length +
-              ", missing=" + JSON.stringify(missing) + ", finishReason=" + String(geminiResponseMeta.finishReason || "unknown") +
-              ", response=" + responseText.slice(0, 900));
+          try {
+            const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
+              method: "POST",
+              headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
+              body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: repairPrompt }] }], generationConfig: { responseMimeType: "application/json", temperature: attempt === 1 ? 0.15 : 0.05, maxOutputTokens: 4500 } }),
+              signal: AbortSignal.timeout(45000)
+            });
+            const raw = await response.text();
+            const data = parseProviderPayload(raw, response, "Gemini");
+            geminiResponseMeta = {
+              finishReason: data.candidates?.[0]?.finishReason || null,
+              promptTokenCount: data.usageMetadata?.promptTokenCount ?? null,
+              candidatesTokenCount: data.usageMetadata?.candidatesTokenCount ?? null,
+              totalTokenCount: data.usageMetadata?.totalTokenCount ?? null,
+              geometryRepairBatch: targets[0]?.shot_index,
+              geometryRepairAttempt: attempt
+            };
+            const responseText = data.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "";
+            const repair = parseGeometryRepairOutput(responseText);
+            return applyScopedGeometryRepair(targets, repair, responseText, geminiResponseMeta.finishReason, "Gemini");
+          } catch (error) {
+            error.repairPrompt = repairPrompt;
+            throw error;
           }
-          return updated;
         };
         for (const batch of repairBatches) {
           try {
             await requestGeometryRepair([batch], 1);
           } catch (firstError) {
-            // One focused retry for this exact shot/layer subset; never accept a partial batch.
-            await requestGeometryRepair([batch], 2).catch(retryError => {
-              throw new Error(String(retryError?.message || firstError?.message || "No se pudo reparar la geometría."));
-            });
+            // One focused Gemini retry for the same defect. If it still omits IDs,
+            // ask Groq for the exact same batch before failing the complete plan.
+            try {
+              await requestGeometryRepair([batch], 2);
+            } catch (retryError) {
+              if (!process.env.GROQ_API_KEY) throw retryError;
+              try {
+                const groqRepair = await requestGroqGeometryRepair(retryError.repairPrompt || firstError.repairPrompt, 45000, 4500);
+                const applied = applyScopedGeometryRepair([batch], groqRepair.repair, groqRepair.output, "stop", "Groq");
+                groqResponseMeta = {
+                  ...(groqResponseMeta || {}),
+                  finishReason: "stop",
+                  geometryRepairBatch: batch.shot_index,
+                  geometryRepairFallback: true,
+                  fallbackFrom: "Gemini 3.5 Flash-Lite"
+                };
+                console.warn("[JAI][Scene Director] Groq completó el lote geométrico que Gemini dejó incompleto:", JSON.stringify({ shotIndex: batch.shot_index, repairedLayers: applied }));
+              } catch (groqError) {
+                groqError.providerFailures = [
+                  { provider: "Gemini 3.5 Flash-Lite", status: Number(retryError?.status || 502), message: String(retryError?.message || "Gemini omitted geometry IDs").slice(0, 220) },
+                  { provider: "Groq GPT-OSS 120B", status: Number(groqError?.status || 502), message: String(groqError?.message || "Groq geometry repair failed").slice(0, 220) }
+                ];
+                throw groqError;
+              }
+            }
           }
         }
         validationError = validateShots(parsed.shots, story);
