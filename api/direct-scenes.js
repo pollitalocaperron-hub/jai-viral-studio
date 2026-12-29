@@ -1737,8 +1737,8 @@ export default async function handler(req, res) {
               const tinyEffect = role === "effect" && currentBounds &&
                 (currentBounds.width < 12 || currentBounds.height < 12 || currentBounds.areaRatio < 0.00015);
               const semanticRoleProfile = tinyEffect
-                ? { role: null, options: { targetAreaRatio: 0.001, minAreaRatio: 0.00015, maxAreaRatio: 0.08,
-                    maxWidth: 120, maxHeight: 120, centerX: currentCenterX, centerY: currentCenterY, minWidth: 12, minHeight: 12 } }
+                ? { role: null, options: { targetAreaRatio: 0.002, minAreaRatio: 0.00015, maxAreaRatio: 0.08,
+                    maxWidth: 120, maxHeight: 180, centerX: currentCenterX, centerY: currentCenterY, minWidth: 12, minHeight: 12 } }
                 : ["detail", "evidence"].includes(role)
                   ? layerProfiles.detail
                   : ["prop", "object", "tool", "utensil", "ingredient", "appliance", "appliance_component"].includes(role)
