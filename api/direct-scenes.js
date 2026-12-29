@@ -2207,6 +2207,7 @@ export default async function handler(req, res) {
       if (returned.length !== expected.length || new Set(returned).size !== expected.length || expected.some(key => !returned.includes(key))) {
         throw new Error("Gemini no devolvió exactamente las capas requeridas para la reparación geométrica.");
       }
+      const validationErrorBeforeRepair = String(validationError || "");
       const updated = mergeGeometryRepairPaths(parsed.shots, repair);
       if (updated !== expected.length) throw new Error("La reparación geométrica aplicó " + updated + "/" + expected.length + " capas.");
       validationError = validateShots(parsed.shots, story);
@@ -2226,7 +2227,8 @@ export default async function handler(req, res) {
         }));
         const retryPrompt = repairPrompt + "\n\nSEGUNDO INTENTO OBLIGATORIO: la primera ruta fue rechazada por el validador con este error: " + validationError +
           ". Corrige específicamente ese defecto. La ruta debe cumplir todos los mínimos de longitud, curvas, cierre Z y área visible; no repitas la geometría rechazada. Objetivos actuales: " + JSON.stringify(retryTargets);
-        const retryResult = await requestGeminiGeometryRepairWithGroqFallback(retryPrompt, 24000, 3200, false);
+        const forceGroqRetry = Boolean(process.env.GROQ_API_KEY) && String(validationError || "") !== validationErrorBeforeRepair && repairResult.provider === "Gemini 3.5 Flash-Lite";
+        const retryResult = await requestGeminiGeometryRepairWithGroqFallback(retryPrompt, 24000, 3200, forceGroqRetry);
         geometryRepairProviderUsed = retryResult.provider;
         const retryRepair = retryResult.repair;
         const retryReturned = (retryRepair?.repairs || []).flatMap(item => (item.layers || []).map(layer => Number(item.shot_index) + ":" + String(layer.id || "")));
