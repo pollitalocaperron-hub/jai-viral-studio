@@ -97,3 +97,5 @@ export function auditRenderedShot({ shot, width, height, pixels, earlyPixels, la
     metrics: { raster: mid, frameDifferenceRatio, motion }
   };
 }
+
+if (typeof window !== "undefined") window.JAIVisualAudit = { auditRenderedShot };
