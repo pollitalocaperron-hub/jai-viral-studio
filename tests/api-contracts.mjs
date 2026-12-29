@@ -54,8 +54,9 @@ assert.match(frontendSource, /exportedParts\.has\(reusableKey\)/, "PNG export mu
 assert.match(frontendSource, /canvas\.toDataURL\("image\/png"\)/, "Character layer export must encode transparent canvas output as PNG.");
 assert.match(frontendSource, /currentDurationValidation\?\.within_tolerance&&timelineState\.items\.length&&auditReady&&imagesReady&&hasVoice&&animationRendererReady\(\)/, "Final 2D export must require a validated timeline, approved visuals, narration, scene images and animation-ready vector layers.");
 assert.match(frontendSource, /function runLocalVisualPreflight\(auditUnits\)/, "A local structural preflight must be available when Gemini Vision is unavailable.");
-assert.match(frontendSource, /status:"revise",score:null,reason:"Revisión estructural local completada/, "Local preflight must never claim semantic approval or an AI pass.");
-assert.match(frontendSource, /Requiere inspección humana/, "Local preflight must explicitly require human review.");
+assert.match(frontendSource, /window\.JAIVisualAudit\.auditRenderedShot/, "Local fallback must run the deterministic raster auditor against the rendered vector shot.");
+assert.match(frontendSource, /audit_mode:"deterministic_local"/, "Local approvals must identify their deterministic audit mode.");
+assert.match(frontendSource, /no sustituye una revisión semántica humana/, "Local raster QA must disclose that it does not replace semantic human review.");
 assert.match(frontendSource, /localResults\.length/, "Provider failure must report the locally inspected shot count.");
 assert.match(frontendSource, /sin consumir otro proveedor/, "Local fallback must not call a second AI provider.");
 assert.match(frontendSource, /async function repairRejectedVisualShots\(feedback\)/, "Visual inspection defects must be sent back to the scene director.");
