@@ -648,7 +648,7 @@ async function designAnimationShots(internal=false){
     if(typeof layer.path_d!=="string"||!getVectorPath(layer))return false;
     if(["environment","context","background"].includes(role))return true;
     const fineLineIdentity=[layer.id,layer.description].map(value=>String(value||"")).join(" ").toLowerCase().replace(/[_-]+/g," ").normalize("NFD").replace(/[\u0300-\u036f]/g,"");
-    const transientEffect=/\b(particle|spark|steam|smoke|droplet|splash|flame|glow|vapor|vapour|dust|ember)\b/.test(fineLineIdentity);const fineLine=role==="detail"&&!transientEffect&&/\b(vein|veins|vascular|vessel|vessels|xylem|stoma|stomata|pore|pores|cell.?grid|cell.?wall|membrane|capillary|filament|fiber|fibre|nerve|nervure|nervio|nervadura|estoma|poro|membrana|vaso conductor|vasos conductores)\b/.test(fineLineIdentity);
+    const transientEffect=/\b(particle|spark|steam|smoke|droplet|splash|flame|glow|vapor|vapour|dust|ember|beam|photon|ray|sunlight|luminous)\b/.test(fineLineIdentity);const fineLine=role==="detail"&&!transientEffect&&/\b(vein|veins|vascular|vessel|vessels|xylem|stoma|stomata|pore|pores|cell.?grid|cell.?wall|membrane|capillary|filament|fiber|fibre|nerve|nervure|nervio|nervadura|estoma|poro|membrana|vaso conductor|vasos conductores)\b/.test(fineLineIdentity);
     const scientificParticle=/\b(oxygen|bubble|molecule|co2|glucose|oxigeno|burbuja|molecula|glucosa)\b/.test(fineLineIdentity);
     if(fineLine&&(layer.fill!=="none"||!/^#[0-9a-f]{6}$/i.test(String(layer.stroke||""))||Number(layer.stroke_width)<1.5))return false;
     const effect=role==="effect",minLength=fineLine?18:effect?20:60,minCurves=scientificParticle?3:fineLine||effect?1:2,minLines=scientificParticle?8:fineLine?2:effect?4:6;
