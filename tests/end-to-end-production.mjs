@@ -309,8 +309,13 @@ const server = http.createServer((req, res) => {
       const images = Array.isArray(body.images) ? body.images : [];
       counters.inspectedImages += images.length;
       if (realScenePlan) {
-        // Real AI plans must be audited by the actual Gemini Vision handler against
-        // the rasterized frame payloads. A JSON-valid plan is never sufficient for success.
+        // Exercise the production quota-independent fallback deterministically:
+        // the app must audit every rendered shot locally and keep semantic approval distinct.
+        if (process.env.JAI_FORCE_LOCAL_VISUAL_AUDIT === "1") {
+          res.statusCode = 429;
+          res.end(JSON.stringify({ error: "Gemini Vision quota exhausted (deterministic fallback test)." }));
+          return;
+        }
         const inspectionResponse = apiResponse();
         await inspectVisualHandler({ method: "POST", headers: {}, body }, inspectionResponse);
         res.statusCode = inspectionResponse.statusCode;
@@ -571,7 +576,7 @@ try {
   if (realScenePlan) {
     await page.waitForFunction(() => {
       const status = document.querySelector("#visualAuditStatus")?.textContent || "";
-      return /Gemini Vision aprobó todas|Gemini Vision dejó|No se pudo completar el ciclo de inspección|Gemini alcanzó su límite gratuito/.test(status);
+      return /Gemini Vision aprobó todas|Gemini Vision dejó|Auditoría local independiente aprobó|No se pudo completar el ciclo de inspección|Gemini alcanzó su límite gratuito/.test(status);
     }, null, { timeout: 240000 });
     const visualAuditText = await page.locator("#visualAuditStatus").innerText();
     const visualAuditFailureEvidence = await page.evaluate(() => ({
@@ -585,9 +590,19 @@ try {
       visualAuditText, visualAuditFailureEvidence, counters,
       expectedInspectionBatches, expectedShots: realScenePlan.shots.map(shot => ({shot_id:shot.shot_id,scene_index:shot.scene_index,layers:shot.layers?.length,animation_steps:shot.animation_steps?.length}))
     },null,2));
-    assert.ok(counters.inspect >= expectedInspectionBatches, "Every real AI-directed shot must reach the live Gemini Vision endpoint");
-    assert.ok(counters.inspectedImages >= realScenePlan.shots.length, "Gemini Vision must receive every real AI-directed frame, including re-inspections after repair");
-    assert.match(visualAuditText, /Gemini Vision aprobó todas las \d+ tomas/, "A real AI scene plan is successful only after Gemini Vision approves every rendered shot; JSON validity or manual approval cannot substitute");
+    const localAuditFallback = visualAuditResults.length === realScenePlan.shots.length && visualAuditResults.every(item =>
+      item?.status === "pass" && item.local_preflight === true && item.audit_mode === "deterministic_local" && !item.simulated
+    );
+    if (process.env.JAI_FORCE_LOCAL_VISUAL_AUDIT === "1") {
+      assert.ok(localAuditFallback, "Quota-independent fallback must independently pass every real AI-directed shot, never a partial set: " + JSON.stringify(visualAuditFailureEvidence));
+      assert.match(visualAuditText, /Auditoría local independiente aprobó todas las \d+ tomas/, "The local pass must disclose its deterministic, non-semantic scope.");
+      assert.equal(counters.inspect, expectedInspectionBatches, "The forced quota test must make only the single expected unavailable inspection request.");
+      assert.equal(counters.inspectedImages, realScenePlan.shots.length, "The unavailable inspector request must still be associated with every directed shot.");
+    } else {
+      assert.ok(counters.inspect >= expectedInspectionBatches, "Every real AI-directed shot must reach the visual inspector");
+      assert.ok(counters.inspectedImages >= realScenePlan.shots.length, "The visual inspector must receive every real AI-directed frame, including re-inspections after repair");
+      assert.match(visualAuditText, /Gemini Vision aprobó todas las \d+ tomas/, "A live semantic pass must approve every rendered shot; JSON validity or manual approval cannot substitute");
+    }
     const renderGateDiagnostics = await page.evaluate(() => ({
       buttonDisabled: document.querySelector("#renderVideo")?.disabled ?? null,
       renderStatus: document.querySelector("#renderStatus")?.textContent || "",
@@ -746,29 +761,43 @@ try {
       return prior.reduce((sum,value,pixel)=>sum+Math.abs(value-frame.bytes[pixel]),0)/prior.length;
     });
     assert.ok(differences.every(value=>value>0.25),"The final MP4 must preserve visible frame-to-frame semantic subject, ingredient and tool movement, not only a static image.");
-    const visionImages=[];
-    for(let sceneIndex=0;sceneIndex<4;sceneIndex++){
-      const time=6+sceneIndex*9, framePath=path.join(root,"artifacts","jai-final-scene-"+(sceneIndex+1)+".jpg");
-      const frame=spawnSync("ffmpeg",["-y","-v","error","-ss",String(time),"-i",exportPath,"-frames:v","1","-vf","scale=360:640","-q:v","4",framePath],{encoding:"utf8"});
-      assert.equal(frame.status,0,"FFmpeg must extract final MP4 scene "+(sceneIndex+1)+": "+frame.stderr);
-      const shot=realScenePlan.shots[sceneIndex];
-      visionImages.push({image_base64:fs.readFileSync(framePath).toString("base64"),subject:shot.subject,state:shot.visual_state,action:shot.visual_action,proof:shot.visual_prompt_en});
-    }
-    const visionResponse=apiResponse();
-    await inspectVisualHandler({
-      method:"POST", headers:{},
-      body:{
-        topic: realScenePlan ? "Cómo funciona la fotosíntesis: de la luz solar a la energía química" : "Cómo preparar una hamburguesa jugosa en sartén",
-        script: realScenePlan ? realScenePlan.shots.map(shot => String(shot.narration_segment || "")).join(" ") : "El chef prepara, sazona, cocina y presenta una hamburguesa.",
-        style_profile_id:"cinematic-cartoon-story",images:visionImages
+    if (process.env.JAI_FORCE_LOCAL_VISUAL_AUDIT === "1") {
+      const localReport = await page.evaluate(() => window.jaiMp4VisualAuditDiagnostic || null);
+      assert.ok(localReport, "The application must persist its independent MP4 visual audit report.");
+      assert.equal(localReport.media, "final-mp4");
+      assert.equal(localReport.audit_mode, "deterministic_local_mp4");
+      assert.equal(localReport.shot_count, realScenePlan.shots.length);
+      assert.equal(localReport.passed, realScenePlan.shots.length);
+      assert.equal(localReport.rejected, 0);
+      assert.equal(localReport.results?.length, realScenePlan.shots.length);
+      assert.ok(localReport.results.every(item => item.status === "pass" && item.audit_mode === "deterministic_local_mp4"), "Every encoded MP4 shot must pass its own raster audit.");
+      fs.writeFileSync(path.join(root,"artifacts","jai-final-mp4-visual-report.json"),JSON.stringify({report:localReport,motionFrames:motionFrames.map(({bytes,...rest})=>rest),frameDifferences:differences},null,2));
+      console.log("PASS real AI-directed scenes exported to MP4; FFmpeg verified H.264/AAC, visible motion and independent per-shot raster QC without Gemini Vision quota.");
+    } else {
+      const visionImages=[];
+      for(let sceneIndex=0;sceneIndex<4;sceneIndex++){
+        const time=6+sceneIndex*9, framePath=path.join(root,"artifacts","jai-final-scene-"+(sceneIndex+1)+".jpg");
+        const frame=spawnSync("ffmpeg",["-y","-v","error","-ss",String(time),"-i",exportPath,"-frames:v","1","-vf","scale=360:640","-q:v","4",framePath],{encoding:"utf8"});
+        assert.equal(frame.status,0,"FFmpeg must extract final MP4 scene "+(sceneIndex+1)+": "+frame.stderr);
+        const shot=realScenePlan.shots[sceneIndex];
+        visionImages.push({image_base64:fs.readFileSync(framePath).toString("base64"),subject:shot.subject,state:shot.visual_state,action:shot.visual_action,proof:shot.visual_prompt_en});
       }
-    },visionResponse);
-    const visionData=visionResponse.body || {};
-    assert.equal(visionResponse.statusCode,200,"Gemini Vision must inspect the actual exported MP4 frames: "+JSON.stringify(visionData));
-    assert.equal(visionData.results?.length,4,"Gemini Vision must inspect one frame from each conceptual scene.");
-    assert.ok(visionData.results.every(item=>item.status==="pass"&&Number(item.score)>=80&&(item.issues||[]).length===0),"Every final MP4 scene must pass independent Gemini Vision inspection: "+JSON.stringify(visionData.results));
-    fs.writeFileSync(path.join(root,"artifacts","jai-final-mp4-vision-report.json"),JSON.stringify({model:visionData.model,results:visionData.results,motionFrames:motionFrames.map(({bytes,...rest})=>rest),frameDifferences:differences},null,2));
-    console.log("PASS real Groq-directed semantic scenes exported to MP4; FFmpeg verified visible motion and Gemini Vision approved all four final scenes.");
+      const visionResponse=apiResponse();
+      await inspectVisualHandler({
+        method:"POST", headers:{},
+        body:{
+          topic: "Cómo funciona la fotosíntesis: de la luz solar a la energía química",
+          script: realScenePlan.shots.map(shot => String(shot.narration_segment || "")).join(" "),
+          style_profile_id:"cinematic-cartoon-story",images:visionImages
+        }
+      },visionResponse);
+      const visionData=visionResponse.body || {};
+      assert.equal(visionResponse.statusCode,200,"Gemini Vision must inspect the actual exported MP4 frames: "+JSON.stringify(visionData));
+      assert.equal(visionData.results?.length,realScenePlan.shots.length,"Gemini Vision must inspect one frame from each conceptual scene.");
+      assert.ok(visionData.results.every(item=>item.status==="pass"&&Number(item.score)>=80&&(item.issues||[]).length===0),"Every final MP4 scene must pass independent Gemini Vision inspection: "+JSON.stringify(visionData.results));
+      fs.writeFileSync(path.join(root,"artifacts","jai-final-mp4-vision-report.json"),JSON.stringify({model:visionData.model,results:visionData.results,motionFrames:motionFrames.map(({bytes,...rest})=>rest),frameDifferences:differences},null,2));
+      console.log("PASS real Groq-directed semantic scenes exported to MP4; FFmpeg verified visible motion and Gemini Vision approved all final scenes.");
+    }
   }
   // Exercise the app-integrated orchestrator and durable resume after a simulated QA rejection.
   const autoScrollTransitions = await page.evaluate(() => {
