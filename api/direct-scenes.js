@@ -1717,7 +1717,16 @@ export default async function handler(req, res) {
               // Normalize provider SVG markup before portrait fitting; raw XML has no measurable vector bounds.
               normalizeDirectorLayer(layer);
               const vectorPath = typeof layer.path_d === "string" ? layer.path_d.trim() : "";
-              if (!isFineLineDetailLayer(layer) && vectorPath.length >= 10 && vectorPath.length <= 1600 && /^[MmLlHhVvCcSsQqTtAaZz0-9.,+\-\s]+$/.test(vectorPath) && !/[Zz]/.test(vectorPath)) {
+              if (isFineLineDetailLayer(layer)) {
+                // Scientific veins, vessels and pores are stroke-only details. Normalize
+                // their paint contract here because path-only geometry repair cannot fix fill/stroke metadata.
+                layer.path_d = vectorPath.replace(/[Zz]/g, "").trim();
+                layer.fill = "none";
+                if (!/^#[0-9a-f]{6}$/i.test(String(layer.stroke || "")) || String(layer.stroke).toLowerCase() === "#000000") {
+                  layer.stroke = "#243447";
+                }
+                layer.stroke_width = Math.max(1.5, Math.min(8, Number(layer.stroke_width) || 2));
+              } else if (vectorPath.length >= 10 && vectorPath.length <= 1600 && /^[MmLlHhVvCcSsQqTtAaZz0-9.,+\-\s]+$/.test(vectorPath) && !/[Zz]/.test(vectorPath)) {
                 layer.path_d = vectorPath + " Z";
               }
             }
