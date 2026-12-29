@@ -43,7 +43,7 @@ function motionMetrics(shot) {
   const targets = new Set(), physical = [];
   for (const step of steps) {
     const id = String(step?.target_id || ""), layer = byId.get(id);
-    if (!id || !layer || BACKGROUND_ROLES.has(String(layer.role || "").toLowerCase().replace(/[\\s-]+/g, "_"))) continue;
+    if (!id || !layer || BACKGROUND_ROLES.has(String(layer.role || "").toLowerCase().replace(/[\s-]+/g, "_"))) continue;
     targets.add(id);
     const from = step.from_transform || {}, to = step.to_transform || {};
     const dx = Number(to.x || 0) - Number(from.x || 0);
@@ -59,7 +59,7 @@ export function auditRenderedShot({ shot, width, height, pixels, earlyPixels, la
   const issues = [];
   const layers = Array.isArray(shot?.layers) ? shot.layers : [];
   const ids = layers.map(layer => String(layer?.id || ""));
-  const subjectLayers = layers.filter(layer => ["subject", "main_subject", "primary_subject"].includes(String(layer?.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_")));
+  const subjectLayers = layers.filter(layer => ["subject", "main_subject", "primary_subject"].includes(String(layer?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_")));
   if (!Number.isFinite(width) || !Number.isFinite(height) || width < 180 || height < 320 || Math.abs(width / height - 9 / 16) > .015) issues.push("El fotograma no conserva una resolución vertical 9:16 legible.");
   if (layers.length !== 6) issues.push("La toma no contiene exactamente seis capas visuales.");
   if (ids.some(id => !id) || new Set(ids).size !== ids.length) issues.push("Las capas tienen identificadores ausentes o duplicados.");
