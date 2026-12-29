@@ -175,8 +175,7 @@ for (let sceneIndex = 0; sceneIndex < story.length; sceneIndex++) {
     for (const layer of layerArray) {
       const role = String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
       const fineLine = isFineLineDetailLayer(layer);
-      const scientificParticleIdentity = (String(layer.id || "") + " " + String(layer.description || "")).toLowerCase().replace(/[_-]+/g, " ");
-      const scientificParticle = /\b(oxygen|bubble|molecule|co2|glucose|oxigeno|oxígeno|burbuja|molécula|glucosa)\b/i.test(scientificParticleIdentity);
+      const scientificParticle = isScientificParticleLayer(layer);
       const particleCurves = (String(layer.path_d || "").match(/[CcQq]/g) || []).length;
       if (scientificParticle && particleCurves < 3) {
         throw new Error("Scientific particle " + layer.id + " must have a detailed multi-curve silhouette, not a single primitive circle.");
@@ -189,7 +188,6 @@ for (let sceneIndex = 0; sceneIndex < story.length; sceneIndex++) {
       const primaryObject = ["subject", "main_subject", "primary_subject", "ingredient", "tool", "utensil", "appliance", "prop"].includes(role) &&
         !/hand|finger|thumb|eye|ear|nose|mouth|small_detail/i.test(String(layer.part_id || "")) && !isScientificParticleLayer(layer);
       const minLength = fineLine ? 18 : effect ? 20 : primaryObject ? 110 : 60;
-      const scientificParticle = isScientificParticleLayer(layer);
       const minCurves = fineLine || effect || detailRole ? 1 : scientificParticle || primaryObject ? 3 : 2;
       const minLines = fineLine ? 2 : effect ? 4 : detailRole ? 2 : scientificParticle || primaryObject ? 8 : 6;
       if (!fineLine && !["environment", "context", "background"].includes(role) &&
