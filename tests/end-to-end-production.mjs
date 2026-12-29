@@ -967,7 +967,7 @@ try {
     await deleteJaiRecoveryKey("latest-render");
   });
   await page.reload({ waitUntil: "domcontentloaded" });
-  const expectedRecoveryTopic = realScenePlan?.topic || "Cómo se transforma el chocolate al calentarse";
+  const expectedRecoveryTopic = realScenePlan ? "Cómo funciona la fotosíntesis: de la luz solar a la energía química" : "Cómo se transforma el chocolate al calentarse";
   await page.locator("#topic").fill(expectedRecoveryTopic);
   await page.waitForFunction(() => typeof projectRecoveryInProgress !== "undefined" && !projectRecoveryInProgress, null, { timeout: 15000 });
   await page.evaluate(async () => { await restoreJaiRecovery(); });
