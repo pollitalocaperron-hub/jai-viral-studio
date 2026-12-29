@@ -1904,7 +1904,7 @@ async function inspectRenderedBlob(blob,expectedDuration,expectedAudioTrackCount
  }finally{video.pause();video.removeAttribute("src");video.load();URL.revokeObjectURL(url);}
 }
 async function inspectFinalMp4Visuals(blob){
- if(!(blob instanceof Blob)||!/^video\\/mp4(?:;|$)/i.test(blob.type))throw new Error("La auditoría visual final requiere el MP4 ya convertido, no el vídeo fuente.");
+ if(!(blob instanceof Blob)||!/^video\/mp4(?:;|$)/i.test(blob.type))throw new Error("La auditoría visual final requiere el MP4 ya convertido, no el vídeo fuente.");
  const shots=Array.isArray(currentShotPlan)?currentShotPlan:[];
  if(!shots.length)throw new Error("No hay tomas dirigidas para contrastar con los fotogramas del MP4.");
  if(!Array.isArray(timelineState.items)||timelineState.items.length!==shots.length)throw new Error("La línea de tiempo no coincide exactamente con las tomas dirigidas; no se puede asociar cada fotograma a su escena.");
