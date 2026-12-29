@@ -736,12 +736,13 @@ export function buildGeometryRepairTargets(shots) {
         current_curve_count: (String(layer.path_d || "").match(/[CcQq]/g) || []).length,
         current_line_count: (String(layer.path_d || "").match(/[LlHhVv]/g) || []).length,
         geometry_requirements: (() => {
+          const targetRole = String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
           const smallPart = /hand|finger|thumb|eye|ear|nose|mouth|small_detail/i.test(String(layer.part_id || ""));
-          const primaryObject = ["subject", "main_subject", "primary_subject", "ingredient", "tool", "utensil", "appliance", "prop"].includes(role) && !smallPart;
-          return { min_path_length: role === "effect" ? 20 : primaryObject ? 110 : 60,
-            min_curves: role === "effect" ? 1 : primaryObject ? 3 : 2,
-            min_line_segments: role === "effect" ? 4 : primaryObject ? 8 : 6,
-            max_area_ratio: role === "effect" ? 0.16 : null };
+          const primaryObject = ["subject", "main_subject", "primary_subject", "ingredient", "tool", "utensil", "appliance", "prop"].includes(targetRole) && !smallPart;
+          return { min_path_length: targetRole === "effect" ? 20 : primaryObject ? 110 : 60,
+            min_curves: targetRole === "effect" ? 1 : primaryObject ? 3 : 2,
+            min_line_segments: targetRole === "effect" ? 4 : primaryObject ? 8 : 6,
+            max_area_ratio: targetRole === "effect" ? 0.16 : null };
         })(),
         current_bounds: (() => { const value = getVectorPathBounds(layer.path_d); return value ? { width: value.width, height: value.height, area_ratio: value.areaRatio } : null; })(),
         face_overlap_head: Boolean(headBounds && clean(layer?.character_id, 80) !== clean(headLayer?.character_id, 80) && (() => {
