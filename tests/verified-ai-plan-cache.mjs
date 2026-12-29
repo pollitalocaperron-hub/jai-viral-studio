@@ -1,0 +1,24 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { gunzipSync } from "node:zlib";
+
+const fixturePath = path.join(path.dirname(fileURLToPath(import.meta.url)), "fixtures", "verified-ai-scene-plan.json.gz.base64");
+const encoded = fs.readFileSync(fixturePath, "utf8").trim();
+assert.ok(encoded.length > 1000 && /^[A-Za-z0-9+/]+={0,2}$/.test(encoded), "The cached AI plan must be complete base64 data.");
+const plan = JSON.parse(gunzipSync(Buffer.from(encoded, "base64")).toString("utf8"));
+assert.match(String(plan.provider || ""), /^(Groq|Gemini)/, "The cached plan must retain real-provider provenance.");
+assert.equal(plan.fallback_mode, false, "A local/synthetic fallback cannot be used as a real AI scene plan.");
+assert.equal(plan.shots?.length, 4, "The cached plan must cover all four conceptual scenes.");
+assert.deepEqual(plan.shots.map(shot => Number(shot.scene_index)), [0, 1, 2, 3], "Each conceptual scene must appear exactly once and in order.");
+for (const [index, shot] of plan.shots.entries()) {
+  assert.equal(shot.layers?.length, 6, "Scene " + index + " must preserve six semantic layers.");
+  assert.equal(new Set(shot.layers.map(layer => layer.id)).size, 6, "Scene " + index + " layer IDs must be unique.");
+  assert.ok(Array.isArray(shot.animation_steps) && shot.animation_steps.length >= 2, "Scene " + index + " must contain at least two directed animation steps.");
+  const layerIds = new Set(shot.layers.map(layer => layer.id));
+  const targets = new Set(shot.animation_steps.map(step => step.target_id));
+  assert.ok([...targets].every(id => layerIds.has(id)), "Scene " + index + " animation targets must resolve to actual layers.");
+  assert.ok(targets.size >= 2, "Scene " + index + " must animate at least two distinct layers.");
+}
+console.log("Verified real-AI cache fixture: gzip integrity, provider provenance, 4/4 scene coverage, six layers and two motion targets per scene passed.");
