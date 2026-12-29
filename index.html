@@ -740,31 +740,22 @@ async function generateAIVisuals(internal=false){
  }
 }
 function runLocalVisualPreflight(auditUnits){
- const signatures=new Map(),results=[];
+ const results=[];
+ if(typeof window.JAIVisualAudit?.auditRenderedShot!=="function"){
+  return auditUnits.map((unit,index)=>({scene_index:index,status:"revise",score:null,reason:"El módulo de auditoría visual local no está disponible.",issues:["No se pudo cargar el auditor determinista independiente."],local_preflight:true,conceptual_scene_index:unit.sceneIndex}));
+ }
  for(const [index,unit] of auditUnits.entries()){
-  const shot=unit.shot,sceneIndex=unit.sceneIndex,source=shot?(window.jaiVisualAssignments?.[shot.shot_id]?.prepared?.image||null):jaiSceneImages[sceneIndex]?.image;
-  const issues=[];
-  if(!source||!Number.isFinite(source.width)||!Number.isFinite(source.height)||source.width<160||source.height<280){
-   issues.push("No se pudo generar una imagen local legible con dimensiones verticales suficientes.");
-  }else{
-   try{
-    const canvas=document.createElement("canvas");canvas.width=32;canvas.height=56;
-    const ctx=canvas.getContext("2d",{willReadFrequently:true});
-    if(!ctx)throw new Error("Canvas 2D no disponible.");
-    ctx.drawImage(source,0,0,32,56);
-    const pixels=ctx.getImageData(0,0,32,56).data,colors=new Set();let visible=0,signature="";
-    for(let i=0;i<pixels.length;i+=4){
-     const r=pixels[i],g=pixels[i+1],b=pixels[i+2],a=pixels[i+3];
-     colors.add((r>>4)+":"+(g>>4)+":"+(b>>4)+":"+(a>>6));
-     if(a>16&&(r+g+b>36))visible++;
-     signature+=(r>>5).toString(16)+(g>>5).toString(16)+(b>>5).toString(16);
-    }
-    if(colors.size<8||visible<18)issues.push("La imagen tiene muy poca variación visual o contenido visible; comprueba si está vacía o incompleta.");
-    if(signatures.has(signature))issues.push("La imagen parece duplicada respecto de otra toma; confirma que ambas aporten información distinta.");
-    else signatures.set(signature,index);
-   }catch(error){issues.push("No se pudo analizar localmente la estructura de píxeles: "+String(error?.message||error).slice(0,140));}
+  const shot=unit.shot,issues=[];
+  try{
+   const early=vectorShotCanvas(shot,.15),middle=vectorShotCanvas(shot,.5),late=vectorShotCanvas(shot,.85);
+   if(!early||!middle||!late)throw new Error("No se pudieron rasterizar los tres estados temporales de la toma.");
+   const read=canvas=>{const ctx=canvas.getContext("2d",{willReadFrequently:true});if(!ctx)throw new Error("Canvas 2D no disponible.");return ctx.getImageData(0,0,720,1280).data;};
+   const audit=window.JAIVisualAudit.auditRenderedShot({shot,width:720,height:1280,pixels:read(middle),earlyPixels:read(early),latePixels:read(late)});
+   results.push({...audit,scene_index:index,shot_id:String(shot?.shot_id||""),conceptual_scene_index:unit.sceneIndex,local_preflight:true,audit_mode:"deterministic_local"});
+  }catch(error){
+   issues.push("No se pudo completar la auditoría raster local: "+String(error?.message||error).slice(0,180));
+   results.push({scene_index:index,shot_id:String(shot?.shot_id||""),status:"revise",score:null,reason:issues[0],issues,local_preflight:true,audit_mode:"deterministic_local",conceptual_scene_index:unit.sceneIndex});
   }
-  results.push({scene_index:index,status:"revise",score:null,reason:"Revisión estructural local completada. No se utilizó IA y no se evaluó si el contenido coincide semánticamente con la enseñanza. Requiere inspección humana.",issues:issues.length?issues:["Dimensiones y datos de imagen legibles; la calidad, pertinencia y exactitud del contenido deben confirmarse visualmente."],local_preflight:true,conceptual_scene_index:sceneIndex});
  }
  return results;
 }
@@ -890,12 +881,23 @@ async function inspectVisuals(internal=false){
   setTaskProgress("visualAuditStatus",failed===0?100:0,failed===0?"Todas las tomas aprobadas":"Requiere nueva corrección visual");
  }catch(error){
   jaiLastStageError={status:error?.status||error?.statusCode||null,retryAfterSeconds:error?.retryAfterSeconds||null,code:error?.code||null};
-  const localResults=runLocalVisualPreflight(currentShotPlan.map((shot,index)=>({shot,sceneIndex:Number(shot.scene_index),auditIndex:index})));
-  localResults.forEach((item,index)=>{if(!visualAuditResults[index])visualAuditResults[index]=item;});
-  const quota=error?.status===429||error?.statusCode===429;
-  setPipelineStage("audit",0,"Inspección o reparación incompleta; aprobación bloqueada","error");
-  $("visualAuditStatus").textContent=(quota?"Gemini alcanzó su límite gratuito. ":"No se pudo completar el ciclo de inspección y reparación. ")+String(error.message||error)+". Revisión estructural local de "+localResults.length+" tomas, sin consumir otro proveedor. Requiere inspección humana; se conserva el último plan válido y no se aprueba ninguna toma pendiente.";
-  setTaskProgress("visualAuditStatus",0,"Inspección/reparación pendiente");
+  const providerUnavailable=error?.status===429||error?.status===503||error?.status===504||error?.statusCode===429||error?.name==="TimeoutError"||error?.name==="AbortError"||error?.name==="TypeError";
+  const hasExplicitVisualRejection=visualAuditResults.some(item=>item&&!item.local_preflight&&item.status==="revise");
+  const localResults=providerUnavailable&&!hasExplicitVisualRejection
+   ?runLocalVisualPreflight(currentShotPlan.map((shot,index)=>({shot,sceneIndex:Number(shot.scene_index),auditIndex:index})))
+   :runLocalVisualPreflight(currentShotPlan.map((shot,index)=>({shot,sceneIndex:Number(shot.scene_index),auditIndex:index})));
+  if(providerUnavailable&&!hasExplicitVisualRejection)visualAuditResults=localResults;
+  else localResults.forEach((item,index)=>{if(!visualAuditResults[index])visualAuditResults[index]=item;});
+  const localPassed=providerUnavailable&&!hasExplicitVisualRejection&&localResults.length===currentShotPlan.length&&localResults.every(item=>item.status==="pass");
+  if(localPassed){
+   setPipelineStage("audit",100,"Auditoría local independiente aprobada · "+localResults.length+" tomas","done");
+   $("visualAuditStatus").textContent="Gemini Vision no está disponible (cuota/servicio). La auditoría local independiente aprobó "+localResults.length+" tomas tras comprobar seis capas, diversidad cromática, ocupación, contraste, contornos y movimiento real entre fotogramas. Esta verificación raster no sustituye una revisión semántica humana; la exportación solo se habilita si los demás controles también pasan.";
+   setTaskProgress("visualAuditStatus",100,"Auditoría local independiente aprobada");
+  }else{
+   setPipelineStage("audit",0,"Inspección o reparación incompleta; aprobación bloqueada","error");
+   $("visualAuditStatus").textContent=(providerUnavailable?"Gemini no está disponible. ":"No se pudo completar el ciclo de inspección y reparación. ")+String(error.message||error)+". La auditoría local independiente no aprobó todas las tomas o existe un rechazo visual explícito; se conserva el último plan válido y la exportación permanece bloqueada.";
+   setTaskProgress("visualAuditStatus",0,"Inspección/reparación pendiente");
+  }
   renderVisualScenes();updateRenderGate();
  }finally{
   $("makeVisuals").disabled=false;
@@ -2925,5 +2927,9 @@ restoreJaiRecovery();
  const stageRows=[...pipeline.querySelectorAll(".jai-pipeline-row")];
  stageRows.forEach((row,index)=>row.setAttribute("aria-label","Etapa "+(index+1)+" de "+stageRows.length+": "+(row.querySelector(".jai-pipeline-name")?.textContent||"")));
 })();
+</script>
+<script type="module">
+ import { auditRenderedShot } from "./jai-visual-audit.js";
+ window.JAIVisualAudit = { auditRenderedShot };
 </script>
 </body></html>
