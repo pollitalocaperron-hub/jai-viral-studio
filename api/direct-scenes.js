@@ -716,7 +716,7 @@ export function normalizePrimaryObjectIllustrationDetail(shots) {
         for(const offset of [-.24,0,.24]) additions.push(ellipse(cx,cy+ry*offset,rx*.34,Math.max(3.5,ry*.055)));
         correctionReason="semantic_chloroplast_membranes_added_without_replacing_ai_silhouette";
       } else if (glucoseObject) {
-        const node=Math.max(7,Math.min(rx*.13,ry*.13,20));
+        const node=Math.max(10,Math.min(rx*.18,ry*.18,26));
         const nodes=[];
         for(let i=0;i<6;i++){
           const angle=(-Math.PI/2)+(Math.PI*2*i/6);
@@ -726,16 +726,16 @@ export function normalizePrimaryObjectIllustrationDetail(shots) {
         }
         for(let i=0;i<6;i++){
           const a=nodes[i],b=nodes[(i+1)%6],mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
-          additions.push(ribbon(a.x,a.y,mx,my,mx,my,b.x,b.y,Math.max(2.2,node*.22)));
+          additions.push(ribbon(a.x,a.y,mx,my,mx,my,b.x,b.y,Math.max(3.2,node*.3)));
         }
         correctionReason="semantic_glucose_molecular_ring_added_without_replacing_ai_silhouette";
       } else if (moleculeObject) {
-        const r=Math.max(7,Math.min(rx*.2,ry*.2,30));
+        const r=Math.max(9,Math.min(rx*.22,ry*.22,32));
         const nodes=[{x:cx-r*1.5,y:cy-r*.35},{x:cx+r*1.5,y:cy-r*.35},{x:cx,y:cy+r*1.2}];
         additions.push(ellipse(nodes[0].x,nodes[0].y,r,r));
         additions.push(ellipse(nodes[1].x,nodes[1].y,r,r));
         additions.push(ellipse(nodes[2].x,nodes[2].y,r*.88,r*.88));
-        additions.push(ribbon(nodes[0].x,nodes[0].y,nodes[0].x+r*.5,nodes[0].y,nodes[1].x-r*.5,nodes[1].y,nodes[1].x,nodes[1].y,Math.max(2,r*.2)));
+        additions.push(ribbon(nodes[0].x,nodes[0].y,nodes[0].x+r*.5,nodes[0].y,nodes[1].x-r*.5,nodes[1].y,nodes[1].x,nodes[1].y,Math.max(2.8,r*.25)));
         additions.push(ribbon(nodes[0].x,nodes[0].y,nodes[0].x+r*.4,nodes[0].y+r*.6,nodes[2].x-r*.4,nodes[2].y-r*.6,nodes[2].x,nodes[2].y,Math.max(2,r*.2)));
         correctionReason="semantic_molecule_nodes_added_without_replacing_ai_silhouette";
       }
@@ -745,8 +745,8 @@ export function normalizePrimaryObjectIllustrationDetail(shots) {
       const detailStroke = leafObject ? { color: "#174d2e", width: 3.2 }
         : rootObject ? { color: "#512710", width: 3.5 }
         : chloroplastObject ? { color: "#145b2d", width: 4 }
-        : glucoseObject ? { color: "#526d18", width: 3.4 }
-        : moleculeObject ? { color: "#07577f", width: 2.8 } : null;
+        : glucoseObject ? { color: "#344d0b", width: 4.5 }
+        : moleculeObject ? { color: "#05466a", width: 3.4 } : null;
       if (detailStroke) {
         layer.stroke = detailStroke.color;
         layer.stroke_width = Math.max(Number(layer.stroke_width) || 0, detailStroke.width);
