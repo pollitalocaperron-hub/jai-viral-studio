@@ -458,7 +458,7 @@ try {
       assert.equal(repaired.body.provider, "Gemini 3.5 Flash-Lite (reparación estructural dirigida)");
     }
 
-    // A structural repair quota response must stop immediately, preserve the project, and never fall back locally.
+    // Gemini and Groq quota exhaustion must preserve the previous project and never fall back locally.
     {
       const quotaShots = makeValidDirectorShots(story);
       quotaShots[0].layers.push({
@@ -469,9 +469,16 @@ try {
       const calls = [];
       globalThis.fetch = async url => {
         calls.push(String(url));
-        assert.ok(String(url).includes("generativelanguage.googleapis.com"), "Quota-safe structural repair must remain on Gemini only.");
-        if (calls.length === 1) return response({ candidates: [{ content: { parts: [{ text: JSON.stringify({ shots: quotaShots }) }] } }] });
-        return response({ error: { message: "Gemini free quota exhausted during structural repair" } }, 429, { "Retry-After": "600" });
+        if (calls.length === 1) {
+          assert.ok(String(url).includes("generativelanguage.googleapis.com"));
+          return response({ candidates: [{ content: { parts: [{ text: JSON.stringify({ shots: quotaShots }) }] } }] });
+        }
+        if (calls.length === 2) {
+          assert.ok(String(url).includes("generativelanguage.googleapis.com"));
+          return response({ error: { message: "Gemini free quota exhausted during structural repair" } }, 429, { "Retry-After": "600" });
+        }
+        assert.ok(String(url).includes("api.groq.com"), "Groq must be attempted once after Gemini quota exhaustion.");
+        return response({ error: { message: "Groq free quota exhausted during structural repair" } }, 429, { "Retry-After": "600" });
       };
       const blocked = mockResponse();
       await directScenesHandler({ method: "POST", body: {
@@ -480,8 +487,9 @@ try {
       assert.equal(blocked.statusCode, 429);
       assert.equal(blocked.body.diagnosticCode, "SCENE_DIRECTOR_REPAIR_QUOTA_EXHAUSTED");
       assert.equal(blocked.body.checkpointPreserved, true);
-      assert.equal(blocked.body.fallback_mode, undefined, "A quota-limited structural repair must not substitute local vector scenes.");
-      assert.equal(calls.length, 2, "A quota response must stop the structural repair without further provider calls.");
+      assert.equal(blocked.body.fallback_mode, undefined, "Dual quota exhaustion must not substitute local vector scenes.");
+      assert.equal(calls.length, 3);
+      assert.equal(blocked.body.providerFailures.length, 2);
     }
 
     // Gemini Vision feedback must force a focused Gemini repair, preserve shot identity,
