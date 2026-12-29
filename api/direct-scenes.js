@@ -734,6 +734,15 @@ export function buildGeometryRepairTargets(shots) {
         role: String(layer.role || "").slice(0, 80),
         current_path_length: String(layer.path_d || "").length,
         current_curve_count: (String(layer.path_d || "").match(/[CcQq]/g) || []).length,
+        current_line_count: (String(layer.path_d || "").match(/[LlHhVv]/g) || []).length,
+        geometry_requirements: (() => {
+          const smallPart = /hand|finger|thumb|eye|ear|nose|mouth|small_detail/i.test(String(layer.part_id || ""));
+          const primaryObject = ["subject", "main_subject", "primary_subject", "ingredient", "tool", "utensil", "appliance", "prop"].includes(role) && !smallPart;
+          return { min_path_length: role === "effect" ? 20 : primaryObject ? 110 : 60,
+            min_curves: role === "effect" ? 1 : primaryObject ? 3 : 2,
+            min_line_segments: role === "effect" ? 4 : primaryObject ? 8 : 6,
+            max_area_ratio: role === "effect" ? 0.16 : null };
+        })(),
         current_bounds: (() => { const value = getVectorPathBounds(layer.path_d); return value ? { width: value.width, height: value.height, area_ratio: value.areaRatio } : null; })(),
         face_overlap_head: Boolean(headBounds && clean(layer?.character_id, 80) !== clean(headLayer?.character_id, 80) && (() => {
           const bounds = getVectorPathBounds(layer.path_d);
@@ -762,7 +771,7 @@ async function requestGroqGeometryRepair(prompt, timeoutMs = 26000, maxTokens = 
     body: JSON.stringify({
       model: "openai/gpt-oss-120b",
       messages: [
-        { role: "system", content: "Eres un especialista en reparación de geometría vectorial 2D. Devuelve exclusivamente JSON válido con la propiedad repairs solicitada. Conserva los IDs y modifica solo las capas enumeradas. No sustituyas objetos por círculos, rectángulos ni placeholders." },
+        { role: "system", content: "Eres un especialista en reparación de geometría vectorial 2D. Devuelve exclusivamente JSON válido con la propiedad repairs solicitada. Conserva los IDs y modifica solo las capas enumeradas. Respeta geometry_requirements: las capas primarias necesitan mínimo 110 caracteres, 3 curvas C/Q o 8 segmentos L/H/V y subtrazados internos; los efectos nunca superan el 16% del lienzo. No sustituyas objetos por círculos, rectángulos ni placeholders." },
         { role: "user", content: prompt }
       ],
       response_format: { type: "json_object" },
@@ -2710,7 +2719,7 @@ export default async function handler(req, res) {
             const remainingRepairPrompt = [
               "Eres un director de arte vectorial 2D. Gemini ya corrigió parte del plan, pero quedan únicamente los objetivos listados. Repara todos y solo esos IDs.",
               "Devuelve solo JSON con repairs; cada reparación debe copiar exactamente shot_index, shot_id y scene_index, e incluir una capa por cada ID solicitado con id y path_d.",
-              "No reutilices la geometría de otra capa de la toma. Si un efecto de luz, resplandor, rayo u overlay tiene el mismo path que el fondo, sustitúyelo por una forma de luz localizada, curva y claramente distinta; nunca uses un rectángulo de lienzo completo como efecto.",
+              "No reutilices la geometría de otra capa de la toma. Si un efecto de luz, resplandor, rayo u overlay tiene el mismo path que el fondo, sustitúyelo por una forma de luz localizada, curva y claramente distinta; nunca uses un rectángulo de lienzo completo como efecto. Para roles primarios, cumple 110 caracteres y 3 curvas C/Q o 8 segmentos L/H/V con subtrazados internos; efectos <=16% del lienzo.",
               "Conserva identidad, escala semántica, color, relación espacial y función. No cambies tiempos, narración, subtítulos ni IDs. No generes placeholders ni siluetas básicas.",
               "Cada objetivo incluye su shot, rol, descripción y geometría actual. El defecto global detectado por el validador es: " + String(validationError).slice(0, 500),
               "Objetivos exactos: " + JSON.stringify(remainingTargets.map(target => ({
