@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { normalizeLegacyShot, validateSceneContract, getSceneReadiness } from "../api/jai-scene-contract.js";
+import { normalizeScientificFineLineLayer, isValidFineLineDetail } from "../api/direct-scenes.js";
 
 const legacy = {
   shot_id: "shot-01", scene_index: 0, start_seconds: 0, end_seconds: 4.5,
@@ -20,3 +21,16 @@ assert.equal(getSceneReadiness(scene).cinematic_ready, false);
 assert.equal(getSceneReadiness(scene).status, "vector_preview_only");
 
 assert.throws(() => normalizeLegacyShot({ ...legacy, end_seconds: -1 }), /intervalo temporal inválido/);
+
+const scientificVein = {
+  id: "vein_output", description: "Red de nervaduras vasculares de la hoja", role: "detail",
+  path_d: "M 120 240 C 150 260 180 280 210 300 Z",
+  fill: "#2d8a4e", stroke: "none", stroke_width: 0
+};
+assert.equal(normalizeScientificFineLineLayer(scientificVein), true);
+assert.equal(scientificVein.fill, "none", "Scientific veins must render as open stroke-only geometry.");
+assert.doesNotMatch(scientificVein.path_d, /[Zz]/, "Scientific vein paths must remain open strokes.");
+assert.match(scientificVein.stroke, /^#[0-9a-f]{6}$/i, "Scientific veins must keep a visible valid stroke color.");
+assert.ok(scientificVein.stroke_width >= 1.5 && scientificVein.stroke_width <= 8);
+assert.equal(isValidFineLineDetail(scientificVein), true, "Normalized scientific fine lines must pass the same strict geometry validator.");
+
