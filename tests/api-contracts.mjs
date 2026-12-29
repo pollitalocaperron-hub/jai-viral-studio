@@ -11,7 +11,9 @@ assert.equal(isFineLineDetailLayer({ id: "photon_beam", description: "Haz de fot
 assert.equal(isFineLineDetailLayer({ id: "energy_pulse", description: "Pulso energético sobre la membrana", role: "detail" }), false, "Energy pulses are transient effects, not open scientific strokes.");
 const oxygenBubble = { id: "oxygen_bubble_2", description: "Burbuja de oxígeno que asciende desde el estoma", role: "effect" };
 const oxygenBubblePath = "M 320 500 A 12 12 0 1 1 344 500 A 12 12 0 1 1 320 500 Z";
-assert.equal(isDetailedVectorPath(oxygenBubblePath, "effect", "", oxygenBubble), true, "A closed SVG ellipse made from valid arc commands must count as a visible bubble effect.");
+assert.equal(isDetailedVectorPath(oxygenBubblePath, "effect", "", oxygenBubble), false, "A primitive two-arc circle must not pass the scientific bubble silhouette contract.");
+const detailedOxygenBubblePath = "M 320 500 A 12 12 0 1 1 344 500 A 12 12 0 1 1 332 520 A 12 12 0 1 1 320 500 Z";
+assert.equal(isDetailedVectorPath(detailedOxygenBubblePath, "effect", "", oxygenBubble), true, "Three genuine SVG arc segments must satisfy the multi-curve oxygen bubble contract.");
 const validScientificStroke = { id: "xylem_vessels", description: "Vasos de xilema", role: "detail", path_d: "M 280 420 C 300 455 320 490 350 530", fill: "#285A32", stroke: "none", stroke_width: 0.5 };
 assert.equal(normalizeScientificFineLineLayer(validScientificStroke), true, "Valid open scientific paths must receive the required no-fill visible-stroke paint contract.");
 assert.equal(validScientificStroke.fill, "none");
@@ -442,7 +444,7 @@ try {
         const bubble = shot.layers.find(layer => layer.id === "detail");
         bubble.id = "oxygen_bubble_2";
         bubble.description = "Burbuja de oxígeno que asciende desde el estoma";
-        bubble.path_d = "M 320 500 A 12 12 0 1 1 344 500 A 12 12 0 1 1 320 500 Z";
+        bubble.path_d = "M 320 500 A 12 12 0 1 1 344 500 A 12 12 0 1 1 332 520 A 12 12 0 1 1 320 500 Z";
         bubble.fill = "url(#oxygen-gradient)";
         bubble.stroke = "rgba(74,155,184,.8)";
       }
