@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import { gunzipSync } from "node:zlib";
-import directScenesHandler, { isFineLineDetailLayer, isValidFineLineDetail, isDetailedVectorPath, normalizeOversizedSemanticEffects, normalizePrimaryObjectIllustrationDetail } from "../api/direct-scenes.js";
+import directScenesHandler, { isFineLineDetailLayer, isValidFineLineDetail, isDetailedVectorPath, normalizeOversizedSemanticEffects, normalizePrimaryObjectIllustrationDetail, isScientificParticleLayer } from "../api/direct-scenes.js";
 function apiResponse() {
   return {
     statusCode: 200, body: null, headers: {},
@@ -187,7 +187,7 @@ for (let sceneIndex = 0; sceneIndex < story.length; sceneIndex++) {
       }
       const effect = role === "effect", detailRole = role === "detail";
       const primaryObject = ["subject", "main_subject", "primary_subject", "ingredient", "tool", "utensil", "appliance", "prop"].includes(role) &&
-        !/hand|finger|thumb|eye|ear|nose|mouth|small_detail/i.test(String(layer.part_id || ""));
+        !/hand|finger|thumb|eye|ear|nose|mouth|small_detail/i.test(String(layer.part_id || "")) && !isScientificParticleLayer(layer);
       const minLength = fineLine ? 18 : effect ? 20 : primaryObject ? 110 : 60;
       const minCurves = fineLine || effect || detailRole ? 1 : primaryObject ? 3 : 2;
       const minLines = fineLine ? 2 : effect ? 4 : detailRole ? 2 : primaryObject ? 8 : 6;
