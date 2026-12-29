@@ -806,9 +806,10 @@ export function buildGeometryRepairTargets(shots) {
           const smallPart = /hand|finger|thumb|eye|ear|nose|mouth|small_detail/i.test(String(layer.part_id || ""));
           const primaryObject = ["subject", "main_subject", "primary_subject", "ingredient", "tool", "utensil", "appliance", "prop"].includes(targetRole) && !smallPart && !isScientificParticleLayer(layer);
           const detailRole = targetRole === "detail";
+          const scientificParticle = isScientificParticleLayer(layer);
           return { min_path_length: targetRole === "effect" ? 20 : primaryObject ? 110 : 60,
-            min_curves: targetRole === "effect" || detailRole ? 1 : primaryObject ? 3 : 2,
-            min_line_segments: targetRole === "effect" ? 4 : detailRole ? 2 : primaryObject ? 8 : 6,
+            min_curves: targetRole === "effect" || detailRole ? 1 : scientificParticle || primaryObject ? 3 : 2,
+            min_line_segments: targetRole === "effect" ? 4 : detailRole ? 2 : scientificParticle || primaryObject ? 8 : 6,
             max_area_ratio: targetRole === "effect" ? 0.16 : null };
         })(),
         current_bounds: (() => { const value = getVectorPathBounds(layer.path_d); return value ? { width: value.width, height: value.height, area_ratio: value.areaRatio } : null; })(),
