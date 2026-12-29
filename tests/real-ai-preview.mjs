@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import { gunzipSync } from "node:zlib";
-import directScenesHandler, { isFineLineDetailLayer, isValidFineLineDetail, isDetailedVectorPath, normalizeOversizedSemanticEffects } from "../api/direct-scenes.js";
+import directScenesHandler, { isFineLineDetailLayer, isValidFineLineDetail, isDetailedVectorPath, normalizeOversizedSemanticEffects, normalizePrimaryObjectIllustrationDetail } from "../api/direct-scenes.js";
 function apiResponse() {
   return {
     statusCode: 200, body: null, headers: {},
@@ -231,6 +231,8 @@ if (characterIds.size || (candidate.character_bible || []).length || (candidate.
 };
 const effectNormalization = normalizeOversizedSemanticEffects(data.shots);
 data.test_effect_normalization = effectNormalization;
+const primaryDetailNormalization = normalizePrimaryObjectIllustrationDetail(data.shots);
+data.test_primary_detail_normalization = primaryDetailNormalization;
 try {
   validateScenePlan(data);
 } catch (livePlanValidationError) {
