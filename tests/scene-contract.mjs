@@ -49,7 +49,7 @@ const simpleLeafLayer = { id: "main_leaf", description: "Hoja verde principal", 
   path_d: simplePrimarySubject, pivot_x: 360, pivot_y: 600 };
 const leafDetailResult = normalizePrimaryObjectIllustrationDetail([{ layers: [simpleLeafLayer] }]);
 assert.equal(leafDetailResult.corrected, 1, "Recognized AI leaf silhouettes may receive internal vein details without replacing their outer path.");
-assert.equal(simpleLeafLayer.geometry_correction_reason, "semantic_internal_material_details_added_without_replacing_ai_silhouette");
+assert.equal(simpleLeafLayer.geometry_correction_reason, "semantic_leaf_veins_added_without_replacing_ai_silhouette");
 assert.equal(isDetailedVectorPath(simpleLeafLayer.path_d, "subject", "", simpleLeafLayer), true,
   "The enhanced leaf must satisfy the primary-object geometry contract.");
 const unknownSimpleSubject = { id: "unknown_subject", description: "Unrecognized object", role: "subject", path_d: simplePrimarySubject };
