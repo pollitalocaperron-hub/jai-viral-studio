@@ -1555,6 +1555,7 @@ function jaiColorMix(hex,amount){
 }
 function paintJaiVectorMaterial(ctx,path,layer,shot){
  const role=String(layer.role||"").toLowerCase().replace(/[\s-]+/g,"_");
+ if(["background","backdrop","environment","context"].includes(role))return;
  const base=String(layer.fill||"");
  if(base==="none"||!/^#[0-9a-f]{6}$/i.test(base)){if(base&&base!=="none"){ctx.fillStyle=base;ctx.fill(path);}return;}
  const top=jaiColorMix(base,.27)||[210,210,210],mid=jaiColorMix(base,.02)||[120,120,120],bottom=jaiColorMix(base,-.31)||[30,30,30];
@@ -1563,7 +1564,6 @@ function paintJaiVectorMaterial(ctx,path,layer,shot){
  gradient.addColorStop(.38,"rgb("+mid.join(",")+")");
  gradient.addColorStop(1,"rgb("+bottom.join(",")+")");
  ctx.fillStyle=gradient;ctx.fill(path);
- if(["background","backdrop","environment","context"].includes(role))return;
  ctx.save();ctx.clip(path);
  const highlight=ctx.createRadialGradient(245,250,12,280,340,700);
  highlight.addColorStop(0,"rgba(255,255,255,.22)");
