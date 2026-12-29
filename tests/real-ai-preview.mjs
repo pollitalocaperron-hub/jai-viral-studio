@@ -189,8 +189,9 @@ for (let sceneIndex = 0; sceneIndex < story.length; sceneIndex++) {
       const primaryObject = ["subject", "main_subject", "primary_subject", "ingredient", "tool", "utensil", "appliance", "prop"].includes(role) &&
         !/hand|finger|thumb|eye|ear|nose|mouth|small_detail/i.test(String(layer.part_id || "")) && !isScientificParticleLayer(layer);
       const minLength = fineLine ? 18 : effect ? 20 : primaryObject ? 110 : 60;
-      const minCurves = fineLine || effect || detailRole ? 1 : primaryObject ? 3 : 2;
-      const minLines = fineLine ? 2 : effect ? 4 : detailRole ? 2 : primaryObject ? 8 : 6;
+      const scientificParticle = isScientificParticleLayer(layer);
+      const minCurves = fineLine || effect || detailRole ? 1 : scientificParticle || primaryObject ? 3 : 2;
+      const minLines = fineLine ? 2 : effect ? 4 : detailRole ? 2 : scientificParticle || primaryObject ? 8 : 6;
       if (!fineLine && !["environment", "context", "background"].includes(role) &&
           !isDetailedVectorPath(layer.path_d, role, layer.part_id, layer)) {
         throw new Error("The provider scene layer " + layer.id + " lacks the required detailed semantic silhouette, or an effect exceeds the 16% scene footprint.");
