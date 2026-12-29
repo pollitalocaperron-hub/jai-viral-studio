@@ -3,13 +3,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
-import { isDetailedVectorPath, normalizeOversizedSemanticEffects } from "../api/direct-scenes.js";
+import { isDetailedVectorPath, normalizeOversizedSemanticEffects, normalizePrimaryObjectIllustrationDetail } from "../api/direct-scenes.js";
 
 const fixturePath = path.join(path.dirname(fileURLToPath(import.meta.url)), "fixtures", "verified-ai-scene-plan.json.gz.base64");
 const encoded = fs.readFileSync(fixturePath, "utf8").trim();
 assert.ok(encoded.length > 1000 && /^[A-Za-z0-9+/]+={0,2}$/.test(encoded), "The cached AI plan must be complete base64 data.");
 const plan = JSON.parse(gunzipSync(Buffer.from(encoded, "base64")).toString("utf8"));
 const effectNormalization = normalizeOversizedSemanticEffects(plan.shots);
+const primaryDetailNormalization = normalizePrimaryObjectIllustrationDetail(plan.shots);
 const primaryRoles = new Set(["subject", "main_subject", "primary_subject", "ingredient", "tool", "utensil", "appliance", "prop"]);
 const stalePrimaryLayers = plan.shots.flatMap(shot => (shot.layers || [])
   .filter(layer => primaryRoles.has(String(layer.role || "").toLowerCase()) &&
@@ -35,4 +36,4 @@ for (const [index, shot] of plan.shots.entries()) {
     assert.equal(isDetailedVectorPath(layer.path_d, "effect", layer.part_id, layer), true, "Cached effect " + layer.id + " must be compact and remain below the 16% scene footprint after semantic normalization.");
   }
 }
-console.log("Real-AI cache integrity checked: gzip, provider provenance, 4/4 coverage, six layers, two motion targets and compact effects passed.", { effectNormalization, stalePrimaryLayers });
+console.log("Real-AI cache integrity checked: gzip, provider provenance, 4/4 coverage, six layers, two motion targets and compact effects passed.", { effectNormalization, primaryDetailNormalization, stalePrimaryLayers });
