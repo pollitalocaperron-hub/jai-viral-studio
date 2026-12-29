@@ -2253,7 +2253,7 @@ export default async function handler(req, res) {
       // A provider outage must not block a deterministic, shape-preserving spatial
       // correction when the only remaining defect is a prop crossing the character's face.
       // This is a constrained geometric transform, not a generated/fallback illustration.
-      const faceOverlapMatch = String(validationError || "").match(/La capa ([a-zA-Z0-9_-]+) invade la zona de cabeza\\/cara del personaje en la toma (\\d+)/i);
+      const faceOverlapMatch = String(validationError || "").match(/La capa ([a-zA-Z0-9_-]+) invade la zona de cabeza\/cara del personaje en la toma (\d+)/i);
       if (Number(repairError?.status) !== 429 && faceOverlapMatch) {
         const shotIndex = Number(faceOverlapMatch[2]) - 1;
         const shot = parsed?.shots?.[shotIndex];
@@ -2261,7 +2261,7 @@ export default async function handler(req, res) {
         const headLayer = shot?.layers?.find(item => String(item.part_id || "").toLowerCase().replace(/[ -]+/g, "_") === "head" && clean(item.character_id, 80));
         const headBounds = headLayer ? getVectorPathBounds(headLayer.path_d) : null;
         const layerBounds = layer ? getVectorPathBounds(layer.path_d) : null;
-        const role = String(layer?.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+        const role = String(layer?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
         if (layer && headBounds && layerBounds && ["prop", "tool", "utensil", "appliance", "appliance_component", "ingredient"].includes(role)) {
           const targetCenterY = Math.min(1280 - layerBounds.height / 2 - 24, Math.max(920, headBounds.maxY + layerBounds.height / 2 + 120));
           const movedPath = fitVectorPathToPortrait(layer.path_d, {
