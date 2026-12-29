@@ -681,8 +681,9 @@ export function normalizePrimaryObjectIllustrationDetail(shots) {
       const existingCurveCount = (String(layer.path_d || "").match(/[CcQq]/g) || []).length;
       const bubbleParticle = /\b(bubble|bubbles|oxygen bubble|burbuja|burbujas)\b/.test(identity);
       if (bubbleParticle && existingCurveCount >= 3) continue;
+      if (Number(layer.geometry_detail_version) >= 3) continue;
       const existingSubpaths = (String(layer.path_d || "").match(/[Mm]/g) || []).length;
-      const requiredSubpaths = glucoseObject ? 6 : rootObject || leafObject ? 4 : chloroplastObject || moleculeObject ? 3 : 2;
+      const requiredSubpaths = glucoseObject ? 10 : rootObject ? 6 : leafObject ? 4 : chloroplastObject ? 7 : moleculeObject ? 6 : 2;
       if (existingSubpaths >= requiredSubpaths) continue;
       const bounds = getVectorPathBounds(layer.path_d);
       if (!bounds || bounds.width < 24 || bounds.height < 24) continue;
@@ -697,35 +698,52 @@ export function normalizePrimaryObjectIllustrationDetail(shots) {
         additions.push(ribbon(cx,cy+ry*.38,cx-rx*.2,cy+ry*.42,cx-rx*.42,cy+ry*.52,cx-rx*.62,cy+ry*.64,w*.65));
         correctionReason="semantic_leaf_veins_added_without_replacing_ai_silhouette";
       } else if (rootObject) {
+        const channelWidth=Math.max(2.8,Math.min(6.5,rx*.024));
         for (const offset of [-.34,0,.34]) {
           const x=cx+rx*offset;
-          additions.push(ribbon(x,cy-ry*.82,x-rx*.06,cy-ry*.25,x+rx*.06,cy+ry*.25,x,cy+ry*.82,Math.max(2.2,Math.min(5,rx*.018))));
+          additions.push(ribbon(x,cy-ry*.82,x-rx*.06,cy-ry*.25,x+rx*.06,cy+ry*.25,x,cy+ry*.82,channelWidth));
         }
-        additions.push(ribbon(cx-rx*.28,cy+ry*.05,cx-rx*.42,cy+ry*.2,cx-rx*.58,cy+ry*.36,cx-rx*.72,cy+ry*.52,Math.max(2,rx*.014)));
+        additions.push(ribbon(cx-rx*.28,cy+ry*.05,cx-rx*.42,cy+ry*.2,cx-rx*.58,cy+ry*.36,cx-rx*.72,cy+ry*.52,channelWidth*.9));
+        for(const side of [-1,1]){
+          additions.push(ribbon(cx+side*rx*.12,cy+ry*.32,cx+side*rx*.28,cy+ry*.4,cx+side*rx*.48,cy+ry*.57,cx+side*rx*.7,cy+ry*.78,channelWidth*.78));
+          additions.push(ribbon(cx+side*rx*.2,cy+ry*.5,cx+side*rx*.36,cy+ry*.56,cx+side*rx*.48,cy+ry*.68,cx+side*rx*.58,cy+ry*.84,channelWidth*.62));
+        }
         correctionReason="semantic_root_vascular_channels_added_without_replacing_ai_silhouette";
       } else if (chloroplastObject) {
         additions.push(ellipse(cx,cy,rx*.7,ry*.46));
         additions.push(ellipse(cx,cy,rx*.48,ry*.29));
         additions.push(ellipse(cx,cy,rx*.25,ry*.13));
+        for(const offset of [-.24,0,.24]) additions.push(ellipse(cx,cy+ry*offset,rx*.34,Math.max(3.5,ry*.055)));
         correctionReason="semantic_chloroplast_membranes_added_without_replacing_ai_silhouette";
       } else if (glucoseObject) {
-        const node=Math.max(4,Math.min(rx*.075,ry*.075,13));
+        const node=Math.max(7,Math.min(rx*.13,ry*.13,20));
+        const nodes=[];
         for(let i=0;i<6;i++){
           const angle=(-Math.PI/2)+(Math.PI*2*i/6);
-          additions.push(ellipse(cx+Math.cos(angle)*rx*.43,cy+Math.sin(angle)*ry*.43,node,node));
+          const point={x:cx+Math.cos(angle)*rx*.43,y:cy+Math.sin(angle)*ry*.43};
+          nodes.push(point);
+          additions.push(ellipse(point.x,point.y,node,node));
+        }
+        for(let i=0;i<6;i++){
+          const a=nodes[i],b=nodes[(i+1)%6],mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+          additions.push(ribbon(a.x,a.y,mx,my,mx,my,b.x,b.y,Math.max(2.2,node*.22)));
         }
         correctionReason="semantic_glucose_molecular_ring_added_without_replacing_ai_silhouette";
       } else if (moleculeObject) {
-        const r=Math.max(5,Math.min(rx*.16,ry*.16,24));
-        additions.push(ellipse(cx-r*1.5,cy-r*.35,r,r));
-        additions.push(ellipse(cx+r*1.5,cy-r*.35,r,r));
-        additions.push(ellipse(cx,cy+r*1.2,r*.88,r*.88));
+        const r=Math.max(7,Math.min(rx*.2,ry*.2,30));
+        const nodes=[{x:cx-r*1.5,y:cy-r*.35},{x:cx+r*1.5,y:cy-r*.35},{x:cx,y:cy+r*1.2}];
+        additions.push(ellipse(nodes[0].x,nodes[0].y,r,r));
+        additions.push(ellipse(nodes[1].x,nodes[1].y,r,r));
+        additions.push(ellipse(nodes[2].x,nodes[2].y,r*.88,r*.88));
+        additions.push(ribbon(nodes[0].x,nodes[0].y,nodes[0].x+r*.5,nodes[0].y,nodes[1].x-r*.5,nodes[1].y,nodes[1].x,nodes[1].y,Math.max(2,r*.2)));
+        additions.push(ribbon(nodes[0].x,nodes[0].y,nodes[0].x+r*.4,nodes[0].y+r*.6,nodes[2].x-r*.4,nodes[2].y-r*.6,nodes[2].x,nodes[2].y,Math.max(2,r*.2)));
         correctionReason="semantic_molecule_nodes_added_without_replacing_ai_silhouette";
       }
       const nextPath=String(layer.path_d||"")+" "+additions.join(" ");
       if (!isDetailedVectorPath(nextPath,role,layer.part_id,layer)) continue;
       layer.path_d=nextPath;
       layer.geometry_autocorrected=true;
+      layer.geometry_detail_version=3;
       layer.geometry_correction_reason=correctionReason;
       corrected++;
       correctedLayers.push(String(layer.id||"object"));
