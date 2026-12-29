@@ -670,43 +670,63 @@ export function normalizePrimaryObjectIllustrationDetail(shots) {
       const role = String(layer?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
       const smallPart = /hand|finger|thumb|eye|ear|nose|mouth|small_detail/i.test(String(layer.part_id || ""));
       const primary = ["subject","main_subject","primary_subject","ingredient","tool","utensil","appliance","prop"].includes(role) && !smallPart;
-      if (!primary || isDetailedVectorPath(layer.path_d, role, layer.part_id, layer)) continue;
-      const existingCurveCount = (String(layer.path_d || "").match(/[CcQq]/g) || []).length;
-      if (isScientificParticleLayer(layer) && existingCurveCount >= 3) continue;
+      if (!primary) continue;
       const identity = [layer.id,layer.description].join(" ").toLowerCase().replace(/[_-]+/g," ");
+      const leafObject = /\b(leaf|foliage|hoja|hojas)\b/.test(identity);
+      const rootObject = /\b(root|roots|stem|vascular|tallo|raiz|raíces|vaso|vasos)\b/.test(identity);
+      const chloroplastObject = /\b(chloroplast|cloroplast|thylakoid|tilacoide|membrane|membrana|organelle)\b/.test(identity);
+      const glucoseObject = /\b(glucose|sugar|glucosa|azucar|azúcar)\b/.test(identity);
+      const moleculeObject = /\b(molecule|molecules|water|co2|oxygen|h2o|oxigeno|oxígeno|molécula|moléculas)\b/.test(identity);
+      if (!leafObject && !rootObject && !chloroplastObject && !glucoseObject && !moleculeObject) continue;
+      const existingCurveCount = (String(layer.path_d || "").match(/[CcQq]/g) || []).length;
+      const bubbleParticle = /\b(bubble|bubbles|oxygen bubble|burbuja|burbujas)\b/.test(identity);
+      if (bubbleParticle && existingCurveCount >= 3) continue;
+      const existingSubpaths = (String(layer.path_d || "").match(/[Mm]/g) || []).length;
+      const requiredSubpaths = glucoseObject ? 6 : rootObject || leafObject ? 4 : chloroplastObject || moleculeObject ? 3 : 2;
+      if (existingSubpaths >= requiredSubpaths) continue;
       const bounds = getVectorPathBounds(layer.path_d);
       if (!bounds || bounds.width < 24 || bounds.height < 24) continue;
       const cx=(bounds.minX+bounds.maxX)/2,cy=(bounds.minY+bounds.maxY)/2,rx=bounds.width*.32,ry=bounds.height*.32;
       const additions=[];
-      if (/\b(leaf|foliage|hoja|hojas)\b/.test(identity)) {
+      let correctionReason="semantic_internal_material_details_added_without_replacing_ai_silhouette";
+      if (leafObject) {
         const w=Math.max(2.5,Math.min(6,rx*.025));
         additions.push(ribbon(cx,cy-ry*.78,cx-rx*.04,cy-ry*.25,cx-rx*.02,cy+ry*.25,cx,cy+ry*.78,w));
         additions.push(ribbon(cx,cy-ry*.28,cx-rx*.25,cy-ry*.34,cx-rx*.48,cy-ry*.5,cx-rx*.72,cy-ry*.62,w*.72));
         additions.push(ribbon(cx,cy+ry*.08,cx+rx*.25,cy+ry*.16,cx+rx*.48,cy+ry*.3,cx+rx*.72,cy+ry*.42,w*.72));
         additions.push(ribbon(cx,cy+ry*.38,cx-rx*.2,cy+ry*.42,cx-rx*.42,cy+ry*.52,cx-rx*.62,cy+ry*.64,w*.65));
-      } else if (/\b(root|roots|stem|vascular|tallo|raiz|raíces|vaso|vasos)\b/.test(identity)) {
+        correctionReason="semantic_leaf_veins_added_without_replacing_ai_silhouette";
+      } else if (rootObject) {
         for (const offset of [-.34,0,.34]) {
           const x=cx+rx*offset;
           additions.push(ribbon(x,cy-ry*.82,x-rx*.06,cy-ry*.25,x+rx*.06,cy+ry*.25,x,cy+ry*.82,Math.max(2.2,Math.min(5,rx*.018))));
         }
         additions.push(ribbon(cx-rx*.28,cy+ry*.05,cx-rx*.42,cy+ry*.2,cx-rx*.58,cy+ry*.36,cx-rx*.72,cy+ry*.52,Math.max(2,rx*.014)));
-      } else if (/\b(chloroplast|cloroplast|thylakoid|tilacoide|membrane|membrana|organelle)\b/.test(identity)) {
+        correctionReason="semantic_root_vascular_channels_added_without_replacing_ai_silhouette";
+      } else if (chloroplastObject) {
         additions.push(ellipse(cx,cy,rx*.7,ry*.46));
         additions.push(ellipse(cx,cy,rx*.48,ry*.29));
         additions.push(ellipse(cx,cy,rx*.25,ry*.13));
-      } else if (/\b(molecule|molecules|water|co2|glucose|sugar|oxygen|h2o|oxigeno|oxígeno|glucosa)\b/.test(identity)) {
+        correctionReason="semantic_chloroplast_membranes_added_without_replacing_ai_silhouette";
+      } else if (glucoseObject) {
+        const node=Math.max(4,Math.min(rx*.075,ry*.075,13));
+        for(let i=0;i<6;i++){
+          const angle=(-Math.PI/2)+(Math.PI*2*i/6);
+          additions.push(ellipse(cx+Math.cos(angle)*rx*.43,cy+Math.sin(angle)*ry*.43,node,node));
+        }
+        correctionReason="semantic_glucose_molecular_ring_added_without_replacing_ai_silhouette";
+      } else if (moleculeObject) {
         const r=Math.max(5,Math.min(rx*.16,ry*.16,24));
         additions.push(ellipse(cx-r*1.5,cy-r*.35,r,r));
         additions.push(ellipse(cx+r*1.5,cy-r*.35,r,r));
         additions.push(ellipse(cx,cy+r*1.2,r*.88,r*.88));
-      } else {
-        continue;
+        correctionReason="semantic_molecule_nodes_added_without_replacing_ai_silhouette";
       }
       const nextPath=String(layer.path_d||"")+" "+additions.join(" ");
       if (!isDetailedVectorPath(nextPath,role,layer.part_id,layer)) continue;
       layer.path_d=nextPath;
       layer.geometry_autocorrected=true;
-      layer.geometry_correction_reason="semantic_internal_material_details_added_without_replacing_ai_silhouette";
+      layer.geometry_correction_reason=correctionReason;
       corrected++;
       correctedLayers.push(String(layer.id||"object"));
     }
