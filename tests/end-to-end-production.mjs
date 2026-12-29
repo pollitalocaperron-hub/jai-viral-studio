@@ -990,8 +990,10 @@ try {
   assert.equal(counters.generate, providerCallsBeforeOrchestration.generate, "Reload resume must not repeat completed plan generation");
   assert.equal(counters.directScenes, providerCallsBeforeOrchestration.directScenes, "Reload resume must not repeat completed direction generation");
   assert.equal(counters.narrate, providerCallsBeforeOrchestration.narrate, "Reload resume must not repeat completed narration generation");
-  assert.equal(counters.inspect, providerCallsBeforeOrchestration.inspect + 4, "Each explicit resume retries the incomplete simulated inspection only");
-  assert.equal(counters.inspectedImages, providerCallsBeforeOrchestration.inspectedImages + 16);
+  const resumedInspectionBatches = Math.ceil((realScenePlan?.shots.length ?? 8) / 4);
+  const resumedInspectionImages = realScenePlan?.shots.length ?? 8;
+  assert.equal(counters.inspect, providerCallsBeforeOrchestration.inspect + resumedInspectionBatches * 2, "Each explicit resume retries only the incomplete simulated inspection, using the actual directed-shot count.");
+  assert.equal(counters.inspectedImages, providerCallsBeforeOrchestration.inspectedImages + resumedInspectionImages * 2);
   const resumedCheckpoint = await page.evaluate(async () => (await readJaiRecovery("latest"))?.productionRun || null);
   assert.deepEqual(resumedCheckpoint.completed, firstCheckpoint.completed, "The resumed app must preserve all prior completed stages");
   assert.equal(resumedCheckpoint.error.code, "SIMULATED_INSPECTION");
