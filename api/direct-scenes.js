@@ -662,7 +662,7 @@ export function normalizePrimaryObjectIllustrationDetail(shots) {
   const ribbon = (x1,y1,c1x,c1y,c2x,c2y,x2,y2,width) => {
     const dx=x2-x1,dy=y2-y1,len=Math.max(1,Math.hypot(dx,dy)),nx=-dy/len*width,ny=dx/len*width;
     return "M " + fmt(x1+nx) + " " + fmt(y1+ny) +
-      " C " + fmt(c1x+nx) + " " + fmt(c1y+ny) + " " + fmt(c2+nx) + " " + fmt(c2y+ny) + " " + fmt(x2+nx) + " " + fmt(y2+ny) +
+      " C " + fmt(c1x+nx) + " " + fmt(c1y+ny) + " " + fmt(c2x+nx) + " " + fmt(c2y+ny) + " " + fmt(x2+nx) + " " + fmt(y2+ny) +
       " C " + fmt(c2x-nx) + " " + fmt(c2y-ny) + " " + fmt(c1x-nx) + " " + fmt(c1y-ny) + " " + fmt(x1-nx) + " " + fmt(y1-ny) + " Z";
   };
   for (const shot of Array.isArray(shots) ? shots : []) {
