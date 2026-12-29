@@ -98,7 +98,9 @@ if (responseStatus < 200 || responseStatus >= 300) {
     responseStatus = 200;
     console.warn("LIVE_PROVIDER_QUOTA_EXHAUSTED: continuing downstream renderer and visual-audit integration with a previously verified real AI plan; no synthetic/local scene plan substituted.");
   }
-  throw new Error("Scene direction failed HTTP " + responseStatus + ": " + message + "; providerDiagnostics=" + JSON.stringify({provider:data.provider,fallbackReason:data.fallbackReason,providerFailures:data.providerFailures,groq:data.groqResponseMeta,gemini:data.geminiResponseMeta,validationError:data.validationError,directorOutputSummary:data.directorOutputSummary,parseDiagnostics:data.parseDiagnostics,outputLength:data.outputLength,outputPreview:data.outputPreview,outputTail:data.outputTail}) + "; sceneDiagnostics=" + JSON.stringify(data.sceneDiagnostics || []));
+  if (responseStatus < 200 || responseStatus >= 300) {
+    throw new Error("Scene direction failed HTTP " + responseStatus + ": " + message + "; providerDiagnostics=" + JSON.stringify({provider:data.provider,fallbackReason:data.fallbackReason,providerFailures:data.providerFailures,groq:data.groqResponseMeta,gemini:data.geminiResponseMeta,validationError:data.validationError,directorOutputSummary:data.directorOutputSummary,parseDiagnostics:data.parseDiagnostics,outputLength:data.outputLength,outputPreview:data.outputPreview,outputTail:data.outputTail}) + "; sceneDiagnostics=" + JSON.stringify(data.sceneDiagnostics || []));
+  }
 }
 if (data.fallback_mode || !/^(Groq|Gemini)/.test(String(data.provider || ""))) {
   throw new Error("SCENE DIRECTOR NOT VALIDATED: provider=" + (data.provider || "unknown") + ", fallback=" + Boolean(data.fallback_mode) + ", diagnostics=" + JSON.stringify({providerFailures:data.providerFailures,groq:data.groqResponseMeta,gemini:data.geminiResponseMeta,directorOutputSummary:data.directorOutputSummary,parseDiagnostics:data.parseDiagnostics,outputPreview:data.outputPreview,outputTail:data.outputTail,validationError:data.validationError,fallbackReason:data.fallbackReason}));
