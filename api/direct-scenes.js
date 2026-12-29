@@ -1832,7 +1832,7 @@ export default async function handler(req, res) {
     return { data, output, parsed, provider: "Groq GPT-OSS 120B" };
   };
   let parsed = parseDirectorOutput(output, story);
-  if (!parsed && !visualRepairMode && provider.startsWith("Gemini") && process.env.GROQ_API_KEY) {
+  if (!parsed && !visualRepairMode && !isolatedGeminiPreviewTest && provider.startsWith("Gemini") && process.env.GROQ_API_KEY) {
     geminiFailure = geminiFailure || {
       status: 502,
       message: "Gemini devolvió JSON incompleto o inválido para el plan de escenas.",
