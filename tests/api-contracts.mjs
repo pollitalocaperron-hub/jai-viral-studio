@@ -440,8 +440,8 @@ try {
         bubble.id = "oxygen_bubble_2";
         bubble.description = "Burbuja de oxígeno que asciende desde el estoma";
         bubble.path_d = "M 320 500 A 12 12 0 1 1 344 500 A 12 12 0 1 1 320 500 Z";
-        bubble.fill = "#D7F3FF";
-        bubble.stroke = "#4A9BB8";
+        bubble.fill = "url(#oxygen-gradient)";
+        bubble.stroke = "rgba(74,155,184,.8)";
       }
       globalThis.fetch = async (url, options = {}) => {
         assert.ok(String(url).includes("generativelanguage.googleapis.com"));
@@ -454,6 +454,11 @@ try {
       assert.equal(bubbleResponse.statusCode, 200, "Oxygen bubbles with valid SVG arc geometry must pass the same strict scene contract: " + JSON.stringify(bubbleResponse.body));
       assert.ok(bubbleResponse.body.shots.every(shot => shot.layers.find(layer => layer.id === "oxygen_bubble_2")?.role === "effect"),
         "Oxygen bubbles must be normalized as transient visual effects.");
+      for (const shot of bubbleResponse.body.shots) {
+        const bubble = shot.layers.find(layer => layer.id === "oxygen_bubble_2");
+        assert.match(bubble.fill, /^#[0-9a-fA-F]{6}$/, "Unsupported SVG gradients must be replaced by a safe semantic palette fill.");
+        assert.match(bubble.stroke, /^#[0-9a-fA-F]{6}$/, "Unsupported SVG stroke paints must be replaced by a safe visible outline.");
+      }
     }
 
     // A Gemini plan with an extra decorative layer and a mismatched motion target must receive
