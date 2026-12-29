@@ -232,6 +232,7 @@ const effectNormalization = normalizeOversizedSemanticEffects(data.shots);
 data.test_effect_normalization = effectNormalization;
 const primaryDetailNormalization = normalizePrimaryObjectIllustrationDetail(data.shots);
 data.test_primary_detail_normalization = primaryDetailNormalization;
+console.info("[JAI][Preview] Semantic vector corrections:", JSON.stringify({ effectNormalization, primaryDetailNormalization }));
 try {
   validateScenePlan(data);
 } catch (livePlanValidationError) {
