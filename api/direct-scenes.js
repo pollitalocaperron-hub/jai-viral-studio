@@ -2289,18 +2289,47 @@ export default async function handler(req, res) {
         "Defecto detectado por el validador: " + String(validationError || "").slice(0, 500),
         "Tomas exactas a reparar: " + JSON.stringify(requestedShots)
       ].join("\n\n");
-      const repairResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
-        method: "POST",
-        headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: repairPrompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.1, maxOutputTokens: 6000, thinkingConfig: { thinkingLevel: "MINIMAL" } } }),
-        signal: AbortSignal.timeout(18000)
-      });
-      const repairRaw = await repairResponse.text();
-      const repairData = parseProviderPayload(repairRaw, repairResponse, "Gemini structural scene repair");
-      const repairOutput = repairData.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "";
-      const repairPlan = repairOutput ? parseDirectorOutput(repairOutput, story) : null;
+      let repairData = null, repairPlan = null, structuralRepairProvider = "Gemini 3.5 Flash-Lite";
+      try {
+        const repairResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
+          method: "POST",
+          headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
+          body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: repairPrompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.1, maxOutputTokens: 6000, thinkingConfig: { thinkingLevel: "MINIMAL" } } }),
+          signal: AbortSignal.timeout(18000)
+        });
+        const repairRaw = await repairResponse.text();
+        repairData = parseProviderPayload(repairRaw, repairResponse, "Gemini structural scene repair");
+        const repairOutput = repairData.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "";
+        repairPlan = repairOutput ? parseDirectorOutput(repairOutput, story) : null;
+        if (!Array.isArray(repairPlan?.shots) || repairPlan.shots.length !== requestedShots.length) {
+          const error = new Error("Gemini no devolvió exactamente las tomas estructurales solicitadas.");
+          error.status = 502;
+          throw error;
+        }
+      } catch (geminiStructuralError) {
+        const status = Number(geminiStructuralError?.status || 0);
+        if (![0, 429, 502, 503, 504].includes(status) || !process.env.GROQ_API_KEY) throw geminiStructuralError;
+        geminiFailure = {
+          status: status || 502,
+          message: String(geminiStructuralError?.message || geminiStructuralError).slice(0, 260),
+          retryAfterSeconds: Number(geminiStructuralError?.retryAfterSeconds) || null
+        };
+        console.warn("[JAI][Scene Director] Gemini no completó la reparación estructural; se intenta Groq gratuito.");
+        const groqRepair = await requestGroqVisualRepair(repairPrompt, 26000, 8192);
+        repairData = groqRepair.data;
+        repairPlan = groqRepair.parsed;
+        structuralRepairProvider = groqRepair.provider;
+        groqResponseMeta = {
+          finishReason: repairData.choices?.[0]?.finish_reason || null,
+          promptTokens: repairData.usage?.prompt_tokens ?? null,
+          completionTokens: repairData.usage?.completion_tokens ?? null,
+          totalTokens: repairData.usage?.total_tokens ?? null,
+          fallbackFrom: "Gemini 3.5 Flash-Lite"
+        };
+        groqFailure = null;
+      }
       if (!Array.isArray(repairPlan?.shots) || repairPlan.shots.length !== requestedShots.length) {
-        throw new Error("Gemini no devolvió exactamente las tomas estructurales solicitadas.");
+        throw new Error(structuralRepairProvider + " no devolvió exactamente las tomas estructurales solicitadas.");
       }
       const returnedById = new Map(repairPlan.shots.map(shot => [String(shot.shot_id || ""), shot]));
       const expectedIds = requestedShots.map(shot => String(shot.shot_id || ""));
@@ -2319,15 +2348,19 @@ export default async function handler(req, res) {
       }
       validationError = validateShots(parsed.shots, story);
       if (validationError) throw new Error("La reparación estructural sigue siendo inválida: " + validationError);
-      geminiResponseMeta = {
-        finishReason: repairData.candidates?.[0]?.finishReason || null,
-        promptTokenCount: repairData.usageMetadata?.promptTokenCount ?? null,
-        candidatesTokenCount: repairData.usageMetadata?.candidatesTokenCount ?? null,
-        totalTokenCount: repairData.usageMetadata?.totalTokenCount ?? null,
-        structuralRepair: true, repairedShotIds: expectedIds
-      };
-      provider = "Gemini 3.5 Flash-Lite (reparación estructural dirigida)";
-      console.info("[JAI][Scene Director] Gemini reparó el contrato estructural:", JSON.stringify({ repairedShotIds: expectedIds }));
+      if (structuralRepairProvider.startsWith("Gemini")) {
+        geminiResponseMeta = {
+          finishReason: repairData.candidates?.[0]?.finishReason || null,
+          promptTokenCount: repairData.usageMetadata?.promptTokenCount ?? null,
+          candidatesTokenCount: repairData.usageMetadata?.candidatesTokenCount ?? null,
+          totalTokenCount: repairData.usageMetadata?.totalTokenCount ?? null,
+          structuralRepair: true, repairedShotIds: expectedIds
+        };
+      } else {
+        groqResponseMeta = { ...(groqResponseMeta || {}), structuralRepair: true, repairedShotIds: expectedIds };
+      }
+      provider = structuralRepairProvider + " (reparación estructural dirigida)";
+      console.info("[JAI][Scene Director] " + structuralRepairProvider + " reparó el contrato estructural:", JSON.stringify({ repairedShotIds: expectedIds }));
     } catch (repairError) {
       const status = Number(repairError?.status || 0);
       const message = String(repairError?.message || repairError).slice(0, 360);
