@@ -1640,7 +1640,7 @@ function animationRendererReady(){
    const transientEffect=/\b(particle|spark|steam|smoke|droplet|splash|flame|glow|vapor|vapour|dust|ember|beam|photon|ray|sunlight|luminous|pulse|flash|flare)\b/.test(identity);
    const fineLine=role==="detail"&&!transientEffect&&/\b(vein|veins|vascular|vessel|vessels|xylem|stoma|stomata|pore|pores|cell.?grid|cell.?wall|membrane|capillary|filament|fiber|fibre|nerve|nervure|nervio|nervadura|estoma|poro|membrana|vaso conductor|vasos conductores)\b/.test(identity);
    const effect=role==="effect",path=layer.path_d,curves=(path.match(/[CcQq]/g)||[]).length,lines=(path.match(/[LlHhVv]/g)||[]).length;
-   if(fineLine)return path.length>=18&&lines>=2&&layer.fill==="none"&&/^#[0-9a-f]{6}$/i.test(String(layer.stroke||""))&&Number(layer.stroke_width)>=1.5&&!/[Zz]/.test(path);
+   if(fineLine)return path.length>=18&&(curves>=1||lines>=2)&&layer.fill==="none"&&/^#[0-9a-f]{6}$/i.test(String(layer.stroke||""))&&Number(layer.stroke_width)>=1.5&&!/[Zz]/.test(path);
    const minLength=effect?20:60,minCurves=effect?1:2,minLines=effect?3:6;
    return path.length>=minLength&&(curves>=minCurves||lines>=minLines);
   }))return false;
