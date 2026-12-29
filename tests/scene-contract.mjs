@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { normalizeLegacyShot, validateSceneContract, getSceneReadiness } from "../api/jai-scene-contract.js";
-import { normalizeScientificFineLineLayer, isValidFineLineDetail } from "../api/direct-scenes.js";
+import { normalizeScientificFineLineLayer, isValidFineLineDetail, isDetailedVectorPath } from "../api/direct-scenes.js";
 
 const legacy = {
   shot_id: "shot-01", scene_index: 0, start_seconds: 0, end_seconds: 4.5,
@@ -33,4 +33,10 @@ assert.doesNotMatch(scientificVein.path_d, /[Zz]/, "Scientific vein paths must r
 assert.match(scientificVein.stroke, /^#[0-9a-f]{6}$/i, "Scientific veins must keep a visible valid stroke color.");
 assert.ok(scientificVein.stroke_width >= 1.5 && scientificVein.stroke_width <= 8);
 assert.equal(isValidFineLineDetail(scientificVein), true, "Normalized scientific fine lines must pass the same strict geometry validator.");
+const compactEffect = "M 300 300 C 315 270 345 270 360 300 C 375 330 345 350 330 340 Z";
+const oversizedEffect = "M 0 0 C 0 500 500 500 500 0 L 500 500 L 0 500 Z";
+assert.equal(isDetailedVectorPath(compactEffect, "effect", "", { id: "small_glow", description: "Brillo pequeño", role: "effect" }), true,
+  "A compact effect must remain valid and visible.");
+assert.equal(isDetailedVectorPath(oversizedEffect, "effect", "", { id: "giant_spark", description: "Destello", role: "effect" }), false,
+  "A giant effect must be rejected before it can obscure the main scene.");
 
