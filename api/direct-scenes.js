@@ -473,6 +473,10 @@ export function isValidFineLineDetail(layer) {
     !!bounds && Math.max(bounds.width, bounds.height) >= 12;
 }
 
+export function shouldPreferGroqGeometryRepair(lastProvider, hasGroqKey) {
+  return Boolean(hasGroqKey) && lastProvider === "Gemini 3.5 Flash-Lite";
+}
+
 export function normalizeScientificFineLineLayer(layer) {
   if (!isFineLineDetailLayer(layer)) return false;
   const path = String(layer.path_d || "").trim();
@@ -2230,7 +2234,7 @@ export default async function handler(req, res) {
       // If Gemini returned geometry that still fails the strict validator, switch
       // to Groq on the next attempt even when the error text is unchanged. Repeating
       // the same Gemini repair was wasting free quota without changing the rejected path.
-      const forceGroqRepair = Boolean(process.env.GROQ_API_KEY) && geometryRepairProviderUsed === "Gemini 3.5 Flash-Lite";
+      const forceGroqRepair = shouldPreferGroqGeometryRepair(geometryRepairProviderUsed, process.env.GROQ_API_KEY);
       const repairPrompt = [
         "Eres un director de arte vectorial 2D profesional. La validación estricta rechazó capas geométricas específicas del plan real.",
         duplicateCompositionError
@@ -2266,7 +2270,6 @@ export default async function handler(req, res) {
       if (returned.length !== expected.length || new Set(returned).size !== expected.length || expected.some(key => !returned.includes(key))) {
         throw new Error("Gemini no devolvió exactamente las capas requeridas para la reparación geométrica.");
       }
-      const validationErrorBeforeRepair = String(validationError || "");
       const updated = mergeGeometryRepairPaths(parsed.shots, repair);
       if (updated !== expected.length) throw new Error("La reparación geométrica aplicó " + updated + "/" + expected.length + " capas.");
       validationError = validateShots(parsed.shots, story);
@@ -2288,7 +2291,7 @@ export default async function handler(req, res) {
           ". Corrige específicamente ese defecto. La ruta debe cumplir todos los mínimos de longitud, curvas, cierre Z y área visible; no repitas la geometría rechazada. Objetivos actuales: " + JSON.stringify(retryTargets);
         // A syntactically valid repair is not a successful repair until it passes
         // validateShots. If Gemini's path is still rejected, use the free alternate.
-        const forceGroqRetry = Boolean(process.env.GROQ_API_KEY) && repairResult.provider === "Gemini 3.5 Flash-Lite";
+        const forceGroqRetry = shouldPreferGroqGeometryRepair(repairResult.provider, process.env.GROQ_API_KEY);
         const retryResult = await requestGeminiGeometryRepairWithGroqFallback(retryPrompt, 24000, 3200, forceGroqRetry);
         geometryRepairProviderUsed = retryResult.provider;
         const retryRepair = retryResult.repair;
