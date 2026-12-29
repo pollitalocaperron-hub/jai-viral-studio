@@ -326,9 +326,10 @@ const server = http.createServer((req, res) => {
       // explicit per-shot manual review. The encoded-MP4 pass is different: it must still
       // execute the independent local raster audit, so emulate provider unavailability
       // (not a fake semantic response) and let the production fallback verify each shot.
-      if (counters.inspect > Math.ceil(8 / 4)) {
+      const fixtureInspectionBatches = Math.ceil((realScenePlan?.shots?.length ?? 8) / 4);
+      if (counters.inspect > fixtureInspectionBatches && counters.inspect <= fixtureInspectionBatches * 2) {
         res.statusCode = 429;
-        res.end(JSON.stringify({ error: "Gemini Vision unavailable in fixture mode; use independent MP4 raster audit." }));
+        res.end(JSON.stringify({ error: "Gemini Vision unavailable for encoded-MP4 inspection in fixture mode; use independent MP4 raster audit." }));
         return;
       }
       res.end(JSON.stringify({ inspection_mode: "simulated", results: images.map((_, scene_index) => ({
