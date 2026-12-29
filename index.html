@@ -1947,6 +1947,7 @@ async function inspectFinalMp4Visuals(blob){
    const shotId=String(shot.shot_id||"");
    localResults.push({...local,scene_index:index,shot_id:shotId,mp4_time_seconds:Number((windowRange.start+windowRange.duration*.5).toFixed(3)),audit_mode:"deterministic_local_mp4"});
    if(local.status!=="pass")throw new Error("La auditoría raster del MP4 rechazó la toma "+(index+1)+" ("+shotId+"): "+JSON.stringify(local.issues));
+   await capture(windowRange.start+windowRange.duration*.5);
    let imageBase64=canvas.toDataURL("image/jpeg",.48).split(",")[1];
    if(imageBase64.length>250000)imageBase64=canvas.toDataURL("image/jpeg",.32).split(",")[1];
    if(imageBase64.length>250000)throw new Error("El fotograma MP4 de la toma "+(index+1)+" supera el límite gratuito de inspección.");
