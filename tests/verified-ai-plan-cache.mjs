@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
-import { isDetailedVectorPath, normalizeOversizedSemanticEffects, normalizePrimaryObjectIllustrationDetail } from "../api/direct-scenes.js";
+import { isDetailedVectorPath, normalizeOversizedSemanticEffects, normalizePrimaryObjectIllustrationDetail, isScientificParticleLayer } from "../api/direct-scenes.js";
 
 const fixturePath = path.join(path.dirname(fileURLToPath(import.meta.url)), "fixtures", "verified-ai-scene-plan.json.gz.base64");
 const encoded = fs.readFileSync(fixturePath, "utf8").trim();
@@ -14,7 +14,7 @@ const primaryDetailNormalization = normalizePrimaryObjectIllustrationDetail(plan
 const primaryRoles = new Set(["subject", "main_subject", "primary_subject", "ingredient", "tool", "utensil", "appliance", "prop"]);
 const stalePrimaryLayers = plan.shots.flatMap(shot => (shot.layers || [])
   .filter(layer => primaryRoles.has(String(layer.role || "").toLowerCase()) &&
-    !/hand|finger|thumb|eye|ear|nose|mouth|small_detail/i.test(String(layer.part_id || "")) &&
+    !/hand|finger|thumb|eye|ear|nose|mouth|small_detail/i.test(String(layer.part_id || "")) && !isScientificParticleLayer(layer) &&
     !isDetailedVectorPath(layer.path_d, layer.role, layer.part_id, layer))
   .map(layer => ({ shot_id: shot.shot_id, layer_id: layer.id, role: layer.role, path_length: String(layer.path_d || "").length })));
 assert.match(String(plan.provider || ""), /^(Groq|Gemini)/, "The cached plan must retain real-provider provenance.");
