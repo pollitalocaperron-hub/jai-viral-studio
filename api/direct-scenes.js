@@ -1935,13 +1935,17 @@ export default async function handler(req, res) {
   }
   // Gemini can finish with STOP while returning an incomplete JSON document. Retry once with a
   // compact, complete-output instruction when enough of the function time budget remains.
-  if (!parsed && provider.startsWith("Gemini") && !visualRepairMode && geminiRequestStartedAt) {
+  const initialCoverageError = parsed ? validateShots(parsed.shots, story) : null;
+  const missingSceneCoverage = /El director debe entregar al menos una toma visual por cada escena conceptual/.test(String(initialCoverageError || ""));
+  if ((!parsed || missingSceneCoverage) && provider.startsWith("Gemini") && !visualRepairMode && geminiRequestStartedAt) {
     const elapsed = Date.now() - geminiRequestStartedAt;
     const retryBudgetMs = Math.min(16000, Math.max(0, 54000 - elapsed - 1200));
     if (retryBudgetMs >= 7000) {
       try {
         const initialMeta = geminiResponseMeta;
-        const retryPrompt = prompt + "\n\nREINTENTO OBLIGATORIO POR JSON INCOMPLETO: la respuesta anterior terminó antes de cerrar el documento. NO continúes desde el fragmento anterior. Regenera desde cero un único objeto JSON completo con propiedad shots y exactamente una toma para cada escena del storyboard (4–5 tomas). Cada toma debe contener exactamente seis capas independientes y dos pasos de animación. Usa JSON compacto en una sola línea; descriptions de 3–6 palabras; narration_segment de 8–12 palabras; visual_prompt_en de 25–35 palabras; cada path_d cerrado de 80–150 caracteres con detalles funcionales. No omitas escenas, capas ni campos obligatorios. No añadas explicaciones, prefijos, sufijos ni firmas. Verifica mentalmente que todos los corchetes y llaves estén cerrados antes de responder.";
+        const storyboardCoverage = story.map((scene, sceneIndex) => ({ scene_index: sceneIndex, time: clean(scene?.time, 40), objective: clean(scene?.objective || scene?.teaching_point || scene?.visual_subject || scene?.visual || scene?.visual_action, 220) }));
+        const retryReason = missingSceneCoverage ? "La respuesta anterior era JSON válido, pero omitió escenas conceptuales." : "La respuesta anterior terminó con JSON incompleto o inválido.";
+        const retryPrompt = prompt + "\n\nREINTENTO OBLIGATORIO: " + retryReason + " Regenera desde cero un único objeto JSON completo con propiedad shots y EXACTAMENTE " + story.length + " tomas, al menos una y exactamente una por cada scene_index del 0 al " + (story.length - 1) + ". No concentres todo el storyboard en scene_index 0. Cobertura obligatoria por índice y tiempo: " + JSON.stringify(storyboardCoverage) + ". Cada toma debe contener exactamente seis capas independientes y dos pasos de animación. Usa JSON compacto; descriptions de 3–6 palabras; narration_segment de 8–12 palabras; visual_prompt_en de 25–35 palabras; cada path_d cerrado de 80–150 caracteres con detalles funcionales. Conserva la narración y acción específica de cada escena. No omitas escenas, capas ni campos obligatorios. No añadas explicaciones, prefijos, sufijos ni firmas. Verifica que todos los índices de escena estén presentes una sola vez y que todos los delimitadores JSON estén cerrados.";
         const retryRequest = timeoutMs => fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
           method: "POST",
           headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
@@ -1954,7 +1958,7 @@ export default async function handler(req, res) {
         const retryOutput = retryData.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "";
         const retryMeta = { finishReason: retryData.candidates?.[0]?.finishReason || null, promptTokenCount: retryData.usageMetadata?.promptTokenCount ?? null, candidatesTokenCount: retryData.usageMetadata?.candidatesTokenCount ?? null, totalTokenCount: retryData.usageMetadata?.totalTokenCount ?? null };
         const retryParsed = retryOutput ? parseDirectorOutput(retryOutput, story) : null;
-        if (retryParsed) {
+        if (retryParsed && !validateShots(retryParsed.shots, story)) {
           output = retryOutput;
           parsed = retryParsed;
           geminiResponseMeta = { ...retryMeta, retryAttempt: true, initialAttempt: initialMeta };
