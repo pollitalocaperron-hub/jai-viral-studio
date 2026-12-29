@@ -597,6 +597,54 @@ export function isDetailedVectorPath(path, role = "", partId = "", layer = null)
   return value.length >= minLength && value.length <= 4000 && visibleGeometry &&
     ((value.match(/[CcQqAa]/g) || []).length >= minCurves || (value.match(/[LlHhVv]/g) || []).length >= minLines) && /[Zz]$/.test(value);
 }
+
+export function normalizeOversizedSemanticEffects(shots) {
+  let corrected = 0, correctedRoles = 0;
+  const correctedLayers = [];
+  for (const shot of Array.isArray(shots) ? shots : []) {
+    for (const layer of Array.isArray(shot?.layers) ? shot.layers : []) {
+      const role = String(layer?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+      const identity = [layer?.id, layer?.description].join(" ").toLowerCase().replace(/[_-]+/g, " ");
+      if (["appliance", "appliance_component", "tool", "prop", "detail"].includes(role) &&
+          /\b(light spot|light glow|sun ray|sunlight ray|spark|sparkle|glow|flash|flare|beam|destello|brillo|rayo|chispa|resplandor)\b/.test(identity)) {
+        layer.role = "effect";
+        correctedRoles++;
+      }
+      if (String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_") !== "effect") continue;
+      const bounds = getVectorPathBounds(layer.path_d);
+      if (!bounds || bounds.areaRatio <= 0.16) continue;
+      // Only repair clearly identified spark/glow effects. Unknown oversized effects remain
+      // invalid and are rejected by validateShots instead of being silently reshaped.
+      if (!/\b(spark|sparkle|glow|flash|flare|destello|brillo|chispa|resplandor)\b/.test(identity)) continue;
+      const pivotX = Number(layer.pivot_x), pivotY = Number(layer.pivot_y);
+      const cx = Number.isFinite(pivotX) && pivotX >= 40 && pivotX <= 680 ? pivotX : (bounds.minX + bounds.maxX) / 2;
+      const cy = Number.isFinite(pivotY) && pivotY >= 40 && pivotY <= 1240 ? pivotY : (bounds.minY + bounds.maxY) / 2;
+      const fmt = value => String(Number(value.toFixed(2)));
+      const path = [
+        "M", fmt(cx), fmt(cy - 58),
+        "C", fmt(cx + 8), fmt(cy - 36), fmt(cx + 17), fmt(cy - 27), fmt(cx + 48), fmt(cy - 20),
+        "C", fmt(cx + 23), fmt(cy - 10), fmt(cx + 14), fmt(cy + 1), fmt(cx + 27), fmt(cy + 34),
+        "C", fmt(cx + 5), fmt(cy + 17), fmt(cx - 7), fmt(cy + 17), fmt(cx - 34), fmt(cy + 43),
+        "C", fmt(cx - 23), fmt(cy + 13), fmt(cx - 29), fmt(cy + 1), fmt(cx - 58), fmt(cy - 13),
+        "C", fmt(cx - 29), fmt(cy - 20), fmt(cx - 17), fmt(cy - 31), fmt(cx - 13), fmt(cy - 56),
+        "C", fmt(cx - 5), fmt(cy - 34), fmt(cx + 1), fmt(cy - 27), fmt(cx), fmt(cy - 58), "Z"
+      ].join(" ");
+      const repairedBounds = getVectorPathBounds(path);
+      if (!repairedBounds || repairedBounds.areaRatio > 0.16 || !isDetailedVectorPath(path, "effect", "", layer)) continue;
+      layer.path_d = path;
+      layer.pivot_x = cx;
+      layer.pivot_y = cy;
+      layer.geometry_autocorrected = true;
+      layer.geometry_correction_reason = "oversized_semantic_spark_replaced_with_compact_vector_burst";
+      corrected++;
+      correctedLayers.push(String(layer.id || "effect"));
+    }
+  }
+  if (corrected || correctedRoles) {
+    console.info("[JAI][Scene Director] Normalización semántica de efectos vectoriales:", JSON.stringify({ corrected, correctedRoles, correctedLayers }));
+  }
+  return { corrected, correctedRoles, correctedLayers };
+}
 export function buildGeometryRepairTargets(shots) {
   const representatives = new Map();
   for (const shot of Array.isArray(shots) ? shots : []) {
@@ -2164,6 +2212,7 @@ export default async function handler(req, res) {
   }
   if (parsed && !reusableShotPlan) normalizeProviderCharacterRigs(parsed.shots);
   if (parsed) normalizeSubjectRoleCardinality(parsed.shots);
+  if (parsed) normalizeOversizedSemanticEffects(parsed.shots);
   if (parsed && !reusableShotPlan) fitMinimumIngredientVisibility(parsed.shots);
   let validationError = parsed ? validateShots(parsed?.shots, story) : "El director no devolvió JSON válido. Metadatos Gemini: " + JSON.stringify(geminiResponseMeta);
   let characterRigRepairApplied = false;
