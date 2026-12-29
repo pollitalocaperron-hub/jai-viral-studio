@@ -576,7 +576,7 @@ function alignSingleShotScenesToStoryboard(shots, story) {
     }
   }
 }
-function isScientificParticleLayer(layer) {
+export function isScientificParticleLayer(layer) {
   const identity = [layer?.id, layer?.description].map(value => String(value || "")).join(" ")
     .toLowerCase().replace(/[_-]+/g, " ").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   return /\b(oxygen|bubble|bubbles|molecule|co2|glucose|oxigeno|burbuja|burbujas|molecula|glucosa)\b/.test(identity);
@@ -588,7 +588,7 @@ export function isDetailedVectorPath(path, role = "", partId = "", layer = null)
   const scientificParticle = isScientificParticleLayer(layer);
   const normalizedRole = String(role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
   const detailRole = normalizedRole === "detail";
-  const primaryObject = ["subject", "main_subject", "primary_subject", "ingredient", "tool", "utensil", "appliance", "prop"].includes(normalizedRole) && !articulatedPart;
+  const primaryObject = ["subject", "main_subject", "primary_subject", "ingredient", "tool", "utensil", "appliance", "prop"].includes(normalizedRole) && !articulatedPart && !scientificParticle;
   const minLength = effect ? 20 : primaryObject ? 110 : 60;
   const minCurves = scientificParticle ? 3 : effect || detailRole ? 1 : primaryObject ? 3 : 2;
   const minLines = scientificParticle ? 8 : effect ? 4 : detailRole ? 2 : primaryObject ? 8 : 6;
@@ -671,6 +671,8 @@ export function normalizePrimaryObjectIllustrationDetail(shots) {
       const smallPart = /hand|finger|thumb|eye|ear|nose|mouth|small_detail/i.test(String(layer.part_id || ""));
       const primary = ["subject","main_subject","primary_subject","ingredient","tool","utensil","appliance","prop"].includes(role) && !smallPart;
       if (!primary || isDetailedVectorPath(layer.path_d, role, layer.part_id, layer)) continue;
+      const existingCurveCount = (String(layer.path_d || "").match(/[CcQq]/g) || []).length;
+      if (isScientificParticleLayer(layer) && existingCurveCount >= 3) continue;
       const identity = [layer.id,layer.description].join(" ").toLowerCase().replace(/[_-]+/g," ");
       const bounds = getVectorPathBounds(layer.path_d);
       if (!bounds || bounds.width < 24 || bounds.height < 24) continue;
@@ -802,7 +804,7 @@ export function buildGeometryRepairTargets(shots) {
         geometry_requirements: (() => {
           const targetRole = String(layer.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
           const smallPart = /hand|finger|thumb|eye|ear|nose|mouth|small_detail/i.test(String(layer.part_id || ""));
-          const primaryObject = ["subject", "main_subject", "primary_subject", "ingredient", "tool", "utensil", "appliance", "prop"].includes(targetRole) && !smallPart;
+          const primaryObject = ["subject", "main_subject", "primary_subject", "ingredient", "tool", "utensil", "appliance", "prop"].includes(targetRole) && !smallPart && !isScientificParticleLayer(layer);
           const detailRole = targetRole === "detail";
           return { min_path_length: targetRole === "effect" ? 20 : primaryObject ? 110 : 60,
             min_curves: targetRole === "effect" || detailRole ? 1 : primaryObject ? 3 : 2,
@@ -1028,7 +1030,7 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
       const isScientificParticle = isScientificParticleLayer(layer);
       const isSmallArticulatedPart = /hand|finger|thumb|eye|ear|nose|mouth|small_detail/i.test(String(layer.part_id || ""));
       const isDetailLayer = layerRole === "detail";
-      const isPrimaryObjectLayer = ["subject", "main_subject", "primary_subject", "ingredient", "tool", "utensil", "appliance", "prop"].includes(layerRole) && !isSmallArticulatedPart;
+      const isPrimaryObjectLayer = ["subject", "main_subject", "primary_subject", "ingredient", "tool", "utensil", "appliance", "prop"].includes(layerRole) && !isSmallArticulatedPart && !isScientificParticle;
       const minPathLength = isFineLineDetail ? 18 : isEffectLayer ? 20 : isPrimaryObjectLayer ? 110 : 60;
       const minCurveCount = isScientificParticle || isPrimaryObjectLayer ? 3 : isEffectLayer || isFineLineDetail || isDetailLayer ? 1 : 2;
       const minLineCount = isScientificParticle || isPrimaryObjectLayer ? 8 : isFineLineDetail ? 2 : isEffectLayer ? 4 : isDetailLayer ? 2 : 6;
