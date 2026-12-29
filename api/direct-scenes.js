@@ -581,7 +581,7 @@ function isDetailedVectorPath(path, role = "", partId = "", layer = null) {
   const minimumVisibleArea = effect ? 0.00015 : articulatedPart ? 0.0005 : 0.001;
   const visibleGeometry = !!bounds && bounds.width >= (articulatedPart ? 10 : 12) && bounds.height >= (articulatedPart ? 10 : 12) && bounds.areaRatio >= minimumVisibleArea;
   return value.length >= minLength && value.length <= 4000 && visibleGeometry &&
-    ((value.match(/[CcQq]/g) || []).length >= minCurves || (value.match(/[LlHhVv]/g) || []).length >= minLines) && /[Zz]$/.test(value);
+    ((value.match(/[CcQqAa]/g) || []).length >= minCurves || (value.match(/[LlHhVv]/g) || []).length >= minLines) && /[Zz]$/.test(value);
 }
 export function buildGeometryRepairTargets(shots) {
   const representatives = new Map();
