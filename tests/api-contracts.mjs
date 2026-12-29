@@ -32,6 +32,9 @@ assert.match(visualInspectorSource, /NUNCA son prueba/, "Layer descriptions and 
 assert.match(visualInspectorSource, /no infieras chef, rostro, ojos, boca, ropa, manos, utensilios/i, "The inspector must reject implied visual elements that cannot be seen.");
 assert.match(frontendSource, /async function inspectFinalMp4Visuals\(blob\)/, "The final encoded MP4 must receive its own independent visual inspection.");
 assert.match(frontendSource, /await inspectFinalMp4Visuals\(blob\)/, "MP4 download must remain gated on Gemini Vision approval of the encoded file.");
+assert.match(frontendSource, /audit_mode:"deterministic_local_mp4"/, "The encoded MP4 must have a quota-independent local raster audit mode.");
+assert.match(frontendSource, /shotWindows/, "Final MP4 frame sampling must follow each shot's actual timeline duration.");
+assert.match(frontendSource, /window\.JAIVisualAudit\.auditRenderedShot\(\{shot,width:360,height:640/, "Every encoded MP4 shot must be checked at its actual 9:16 raster resolution.");
 assert.match(directScenesSource, /REGLA DE RIG CONDICIONAL/, "A complete human character must receive explicit articulated rig metadata.");
 assert.match(directScenesSource, /character_id estable y part_id exacto/, "Gemini instructions must align with strict character anatomy validation.");
 assert.match(directScenesSource, /no dibujes personajes humanos parciales/, "The director must omit a human rather than deliver an incomplete character rig.");
