@@ -1763,6 +1763,41 @@ export default async function handler(req, res) {
     }
     return null;
   };
+  const requestGroqSceneDirector = async (scenePrompt, timeoutMs = 26000, maxTokens = 8192) => {
+    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + process.env.GROQ_API_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "openai/gpt-oss-120b",
+        messages: [
+          { role: "system", content: "Eres el director de escenas vectoriales 2D de J.A.I. Produce el plan completo solicitado, con geometría funcional y movimiento explícito. Devuelve únicamente JSON válido con la propiedad shots. No uses geometría local genérica, no omitas escenas y no inventes capas de reserva." },
+          { role: "user", content: scenePrompt }
+        ],
+        response_format: { type: "json_object" },
+        temperature: 0.1,
+        reasoning_effort: "low",
+        max_completion_tokens: maxTokens
+      }),
+      signal: AbortSignal.timeout(timeoutMs)
+    });
+    const raw = await response.text();
+    const data = parseProviderPayload(raw, response, "Groq full scene director fallback");
+    if (data.choices?.[0]?.finish_reason === "length") {
+      const error = new Error("Groq truncó el plan completo de escenas por el límite de tokens.");
+      error.status = 502;
+      throw error;
+    }
+    const output = data.choices?.[0]?.message?.content || "";
+    const parsed = output ? parseDirectorOutput(output, story) : null;
+    if (!Array.isArray(parsed?.shots)) {
+      const error = new Error("Groq no devolvió un plan completo de escenas en JSON válido.");
+      error.status = 502;
+      throw error;
+    }
+    return {
+      data, output, parsed, provider: "Groq GPT-OSS 120B (respaldo del director de escenas)"
+    };
+  };
   const requestGroqVisualRepair = async (repairPrompt, timeoutMs = 22000, maxTokens = 6000) => {
     const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
@@ -1797,6 +1832,53 @@ export default async function handler(req, res) {
     return { data, output, parsed, provider: "Groq GPT-OSS 120B" };
   };
   let parsed = parseDirectorOutput(output, story);
+  if (!parsed && !visualRepairMode && provider.startsWith("Gemini") && process.env.GROQ_API_KEY) {
+    geminiFailure = geminiFailure || {
+      status: 502,
+      message: "Gemini devolvió JSON incompleto o inválido para el plan de escenas.",
+      retryAfterSeconds: Number(geminiFailure?.retryAfterSeconds) || null
+    };
+    try {
+      console.warn("[JAI][Scene Director] Gemini no entregó JSON válido; se solicita un plan completo a Groq gratuito.");
+      const groqPlan = await requestGroqSceneDirector(prompt, 26000, 8192);
+      output = groqPlan.output;
+      parsed = groqPlan.parsed;
+      provider = groqPlan.provider;
+      groqResponseMeta = {
+        finishReason: groqPlan.data.choices?.[0]?.finish_reason || null,
+        promptTokens: groqPlan.data.usage?.prompt_tokens ?? null,
+        completionTokens: groqPlan.data.usage?.completion_tokens ?? null,
+        totalTokens: groqPlan.data.usage?.total_tokens ?? null,
+        fallbackFrom: "Gemini 3.5 Flash-Lite"
+      };
+      groqFailure = null;
+      fallbackMode = false;
+      fallbackReason = null;
+    } catch (error) {
+      groqFailure = {
+        status: Number(error?.status || 502),
+        message: String(error?.message || error).slice(0, 260),
+        retryAfterSeconds: Number(error?.retryAfterSeconds) || null
+      };
+      if (requireRealAI) {
+        const quotaExhausted = Number(error?.status) === 429 || Number(geminiFailure?.status) === 429;
+        return res.status(quotaExhausted ? 429 : 503).json({
+          error: "Gemini no produjo JSON válido y Groq no pudo completar el plan. No se utilizará geometría local.",
+          diagnosticCode: quotaExhausted ? "FREE_PROVIDER_QUOTA_EXHAUSTED" : "REAL_AI_PROVIDER_UNAVAILABLE",
+          checkpointPreserved: true,
+          providerFailures: [geminiFailure, groqFailure].filter(Boolean).concat(groqFailure ? [] : [groqFailure])
+        });
+      }
+    }
+  }
+  if (!parsed && requireRealAI) {
+    return res.status(503).json({
+      error: "El director de IA no produjo un plan JSON válido. La producción real se detuvo sin sustituirlo por geometría local.",
+      diagnosticCode: "REAL_AI_INVALID_PROVIDER_JSON",
+      checkpointPreserved: true,
+      providerFailures: [groqFailure, geminiFailure].filter(Boolean)
+    });
+  }
   if (!parsed && visualRepairMode && provider.startsWith("Groq")) {
     return res.status(502).json({
       error: "Groq no devolvió un JSON completo para la reparación visual. El plan anterior se conserva.",
