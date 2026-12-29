@@ -2928,8 +2928,5 @@ restoreJaiRecovery();
  stageRows.forEach((row,index)=>row.setAttribute("aria-label","Etapa "+(index+1)+" de "+stageRows.length+": "+(row.querySelector(".jai-pipeline-name")?.textContent||"")));
 })();
 </script>
-<script type="module">
- import { auditRenderedShot } from "./jai-visual-audit.js";
- window.JAIVisualAudit = { auditRenderedShot };
-</script>
+<script type="module" src="./jai-visual-audit.js"></script>
 </body></html>
