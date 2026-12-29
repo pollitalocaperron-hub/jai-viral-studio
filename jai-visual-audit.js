@@ -4,8 +4,25 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 function pixelMetrics(pixels, width, height) {
   if (!pixels || pixels.length !== width * height * 4) return null;
   const stride = 8, colors = new Map();
-  let samples = 0, sum = 0, sumSquares = 0, edgeCount = 0, edgePairs = 0;
+  let samples = 0, sum = 0, sumSquares = 0, edgeCount = 0, edgePairs = 0, foregroundSamples = 0;
   let previousRow = null;
+  const cornerAverage = (left, top) => {
+    const patch = Math.max(stride * 2, Math.round(Math.min(width, height) * .025 / stride) * stride);
+    const totals = [0, 0, 0]; let count = 0;
+    for (let y = top ? 0 : height - patch; y < (top ? patch : height); y += stride) {
+      for (let x = left ? 0 : width - patch; x < (left ? patch : width); x += stride) {
+        const offset = (y * width + x) * 4;
+        if (pixels[offset + 3] < 16) continue;
+        totals[0] += pixels[offset]; totals[1] += pixels[offset + 1]; totals[2] += pixels[offset + 2]; count++;
+      }
+    }
+    return count ? totals.map(value => value / count) : [0, 0, 0];
+  };
+  // Model a smooth illustrated backdrop from its four corner colors. This distinguishes
+  // foreground objects from intentional gradients instead of treating every gradient
+  // color as foreground noise or assuming the most common color is the background.
+  const corners = { tl: cornerAverage(true, true), tr: cornerAverage(false, true),
+    bl: cornerAverage(true, false), br: cornerAverage(false, false) };
   for (let y = 0; y < height; y += stride) {
     let previous = null;
     for (let x = 0; x < width; x += stride) {
@@ -24,6 +41,13 @@ function pixelMetrics(pixels, width, height) {
       }
       if (!previousRow) previousRow = [];
       previousRow[x / stride] = luma;
+      const fx = x / Math.max(1, width - 1), fy = y / Math.max(1, height - 1);
+      const expected = [0, 1, 2].map(channel => {
+        const topColor = corners.tl[channel] * (1 - fx) + corners.tr[channel] * fx;
+        const bottomColor = corners.bl[channel] * (1 - fx) + corners.br[channel] * fx;
+        return topColor * (1 - fy) + bottomColor * fy;
+      });
+      if (Math.max(Math.abs(r - expected[0]), Math.abs(g - expected[1]), Math.abs(b - expected[2])) >= 42) foregroundSamples++;
     }
   }
   if (!samples) return null;
@@ -31,7 +55,8 @@ function pixelMetrics(pixels, width, height) {
   const mean = sum / samples;
   return {
     samples, colorBins: colors.size, dominantColorRatio: dominant / samples,
-    foregroundRatio: 1 - dominant / samples,
+    foregroundRatio: foregroundSamples / samples,
+    backgroundModel: "bilinear-corner-gradient",
     luminanceVariance: Math.max(0, sumSquares / samples - mean * mean),
     edgeDensity: edgePairs ? edgeCount / edgePairs : 0
   };
