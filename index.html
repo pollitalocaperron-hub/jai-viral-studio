@@ -891,7 +891,7 @@ async function inspectVisuals(internal=false){
   const localPassed=providerUnavailable&&!hasExplicitVisualRejection&&localResults.length===currentShotPlan.length&&localResults.every(item=>item.status==="pass");
   if(localPassed){
    setPipelineStage("audit",100,"Auditoría local independiente aprobada · "+localResults.length+" tomas","done");
-   $("visualAuditStatus").textContent="Gemini Vision no está disponible (cuota/servicio). Sin consumir otro proveedor, la auditoría local independiente aprobó "+localResults.length+" tomas tras comprobar seis capas, diversidad cromática, ocupación, contraste, contornos y movimiento real entre fotogramas. Esta verificación raster no sustituye una revisión semántica humana; la exportación solo se habilita si los demás controles también pasan.";
+   $("visualAuditStatus").textContent="Gemini Vision no está disponible (cuota/servicio); sin consumir otro proveedor, la auditoría local independiente aprobó "+localResults.length+" tomas tras comprobar seis capas, diversidad cromática, ocupación, contraste, contornos y movimiento real entre fotogramas. Esta verificación raster no sustituye una revisión semántica humana; la exportación solo se habilita si los demás controles también pasan.";
    setTaskProgress("visualAuditStatus",100,"Auditoría local independiente aprobada");
   }else{
    setPipelineStage("audit",0,"Inspección o reparación incompleta; aprobación bloqueada","error");
