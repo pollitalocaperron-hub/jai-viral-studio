@@ -48,6 +48,17 @@ assert.ok(pass.metrics.raster.colorBins >= 8);
 assert.ok(pass.metrics.frameDifferenceRatio >= .0008);
 assert.equal(pass.metrics.motion.physicalTargets, 2);
 
+// Semantic role normalization must accept provider variants without weakening the one-subject rule.
+const normalizedSubject = structuredClone(shot);
+normalizedSubject.layers[0].role = "main subject";
+const normalizedPass = auditRenderedShot({ shot: normalizedSubject, width: 720, height: 1280, pixels: frame(24), earlyPixels: frame(0), latePixels: frame(48) });
+assert.equal(normalizedPass.status, "pass", JSON.stringify(normalizedPass));
+const missingSubject = structuredClone(shot);
+missingSubject.layers[0].role = "ingredient";
+const missingSubjectRejected = auditRenderedShot({ shot: missingSubject, width: 720, height: 1280, pixels: frame(24), earlyPixels: frame(0), latePixels: frame(48) });
+assert.equal(missingSubjectRejected.status, "revise");
+assert.ok(missingSubjectRejected.issues.some(issue => /único sujeto principal/.test(issue)));
+
 const blank = new Uint8ClampedArray(720 * 1280 * 4);
 for (let i = 3; i < blank.length; i += 4) blank[i] = 255;
 const rejected = auditRenderedShot({ shot, width: 720, height: 1280, pixels: blank, earlyPixels: blank, latePixels: blank });
