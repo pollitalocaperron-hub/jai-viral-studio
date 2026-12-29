@@ -50,6 +50,8 @@ const simpleLeafLayer = { id: "main_leaf", description: "Hoja verde principal", 
 const leafDetailResult = normalizePrimaryObjectIllustrationDetail([{ layers: [simpleLeafLayer] }]);
 assert.equal(leafDetailResult.corrected, 1, "Recognized AI leaf silhouettes may receive internal vein details without replacing their outer path.");
 assert.equal(simpleLeafLayer.geometry_correction_reason, "semantic_leaf_veins_added_without_replacing_ai_silhouette");
+assert.equal(simpleLeafLayer.stroke, "#174d2e");
+assert.ok(simpleLeafLayer.stroke_width >= 3.2);
 assert.equal(isDetailedVectorPath(simpleLeafLayer.path_d, "subject", "", simpleLeafLayer), true,
   "The enhanced leaf must satisfy the primary-object geometry contract.");
 const unknownSimpleSubject = { id: "unknown_subject", description: "Unrecognized object", role: "subject", path_d: simplePrimarySubject };
@@ -60,11 +62,15 @@ const simpleRootLayer = { id: "stem_roots", description: "Raíces conductoras", 
 const rootDetailResult = normalizePrimaryObjectIllustrationDetail([{ layers: [simpleRootLayer] }]);
 assert.equal(rootDetailResult.corrected, 1, "Recognized root structures may receive vascular channels while preserving the AI silhouette.");
 assert.equal(simpleRootLayer.geometry_correction_reason, "semantic_root_vascular_channels_added_without_replacing_ai_silhouette");
+assert.equal(simpleRootLayer.stroke, "#512710");
+assert.ok(simpleRootLayer.stroke_width >= 3.5);
 assert.equal(isDetailedVectorPath(simpleRootLayer.path_d, "subject", "", simpleRootLayer), true);
 const simpleGlucoseLayer = { id: "glucose_formation", description: "Glucosa formada", role: "ingredient", path_d: simplePrimarySubject };
 const glucoseDetailResult = normalizePrimaryObjectIllustrationDetail([{ layers: [simpleGlucoseLayer] }]);
 assert.equal(glucoseDetailResult.corrected, 1, "Recognized glucose objects may receive a molecular ring.");
 assert.equal(simpleGlucoseLayer.geometry_correction_reason, "semantic_glucose_molecular_ring_added_without_replacing_ai_silhouette");
+assert.equal(simpleGlucoseLayer.stroke, "#526d18");
+assert.ok(simpleGlucoseLayer.stroke_width >= 3.4);
 assert.equal(isDetailedVectorPath(simpleGlucoseLayer.path_d, "ingredient", "", simpleGlucoseLayer), true);
 const preservedBubble = { id: "oxygen_bubble_1", description: "Oxygen bubble", role: "ingredient", path_d: detailedPrimarySubject };
 const bubbleDetailResult = normalizePrimaryObjectIllustrationDetail([{ layers: [preservedBubble] }]);
