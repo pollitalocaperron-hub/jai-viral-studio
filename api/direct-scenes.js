@@ -1866,7 +1866,7 @@ export default async function handler(req, res) {
           error: "Gemini no produjo JSON válido y Groq no pudo completar el plan. No se utilizará geometría local.",
           diagnosticCode: quotaExhausted ? "FREE_PROVIDER_QUOTA_EXHAUSTED" : "REAL_AI_PROVIDER_UNAVAILABLE",
           checkpointPreserved: true,
-          providerFailures: [geminiFailure, groqFailure].filter(Boolean).concat(groqFailure ? [] : [groqFailure])
+          providerFailures: [geminiFailure, groqFailure].filter(Boolean)
         });
       }
     }
