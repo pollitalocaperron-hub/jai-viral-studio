@@ -426,9 +426,25 @@ try {
   const errors = [];
   const consoleErrors = [];
   page.on("pageerror", error => errors.push("pageerror: " + error.message));
+  const isExpectedLocalAuditQuotaFailure = (status, url) => {
+    if (process.env.JAI_FORCE_LOCAL_VISUAL_AUDIT !== "1" || status !== 429) return false;
+    try { return new URL(url).pathname === "/api/inspect-visual"; } catch { return false; }
+  };
   page.on("console", message => { if (message.type() === "error" || message.type() === "warning") consoleErrors.push(message.type() + ": " + message.text()); });
-  page.on("response", response => { if (response.status() >= 400) errors.push("http: " + response.status() + " " + response.url()); });
-  page.on("console", message => { if (message.type() === "error") errors.push("console: " + message.text() + (message.location()?.url ? " @ " + message.location().url : "")); });
+  page.on("response", response => {
+    if (response.status() >= 400 && !isExpectedLocalAuditQuotaFailure(response.status(), response.url())) {
+      errors.push("http: " + response.status() + " " + response.url());
+    }
+  });
+  page.on("console", message => {
+    const location = message.location()?.url || "";
+    const expectedQuotaConsole = process.env.JAI_FORCE_LOCAL_VISUAL_AUDIT === "1" &&
+      message.type() === "error" && /429|Too Many Requests/i.test(message.text()) &&
+      isExpectedLocalAuditQuotaFailure(429, location);
+    if (message.type() === "error" && !expectedQuotaConsole) {
+      errors.push("console: " + message.text() + (location ? " @ " + location : ""));
+    }
+  });
   page.on("requestfailed", request => {
     const failure = request.failure()?.errorText || "unknown";
     // El enlace de descarga revoca su URL temporal después de leer el Blob; Chromium
