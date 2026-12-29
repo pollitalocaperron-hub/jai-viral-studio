@@ -2101,6 +2101,42 @@ try {
     assert.equal(normalizedProp.parent_part_id, "torso");
   }
 
+  // Scientific vascular structures normalize to open strokes even when the model supplies a solid fill.
+  {
+    const story = makeValidPlan().story;
+    const shots = makeValidDirectorShots(story);
+    for (const shot of shots) {
+      const vein = shot.layers.find(layer => layer.id === "detail");
+      vein.id = "xylem_vessels";
+      vein.description = "Vasos del xilema que conducen agua";
+      vein.role = "detail";
+      vein.path_d = "M 280 420 C 300 455 320 490 350 530";
+      vein.fill = "#285A32";
+      vein.stroke = "#285A32";
+      vein.stroke_width = 3;
+    }
+    let geminiCalls = 0;
+    globalThis.fetch = async url => {
+      const target = String(url);
+      if (!target.includes("generativelanguage.googleapis.com")) throw new Error("Unexpected provider in scientific open-stroke normalization regression: " + target);
+      geminiCalls++;
+      return response({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify({ shots }) }] } }] });
+    };
+    const normalizedResponse = mockResponse();
+    await directScenesHandler({ method: "POST", body: {
+      topic: "Transporte de agua en el xilema", script: "Los vasos conducen el agua por la planta.", story, retention_map: [], provider_preference: "gemini"
+    } }, normalizedResponse);
+    assert.equal(normalizedResponse.statusCode, 200, JSON.stringify(normalizedResponse.body));
+    assert.equal(normalizedResponse.body.fallback_mode, false);
+    assert.equal(geminiCalls, 1, "A valid open vascular stroke must normalize without a quota-consuming repair.");
+    for (const shot of normalizedResponse.body.shots) {
+      const vein = shot.layers.find(layer => layer.id === "xylem_vessels");
+      assert.equal(vein.fill, "none", "Fine scientific line details must always render as open strokes, not filled shapes.");
+      assert.equal(vein.path_d, "M 280 420 C 300 455 320 490 350 530");
+      assert.ok(isValidFineLineDetail(vein));
+    }
+  }
+
   // An explicitly identified hand must not be discarded because Gemini labels its layer as "detail".
   {
     const story = makeValidPlan().story;
