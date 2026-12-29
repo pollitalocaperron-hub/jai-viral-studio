@@ -490,8 +490,9 @@ function normalizeDirectorLayer(layer) {
   const validPaint = value => /^#[0-9a-fA-F]{6}$/.test(String(value || "")) || value === "none";
   if (!validPaint(layer.fill)) layer.fill = readDirectorSvgAttribute(raw,"fill") || palette[layer.id] || "#D8E1E8";
   if (!validPaint(layer.stroke)) layer.stroke = readDirectorSvgAttribute(raw,"stroke") || "#25364A";
-  // Keep exported scene layers fully illustrated: the renderer validation requires explicit hex paints.
-  if (layer.fill === "none" && !isFineLineDetailLayer(layer)) layer.fill = palette[layer.id] || "#D8E1E8";
+  // Fine scientific structures are open strokes, never filled silhouettes; enforce the semantic paint contract at normalization.
+  if (isFineLineDetailLayer(layer)) layer.fill = "none";
+  else if (layer.fill === "none") layer.fill = palette[layer.id] || "#D8E1E8";
   if (layer.stroke === "none") layer.stroke = "#25364A";
   if (!Number.isFinite(Number(layer.stroke_width))) layer.stroke_width = Number(readDirectorSvgAttribute(raw,"stroke-width")) || 3;
   if (!Number.isFinite(Number(layer.pivot_x))) layer.pivot_x = 360;
