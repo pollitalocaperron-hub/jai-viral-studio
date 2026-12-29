@@ -18,6 +18,7 @@ on:
       - 'jai-openverse-asset-bridge.js'
       - 'jai-visual-asset-store.js'
       - 'jai-media-renderer.js'
+      - 'jai-visual-audit.js'
       - 'index.html'
       - 'tests/real-ai-preview.mjs'
       - 'tests/end-to-end-production.mjs'
@@ -102,6 +103,7 @@ jobs:
         env:
           JAI_REAL_SCENE_PLAN_PATH: artifacts/jai-real-scene-plan.json
           JAI_REQUIRE_FFPROBE: '1'
+          JAI_FORCE_LOCAL_VISUAL_AUDIT: '1'
         run: node tests/end-to-end-production.mjs
       - name: Preserve generated MP4 and independent diagnostics
         if: always()
