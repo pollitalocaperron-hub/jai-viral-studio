@@ -87,8 +87,16 @@ if (responseStatus < 200 || responseStatus >= 300) {
     if (!fs.existsSync(cachePath)) {
       throw new Error("STOP: free provider quota limit HTTP " + responseStatus + ": " + message + "; no previously verified AI plan is available; provider_failures=" + JSON.stringify(data.providerFailures || []));
     }
-    const compressed = Buffer.from(fs.readFileSync(cachePath, "utf8").trim(), "base64");
-    data = JSON.parse(gunzipSync(compressed).toString("utf8"));
+    const encodedCache = fs.readFileSync(cachePath, "utf8").trim();
+    if (!encodedCache || !/^[A-Za-z0-9+/]+={0,2}$/.test(encodedCache)) {
+      throw new Error("STOP: the previously verified real-AI scene-plan cache is not valid base64; no synthetic scene plan will be substituted.");
+    }
+    try {
+      const compressed = Buffer.from(encodedCache, "base64");
+      data = JSON.parse(gunzipSync(compressed).toString("utf8"));
+    } catch (cacheError) {
+      throw new Error("STOP: the previously verified real-AI scene-plan cache failed gzip/JSON integrity validation: " + String(cacheError?.message || cacheError));
+    }
     if (!/^(Groq|Gemini)/.test(String(data.provider || "")) || data.fallback_mode !== false || !Array.isArray(data.shots) || data.shots.length !== story.length) {
       throw new Error("The cached provider plan failed provenance or coverage checks; quota fallback is blocked.");
     }
