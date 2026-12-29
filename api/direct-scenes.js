@@ -2727,6 +2727,11 @@ export default async function handler(req, res) {
                 layers: (target.layers || []).map(layer => ({
                   id: layer.id, role: layer.role, description: layer.description,
                   current_path: String(layer.current_path || layer.path_d || "").slice(0, 1400),
+                  current_path_length: layer.current_path_length,
+                  current_curve_count: layer.current_curve_count,
+                  current_line_count: layer.current_line_count,
+                  current_bounds: layer.current_bounds,
+                  geometry_requirements: layer.geometry_requirements,
                   face_overlap_head: layer.face_overlap_head === true
                 }))
               })))
