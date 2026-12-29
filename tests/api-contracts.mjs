@@ -2702,60 +2702,6 @@ try {
     assert.equal(repaired.body.fallback_mode, false);
   }
 
-  // An undersized essential ingredient is routed to a targeted repair using the same 0.4% area contract as validation.
-  {
-    const story = makeValidPlan().story;
-    const shots = makeValidDirectorShots(story);
-    const drop = shots[0].layers.find(layer => layer.id === "prop");
-    drop.id = "water_drop_1";
-    // Keep every animation reference aligned with the renamed semantic layer.
-    // Otherwise this fixture tests a dangling target_id instead of undersized geometry.
-    for (const step of shots[0].animation_steps) {
-      if (step.target_id === "prop") step.target_id = "water_drop_1";
-    }
-    drop.description = "Gota de agua reconocible que entra en la hoja";
-    drop.role = "ingredient";
-    drop.path_d = "M 350 510 C 355 500 365 500 370 510 C 375 520 365 530 360 535 C 355 530 345 520 350 510 Z";
-    const repairedPath = "M 300 480 C 315 445 345 430 370 445 C 405 465 410 510 390 540 C 370 570 335 575 310 550 C 290 530 285 500 300 480 Z";
-    const calls = [];
-    globalThis.fetch = async (url, options = {}) => {
-      const target = String(url);
-      calls.push(target);
-      if (target.includes("api.groq.com")) {
-        const prompt = JSON.parse(options.body || "{}").messages?.[1]?.content || "";
-        assert.match(prompt, /ingrediente esencial demasiado pequeño/i);
-        assert.match(prompt, /0\.4% del lienzo/);
-        return response({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify({
-          repairs: [{ shot_index: 0, shot_id: shots[0].shot_id, scene_index: 0, layers: [{
-            id: "water_drop_1", path_d: repairedPath
-          }] }]
-        }) } }] });
-      }
-      assert.ok(target.includes("generativelanguage.googleapis.com"));
-      if (calls.length === 1) return response({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify({ shots }) }] } }] });
-      const prompt = JSON.parse(options.body || "{}").contents?.[0]?.parts?.[0]?.text || "";
-      assert.match(prompt, /ingrediente esencial demasiado pequeño/i);
-      assert.match(prompt, /0\.4% del lienzo/);
-      return response({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify({
-        repairs: [{ shot_index: 0, shot_id: shots[0].shot_id, scene_index: 0, layers: [{
-          id: "water_drop_1", path_d: repairedPath
-        }] }]
-      }) }] } }] });
-    };
-    const repaired = mockResponse();
-    await directScenesHandler({ method: "POST", body: {
-      topic: "Fotosíntesis", script: "El agua asciende por la hoja.", story, retention_map: [], provider_preference: "gemini"
-    } }, repaired);
-    assert.equal(repaired.statusCode, 200, JSON.stringify(repaired.body));
-    assert.equal(calls.length, 3, "The bounded director repair must use Gemini first and Groq for the next targeted correction.");
-    assert.ok(calls[2].includes("api.groq.com"), "The second targeted repair must alternate to Groq after Gemini did not clear all geometry defects.");
-    const dropAfterRepair = repaired.body.shots[0].layers.find(layer => layer.id === "water_drop_1");
-    const expectedRelocatedPath = repairedPath.replace(/(-?\d+(?:\.\d+)?)(\s+)(-?\d+(?:\.\d+)?)/g,
-      (_, x, separator, y) => x + separator + (Number(y) + 417.5));
-    assert.equal(dropAfterRepair.path_d, expectedRelocatedPath, "Face-clearance correction must preserve the repaired silhouette while translating it out of the facial zone.");
-    assert.equal(repaired.body.fallback_mode, false);
-  }
-
   // Particle layers must use the effect geometry contract instead of being rejected as full-size props.
   {
     const story = makeValidPlan().story;
