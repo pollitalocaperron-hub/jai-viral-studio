@@ -967,7 +967,8 @@ try {
     await deleteJaiRecoveryKey("latest-render");
   });
   await page.reload({ waitUntil: "domcontentloaded" });
-  await page.locator("#topic").fill("Cómo se transforma el chocolate al calentarse");
+  const expectedRecoveryTopic = realScenePlan?.topic || "Cómo se transforma el chocolate al calentarse";
+  await page.locator("#topic").fill(expectedRecoveryTopic);
   await page.waitForFunction(() => typeof projectRecoveryInProgress !== "undefined" && !projectRecoveryInProgress, null, { timeout: 15000 });
   await page.evaluate(async () => { await restoreJaiRecovery(); });
   await page.waitForFunction(() => (document.querySelector("#status")?.textContent || "").includes("recuperó tu último proyecto"), null, { timeout: 20000 });
@@ -979,7 +980,7 @@ try {
     runStatus: jaiProductionRunState?.status || null,
     recoveredMp4: !document.querySelector("#downloadVideo")?.hidden
   }));
-  assert.equal(remoteRebuild.topic, "Cómo se transforma el chocolate al calentarse");
+  assert.equal(remoteRebuild.topic, expectedRecoveryTopic);
   assert.equal(remoteRebuild.imageCount, remoteRebuild.expectedImages, "All images must be rebuilt from remote artifacts without local project storage.");
   assert.ok(remoteRebuild.audioSize > 0, "Narration must be rebuilt from remote artifacts without local project storage.");
   assert.equal(remoteRebuild.runStatus, "failed", "The remote checkpoint must restore the incomplete run state.");
