@@ -124,6 +124,8 @@ jobs:
           ffmpeg -version
           ffprobe -version
       - name: Test complete production flow in Chromium
+        env:
+          JAI_FORCE_LOCAL_VISUAL_AUDIT: '1'
         run: npm run test:e2e
       - name: Test real local media import and canvas rendering in Chromium
         run: npm run test:media-browser
