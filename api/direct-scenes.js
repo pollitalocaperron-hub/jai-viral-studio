@@ -706,7 +706,16 @@ async function requestGroqGeometryRepair(prompt, timeoutMs = 26000, maxTokens = 
   return { output, repair, provider: "Groq GPT-OSS 120B" };
 }
 export async function requestGeminiGeometryRepairWithGroqFallback(prompt, timeoutMs = 26000, maxTokens = 3200, forceGroq = false) {
-  if (forceGroq) return requestGroqGeometryRepair(prompt, timeoutMs, maxTokens);
+  let preferredGroqFailure = null;
+  if (forceGroq) {
+    try {
+      return await requestGroqGeometryRepair(prompt, timeoutMs, maxTokens);
+    } catch (groqError) {
+      if (Number(groqError?.status) === 429) throw groqError;
+      preferredGroqFailure = groqError;
+      console.warn("[JAI][Scene Director] Groq no completó la reparación alternada; se conserva Gemini como respaldo gratuito.");
+    }
+  }
   try {
     const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
       method: "POST",
@@ -726,6 +735,13 @@ export async function requestGeminiGeometryRepairWithGroqFallback(prompt, timeou
     return { output, repair, provider: "Gemini 3.5 Flash-Lite" };
   } catch (geminiError) {
     const geminiStatus = Number(geminiError?.status || 0);
+    if (preferredGroqFailure) {
+      geminiError.providerFailures = [
+        { provider: "Groq GPT-OSS 120B", status: Number(preferredGroqFailure?.status || 502), message: String(preferredGroqFailure?.message || "Error de Groq").slice(0, 220), retryAfterSeconds: Number(preferredGroqFailure?.retryAfterSeconds) || null },
+        { provider: "Gemini 3.5 Flash-Lite", status: geminiStatus || 502, message: String(geminiError?.message || "Error de Gemini").slice(0, 220), retryAfterSeconds: Number(geminiError?.retryAfterSeconds) || null }
+      ];
+      throw geminiError;
+    }
     if (![0, 429, 502, 503, 504].includes(geminiStatus) || !process.env.GROQ_API_KEY) throw geminiError;
     console.warn("[JAI][Scene Director] Gemini no completó la reparación; se intenta Groq gratuito como proveedor alternativo.");
     try {
@@ -2126,6 +2142,7 @@ export default async function handler(req, res) {
     }
   }
   let geometryRepairProviderUsed = null;
+  let lastGeometryRepairTargetKey = null;
   for (let geometryRepairRound = 0; geometryRepairRound < 12 && parsed && validationError && provider.startsWith("Gemini"); geometryRepairRound++) {
     const duplicateCompositionError = /reutilizó la misma composición completa en escenas distintas/i.test(String(validationError || ""));
     const duplicatePathError = /repite una ruta vectorial/i.test(String(validationError || ""));
@@ -2152,6 +2169,9 @@ export default async function handler(req, res) {
       }
       if (!targets.length) throw new Error("No se identificaron capas concretas para la reparación geométrica dirigida.");
       const expected = targets.flatMap(item => (item.layers || []).map(layer => Number(item.shot_index) + ":" + String(layer.id)));
+      const targetKey = expected.join("|");
+      const forceGroqRepair = Boolean(process.env.GROQ_API_KEY) && geometryRepairRound > 0 && lastGeometryRepairTargetKey !== targetKey && geometryRepairProviderUsed === "Gemini 3.5 Flash-Lite";
+      lastGeometryRepairTargetKey = targetKey;
       const repairPrompt = [
         "Eres un director de arte vectorial 2D profesional. La validación estricta rechazó capas geométricas específicas del plan real.",
         duplicateCompositionError
@@ -2179,8 +2199,8 @@ export default async function handler(req, res) {
         "Devuelve SOLO un objeto JSON con una propiedad repairs (arreglo). Cada elemento incluye shot_index, shot_id, scene_index y layers; cada capa incluye id y path_d; para trazos abiertos incluye también fill, stroke y stroke_width; para subtitles_area incluye description y role=detail del objeto científico que la sustituye. Incluye exactamente una reparación por cada ID solicitado y ninguna capa adicional.",
         "Objetivos: " + JSON.stringify(targets)
       ].join("\n\n");
-      // Keep Gemini as the primary provider while it is responding; the helper uses Groq only when Gemini actually fails.
-      const repairResult = await requestGeminiGeometryRepairWithGroqFallback(repairPrompt, 26000, 3200, false);
+      // Retry the same defective target with Gemini; alternate to Groq only when moving to a new target after a successful Gemini repair.
+      const repairResult = await requestGeminiGeometryRepairWithGroqFallback(repairPrompt, 26000, 3200, forceGroqRepair);
       geometryRepairProviderUsed = repairResult.provider;
       const repair = repairResult.repair;
       const returned = (repair?.repairs || []).flatMap(item => (item.layers || []).map(layer => Number(item.shot_index) + ":" + String(layer.id || "")));
