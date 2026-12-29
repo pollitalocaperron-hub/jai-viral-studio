@@ -466,7 +466,8 @@ try {
     const detailedLayers = functionalLayers.filter(layer => {
       const role = roleOf(layer), path = String(layer.path_d || "");
       const identity = (String(layer.id || "") + " " + String(layer.description || "")).toLowerCase().replace(/[_-]+/g, " ");
-      const fineLine = role === "detail" && /\b(vein|veins|vascular|vessel|stoma|stomata|pore|pores|cell.?grid|cell.?wall|membrane|capillary|filament|fiber|fibre|nerve|nervure|nervio|nervadura|estoma|poro|membrana|vaso conductor)\b/.test(identity);
+      const transientEffect = /\b(particle|spark|steam|smoke|droplet|splash|flame|glow|vapor|vapour|dust|ember)\b/.test(identity);
+      const fineLine = role === "detail" && !transientEffect && /\b(vein|veins|vascular|vessel|vessels|xylem|stoma|stomata|pore|pores|cell.?grid|cell.?wall|membrane|capillary|filament|fiber|fibre|nerve|nervure|nervio|nervadura|estoma|poro|membrana|vaso conductor|vasos conductores)\b/.test(identity);
       const scientificParticle = /\b(oxygen|bubble|molecule|co2|glucose|oxigeno|oxígeno|burbuja|molécula|glucosa)\b/.test(identity);
       const curves = (path.match(/[CcQq]/g) || []).length;
       const lines = (path.match(/[LlHhVv]/g) || []).length;
