@@ -97,6 +97,7 @@ function apiResponse() {
 const realScenePlan = process.env.JAI_REAL_SCENE_PLAN_PATH ? JSON.parse(fs.readFileSync(process.env.JAI_REAL_SCENE_PLAN_PATH, "utf8")) : null;
 const html = fs.readFileSync(path.join(root, "index.html"));
 const counters = { generate: 0, directScenes: 0, narrate: 0, inspect: 0, inspectedImages: 0, images: 0, assetSearch: 0 };
+let realPlanInspectCalls = 0, realPlanInspectedImages = 0;
 const narrationRequests = [];
 const sceneTimes = Array.from({ length: 4 }, (_, i) => {
   const start = i * 9, end = start + 9;
@@ -309,21 +310,13 @@ const server = http.createServer((req, res) => {
       const images = Array.isArray(body.images) ? body.images : [];
       counters.inspectedImages += images.length;
       if (realScenePlan) {
+        realPlanInspectCalls++;
+        realPlanInspectedImages += images.length;
         // Exercise the production quota-independent fallback deterministically:
-        // the app must audit every rendered shot locally and keep semantic approval distinct.
+        // every request for this real-plan fixture returns provider unavailability.
+        // Counters are isolated from earlier fixture flows so a retry can never
+        // accidentally receive a synthetic semantic approval.
         if (process.env.JAI_FORCE_LOCAL_VISUAL_AUDIT === "1") {
-          const realPlanInspectionBatches = Math.ceil(realScenePlan.shots.length / 4);
-          // The first batch validates per-shot local preflight; the second validates
-          // the encoded MP4. A later orchestration retry deliberately returns a
-          // simulated result so the checkpoint test proves it remains blocked.
-          if (counters.inspect > realPlanInspectionBatches * 2) {
-            res.end(JSON.stringify({ inspection_mode: "simulated", results: images.map((_, scene_index) => ({
-              scene_index, status: "pass", score: 96,
-              reason: "Simulación de checkpoint; no acredita calidad artística.",
-              issues: []
-            })) }));
-            return;
-          }
           res.statusCode = 429;
           res.end(JSON.stringify({ error: "Gemini Vision quota exhausted (deterministic fallback test)." }));
           return;
@@ -625,7 +618,7 @@ try {
     }));
     fs.mkdirSync(path.join(root,"artifacts"),{recursive:true});
     fs.writeFileSync(path.join(root,"artifacts","jai-visual-audit-evidence.json"),JSON.stringify({
-      visualAuditText, visualAuditFailureEvidence, counters,
+      visualAuditText, visualAuditFailureEvidence, counters, realPlanInspectCalls, realPlanInspectedImages,
       expectedInspectionBatches, expectedShots: realScenePlan.shots.map(shot => ({shot_id:shot.shot_id,scene_index:shot.scene_index,layers:shot.layers?.length,animation_steps:shot.animation_steps?.length}))
     },null,2));
     const auditedShots = visualAuditFailureEvidence.inspection.results;
@@ -635,8 +628,8 @@ try {
     if (process.env.JAI_FORCE_LOCAL_VISUAL_AUDIT === "1") {
       assert.ok(localAuditFallback, "Quota-independent fallback must independently pass every real AI-directed shot, never a partial set: " + JSON.stringify(visualAuditFailureEvidence));
       assert.match(visualAuditText, /auditoría local independiente aprobó todas las \d+ tomas/, "The local pass must disclose its deterministic, non-semantic scope.");
-      assert.equal(counters.inspect, expectedInspectionBatches, "The forced quota test must make only the single expected unavailable inspection request.");
-      assert.equal(counters.inspectedImages, realScenePlan.shots.length, "The unavailable inspector request must still be associated with every directed shot.");
+      assert.equal(realPlanInspectCalls, expectedInspectionBatches, "The real-plan quota fixture must make exactly one unavailable request per bounded inspection batch.");
+      assert.equal(realPlanInspectedImages, realScenePlan.shots.length, "The unavailable inspector requests must cover every directed shot exactly once.");
     } else {
       assert.ok(counters.inspect >= expectedInspectionBatches, "Every real AI-directed shot must reach the visual inspector");
       assert.ok(counters.inspectedImages >= realScenePlan.shots.length, "The visual inspector must receive every real AI-directed frame, including re-inspections after repair");
