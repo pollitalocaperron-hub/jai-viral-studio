@@ -1390,6 +1390,34 @@ export default async function handler(req, res) {
     const fittedInsidePortrait = fittedBounds && fittedBounds.minX >= -72 && fittedBounds.maxX <= 792 && fittedBounds.minY >= -128 && fittedBounds.maxY <= 1408;
     return fittedBounds && fittedBounds.width >= minWidth && fittedBounds.height >= minHeight && fittedBounds.areaRatio >= minAreaRatio && fittedBounds.areaRatio <= maxAreaRatio && fittedInsidePortrait ? fitted : path;
   };
+  const fitMinimumIngredientVisibility = shots => {
+    let corrected = 0;
+    for (const shot of Array.isArray(shots) ? shots : []) {
+      for (const layer of Array.isArray(shot?.layers) ? shot.layers : []) {
+        const role = String(layer?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+        if (role !== "ingredient") continue;
+        const bounds = getVectorPathBounds(layer.path_d);
+        if (!bounds || bounds.areaRatio >= 0.005 || !/[Zz]$/.test(String(layer.path_d || ""))) continue;
+        const fittedPath = fitVectorPathToPortrait(layer.path_d, {
+          force: true, targetAreaRatio: 0.006, minAreaRatio: 0.005, maxAreaRatio: 0.78,
+          maxWidth: 280, maxHeight: 280,
+          centerX: (bounds.minX + bounds.maxX) / 2, centerY: (bounds.minY + bounds.maxY) / 2,
+          minWidth: 24, minHeight: 24
+        });
+        if (!fittedPath || fittedPath === layer.path_d) continue;
+        const fittedBounds = getVectorPathBounds(fittedPath);
+        if (!fittedBounds || fittedBounds.areaRatio < 0.005) continue;
+        layer.path_d = fittedPath;
+        layer.pivot_x = (fittedBounds.minX + fittedBounds.maxX) / 2;
+        layer.pivot_y = (fittedBounds.minY + fittedBounds.maxY) / 2;
+        layer.geometry_autocorrected = true;
+        layer.geometry_correction_reason = "minimum_visible_ingredient_area_shape_preserved";
+        corrected++;
+      }
+    }
+    if (corrected) console.info("[JAI][Scene Director] Se amplió la geometría de ingredientes pequeños mediante escala uniforme, conservando sus curvas y silueta:", JSON.stringify({ corrected }));
+    return corrected;
+  };
   const parseDiagnostics = [];
   const parseDirectorOutput = (value, story) => {
     const raw = String(value || "").trim();
@@ -2101,6 +2129,7 @@ export default async function handler(req, res) {
   }
   if (parsed && !reusableShotPlan) normalizeProviderCharacterRigs(parsed.shots);
   if (parsed) normalizeSubjectRoleCardinality(parsed.shots);
+  if (parsed && !reusableShotPlan) fitMinimumIngredientVisibility(parsed.shots);
   let validationError = parsed ? validateShots(parsed?.shots, story) : "El director no devolvió JSON válido. Metadatos Gemini: " + JSON.stringify(geminiResponseMeta);
   let characterRigRepairApplied = false;
   const incompleteRigMatch = String(validationError || "").match(/El personaje de la toma (\d+) está incompleto: requiere cabeza, torso y al menos un brazo\/mano/i);
