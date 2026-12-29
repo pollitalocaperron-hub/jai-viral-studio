@@ -472,7 +472,11 @@ export function isValidFineLineDetail(layer) {
 
 export function normalizeScientificFineLineLayer(layer) {
   if (!isFineLineDetailLayer(layer)) return false;
-  layer.path_d = String(layer.path_d || "").trim().replace(/[Zz]/g, "");
+  const path = String(layer.path_d || "").trim();
+  // Do not silently turn a filled/closed placeholder into an accepted scientific stroke.
+  // Preserve the invalid closure so strict validation routes it through semantic AI repair.
+  if (!path || /[Zz]/.test(path)) return false;
+  layer.path_d = path;
   layer.fill = "none";
   if (!/^#[0-9a-fA-F]{6}$/.test(String(layer.stroke || ""))) layer.stroke = "#243447";
   const width = Number(layer.stroke_width);
