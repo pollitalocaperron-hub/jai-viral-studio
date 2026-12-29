@@ -2650,7 +2650,7 @@ async function getJaiProductionOrchestrator(){
    {name:"inspection",run:async()=>{
     const previousAudit=visualAuditResults.map(item=>item?{...item}:null);
     const hadSimulatedInspection=previousAudit.some(item=>item?.simulated===true);
-    if(!visualAuditPassed()||visualAuditResults.some(item=>item?.simulated||item?.manual)){
+    if(!visualAuditPassed()||visualAuditResults.some(item=>item?.simulated||item?.manual||item?.local_preflight)){
      visualAuditResults=Array.from({length:visualAuditUnitCount()},()=>null);
      try{await inspectVisuals(true);}catch(error){
       if(hadSimulatedInspection){visualAuditResults=previousAudit;renderVisualScenes();scheduleJaiAutosave();}
