@@ -10,6 +10,12 @@ const encoded = fs.readFileSync(fixturePath, "utf8").trim();
 assert.ok(encoded.length > 1000 && /^[A-Za-z0-9+/]+={0,2}$/.test(encoded), "The cached AI plan must be complete base64 data.");
 const plan = JSON.parse(gunzipSync(Buffer.from(encoded, "base64")).toString("utf8"));
 const effectNormalization = normalizeOversizedSemanticEffects(plan.shots);
+const primaryRoles = new Set(["subject", "main_subject", "primary_subject", "ingredient", "tool", "utensil", "appliance", "prop"]);
+const stalePrimaryLayers = plan.shots.flatMap(shot => (shot.layers || [])
+  .filter(layer => primaryRoles.has(String(layer.role || "").toLowerCase()) &&
+    !/hand|finger|thumb|eye|ear|nose|mouth|small_detail/i.test(String(layer.part_id || "")) &&
+    !isDetailedVectorPath(layer.path_d, layer.role, layer.part_id, layer))
+  .map(layer => ({ shot_id: shot.shot_id, layer_id: layer.id, role: layer.role, path_length: String(layer.path_d || "").length })));
 assert.match(String(plan.provider || ""), /^(Groq|Gemini)/, "The cached plan must retain real-provider provenance.");
 assert.equal(plan.fallback_mode, false, "A local/synthetic fallback cannot be used as a real AI scene plan.");
 assert.equal(plan.vector_preview_ready, true, "The cached AI plan must be explicitly ready for vector rendering.");
@@ -29,4 +35,4 @@ for (const [index, shot] of plan.shots.entries()) {
     assert.equal(isDetailedVectorPath(layer.path_d, "effect", layer.part_id, layer), true, "Cached effect " + layer.id + " must be compact and remain below the 16% scene footprint after semantic normalization.");
   }
 }
-console.log("Verified real-AI cache fixture: gzip integrity, provider provenance, 4/4 scene coverage, six layers, two motion targets and compact semantic effects passed.", effectNormalization);
+console.log("Real-AI cache integrity checked: gzip, provider provenance, 4/4 coverage, six layers, two motion targets and compact effects passed.", { effectNormalization, stalePrimaryLayers });
