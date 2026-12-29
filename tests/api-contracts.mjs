@@ -429,6 +429,7 @@ try {
       const repairedShots = structuredClone(malformedShots);
       repairedShots[0].layers = repairedShots[0].layers.filter(layer => layer.id !== "extra_background");
       repairedShots[0].animation_steps[1].target_id = "prop";
+      repairedShots[0].layers.find(layer => layer.id === "prop").path_d = "M 240 700 C 250 660 290 640 330 655 C 370 670 390 720 380 760 C 370 800 330 820 290 800 C 250 780 230 740 240 700 Z";
       const calls = [];
       globalThis.fetch = async (url, options = {}) => {
         calls.push(String(url));
