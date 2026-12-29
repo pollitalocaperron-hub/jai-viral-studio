@@ -60,7 +60,7 @@ export function auditRenderedShot({ shot, width, height, pixels, earlyPixels, la
   const layers = Array.isArray(shot?.layers) ? shot.layers : [];
   const ids = layers.map(layer => String(layer?.id || ""));
   const subjectLayers = layers.filter(layer => ["subject", "main_subject", "primary_subject"].includes(String(layer?.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_")));
-  if (width !== 720 || height !== 1280) issues.push("El fotograma no conserva el lienzo vertical 720×1280.");
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width < 180 || height < 320 || Math.abs(width / height - 9 / 16) > .015) issues.push("El fotograma no conserva una resolución vertical 9:16 legible.");
   if (layers.length !== 6) issues.push("La toma no contiene exactamente seis capas visuales.");
   if (ids.some(id => !id) || new Set(ids).size !== ids.length) issues.push("Las capas tienen identificadores ausentes o duplicados.");
   if (subjectLayers.length !== 1) issues.push("La toma no identifica un único sujeto principal.");
