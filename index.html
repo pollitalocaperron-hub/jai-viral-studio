@@ -2648,9 +2648,21 @@ async function getJaiProductionOrchestrator(){
     return {ok:true,output:{sceneImages:jaiSceneImages.length,assignedShots:assignedCount,renderer:ready?"vector-2d":"procedural-2d-fallback",openverse:assetReport}};
    }},
    {name:"inspection",run:async()=>{
+    const previousAudit=visualAuditResults.map(item=>item?{...item}:null);
+    const hadSimulatedInspection=previousAudit.some(item=>item?.simulated===true);
     if(!visualAuditPassed()||visualAuditResults.some(item=>item?.simulated||item?.manual)){
      visualAuditResults=Array.from({length:visualAuditUnitCount()},()=>null);
-     await inspectVisuals(true);
+     try{await inspectVisuals(true);}catch(error){
+      if(hadSimulatedInspection){visualAuditResults=previousAudit;renderVisualScenes();scheduleJaiAutosave();}
+      throw error;
+     }
+     const realSemanticApproval=visualAuditResults.length===visualAuditUnitCount()&&visualAuditResults.every(item=>item&&item.status==="pass"&&!item.simulated&&!item.local_preflight);
+     if(hadSimulatedInspection&&!realSemanticApproval){
+      // A quota fallback or another simulated result cannot erase the persisted simulated state.
+      // Only a fresh, complete semantic provider approval may replace it.
+      visualAuditResults=previousAudit;
+      renderVisualScenes();scheduleJaiAutosave();
+     }
     }
     const simulated=visualAuditResults.some(item=>item?.simulated);
     if(simulated)return {ok:true,inspection_mode:"simulated",output:{approved:visualAuditResults.length,manual:false}};
