@@ -2102,6 +2102,42 @@ try {
     assert.equal(normalizedProp.parent_part_id, "torso");
   }
 
+  // Small scientific ingredients receive a uniform, shape-preserving visibility fit before strict validation.
+  {
+    const story = makeValidPlan().story;
+    const shots = makeValidDirectorShots(story);
+    for (const shot of shots) {
+      const bubble = shot.layers.find(layer => layer.id === "detail");
+      bubble.id = "oxygen_bubble_1";
+      bubble.description = "Burbuja de oxígeno";
+      bubble.role = "ingredient";
+      bubble.path_d = "M 300 300 C 310 285 330 285 340 300 C 350 315 330 330 320 330 C 310 330 290 315 300 300 Z";
+      bubble.fill = "#D8F3FF";
+      bubble.stroke = "#25364A";
+      bubble.stroke_width = 3;
+    }
+    let geminiCalls = 0;
+    globalThis.fetch = async url => {
+      const target = String(url);
+      if (!target.includes("generativelanguage.googleapis.com")) throw new Error("Unexpected provider in small scientific ingredient regression: " + target);
+      geminiCalls++;
+      return response({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify({ shots }) }] } }] });
+    };
+    const fittedResponse = mockResponse();
+    await directScenesHandler({ method: "POST", body: {
+      topic: "Burbujas de oxígeno en fotosíntesis", script: "El oxígeno se libera desde la hoja.", story, retention_map: [], provider_preference: "gemini"
+    } }, fittedResponse);
+    assert.equal(fittedResponse.statusCode, 200, JSON.stringify(fittedResponse.body));
+    assert.equal(fittedResponse.body.fallback_mode, false);
+    assert.equal(geminiCalls, 1, "A safely scalable scientific ingredient must not require another quota-consuming model repair.");
+    for (const shot of fittedResponse.body.shots) {
+      const bubble = shot.layers.find(layer => layer.id === "oxygen_bubble_1");
+      assert.equal(bubble.geometry_correction_reason, "minimum_visible_ingredient_area_shape_preserved");
+      assert.equal((bubble.path_d.match(/[Cc]/g) || []).length, 3, "Uniform scaling must preserve the original multi-curve bubble silhouette.");
+      assert.ok(bubble.pivot_x >= 0 && bubble.pivot_y >= 0, "The scaled ingredient must retain a valid center pivot.");
+    }
+  }
+
   // Scientific vascular structures normalize to open strokes even when the model supplies a solid fill.
   {
     const story = makeValidPlan().story;
