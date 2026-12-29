@@ -2142,7 +2142,7 @@ export default async function handler(req, res) {
     }
   }
   let geometryRepairProviderUsed = null;
-  let lastGeometryRepairTargetKey = null;
+  let lastGeometryRepairValidationError = null;
   for (let geometryRepairRound = 0; geometryRepairRound < 12 && parsed && validationError && provider.startsWith("Gemini"); geometryRepairRound++) {
     const duplicateCompositionError = /reutilizó la misma composición completa en escenas distintas/i.test(String(validationError || ""));
     const duplicatePathError = /repite una ruta vectorial/i.test(String(validationError || ""));
@@ -2169,9 +2169,9 @@ export default async function handler(req, res) {
       }
       if (!targets.length) throw new Error("No se identificaron capas concretas para la reparación geométrica dirigida.");
       const expected = targets.flatMap(item => (item.layers || []).map(layer => Number(item.shot_index) + ":" + String(layer.id)));
-      const targetKey = expected.join("|");
-      const forceGroqRepair = Boolean(process.env.GROQ_API_KEY) && geometryRepairRound > 0 && lastGeometryRepairTargetKey !== targetKey && geometryRepairProviderUsed === "Gemini 3.5 Flash-Lite";
-      lastGeometryRepairTargetKey = targetKey;
+      const currentGeometryError = String(validationError || "");
+      const forceGroqRepair = Boolean(process.env.GROQ_API_KEY) && geometryRepairRound > 0 && lastGeometryRepairValidationError !== null && lastGeometryRepairValidationError !== currentGeometryError && geometryRepairProviderUsed === "Gemini 3.5 Flash-Lite";
+      lastGeometryRepairValidationError = currentGeometryError;
       const repairPrompt = [
         "Eres un director de arte vectorial 2D profesional. La validación estricta rechazó capas geométricas específicas del plan real.",
         duplicateCompositionError
