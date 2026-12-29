@@ -1,5 +1,13 @@
 import assert from "node:assert/strict";
 import { fetchGeminiWithRetry, parseGeminiRetryAfter } from "../api/gemini-request.js";
+import { shouldPreferGroqGeometryRepair } from "../api/direct-scenes.js";
+
+
+// A syntactically valid Gemini repair that still fails strict geometry validation
+// must switch to the free alternate provider instead of spending another Gemini call.
+assert.equal(shouldPreferGroqGeometryRepair("Gemini 3.5 Flash-Lite", "configured-groq-key"), true);
+assert.equal(shouldPreferGroqGeometryRepair("Groq GPT-OSS 120B", "configured-groq-key"), false);
+assert.equal(shouldPreferGroqGeometryRepair("Gemini 3.5 Flash-Lite", ""), false);
 
 const response = (status, headers = {}) => new Response(JSON.stringify({ ok: status < 400 }), {
   status, headers: { "content-type": "application/json", ...headers }
