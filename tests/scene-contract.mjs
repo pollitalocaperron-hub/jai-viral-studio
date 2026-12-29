@@ -69,8 +69,8 @@ const simpleGlucoseLayer = { id: "glucose_formation", description: "Glucosa form
 const glucoseDetailResult = normalizePrimaryObjectIllustrationDetail([{ layers: [simpleGlucoseLayer] }]);
 assert.equal(glucoseDetailResult.corrected, 1, "Recognized glucose objects may receive a molecular ring.");
 assert.equal(simpleGlucoseLayer.geometry_correction_reason, "semantic_glucose_molecular_ring_added_without_replacing_ai_silhouette");
-assert.equal(simpleGlucoseLayer.stroke, "#526d18");
-assert.ok(simpleGlucoseLayer.stroke_width >= 3.4);
+assert.equal(simpleGlucoseLayer.stroke, "#344d0b");
+assert.ok(simpleGlucoseLayer.stroke_width >= 4.5);
 assert.equal(isDetailedVectorPath(simpleGlucoseLayer.path_d, "ingredient", "", simpleGlucoseLayer), true);
 const preservedBubble = { id: "oxygen_bubble_1", description: "Oxygen bubble", role: "ingredient", path_d: detailedPrimarySubject };
 const bubbleDetailResult = normalizePrimaryObjectIllustrationDetail([{ layers: [preservedBubble] }]);
