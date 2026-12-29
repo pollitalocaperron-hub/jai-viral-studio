@@ -442,7 +442,10 @@ function canonicalDirectorLayerId(value) {
 }
 function isEssentialIngredientLayer(layer) {
   const role = String(layer?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  const identity = [layer?.id, layer?.description].map(value => String(value || "")).join(" ").toLowerCase().replace(/[_-]+/g, " ");
   const description = String(layer?.description || "").toLowerCase();
+  // Oxygen/gas bubbles are transient visual effects, not undersized ingredient masses.
+  if (role === "effect" && /\b(bubble|bubbles|burbuja|burbujas|particle|particula|partículas)\b/.test(identity)) return false;
   return role === "ingredient" ||
     /\b(beef|steak|patty|burger|meat|cheese|bun|vegetable|water|agua|molecule|molécula|glucose|glucosa|sugar|azucar|azúcar|oxygen|oxigeno|oxígeno|carbon dioxide|dióxido de carbono|co2)\b/.test(description);
 }
