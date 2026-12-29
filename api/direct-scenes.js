@@ -490,7 +490,7 @@ function normalizeDirectorLayer(layer) {
   // Fine particles, steam, smoke and other transient visual phenomena are effects,
   // not full-size props. Classify them semantically so strict geometry checks use
   // the effect silhouette contract and Gemini repairs them with effect-specific paths.
-  const transientEffect = /particle|spark|steam|smoke|droplet|splash|bubble|bubbles|oxygen\\s+bubble|gas\\s+bubble|air\\s+bubble|burbuja|burbujas|flame|glow|vapor|vapour|dust|ember|beam|photon|ray|sunlight|luminous|pulse|flash|flare|falling\s+spice|spice\s+particles|spice\s+grains/.test(semanticLayerText);
+  const transientEffect = /particle|spark|steam|smoke|droplet|splash|bubble|bubbles|oxygen\s+bubble|gas\s+bubble|air\s+bubble|burbuja|burbujas|flame|glow|vapor|vapour|dust|ember|beam|photon|ray|sunlight|luminous|pulse|flash|flare|falling\s+spice|spice\s+particles|spice\s+grains/.test(semanticLayerText);
   const functionalProp = /knife|spatula|shaker|jar|skillet|pan|pot|board|plate|utensil|appliance/.test(semanticLayerText);
   const ingredientSubject = /patty|burger|meat|ingredient|food|cheese|bun|vegetable/.test(semanticLayerText);
   if (transientEffect && !["subject", "main_subject", "primary_subject", "character", "prop", "environment", "context", "background"].includes(currentRole)) {
