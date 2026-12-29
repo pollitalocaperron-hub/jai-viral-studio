@@ -512,6 +512,7 @@ function normalizeDirectorLayer(layer) {
   layer.pivot_x = Math.max(0, Math.min(720, Number(layer.pivot_x)));
   layer.pivot_y = Math.max(0, Math.min(1280, Number(layer.pivot_y)));
   layer.path_d = normalizeDirectorVectorPath(raw, { preserveOpen: isFineLineDetailLayer(layer) });
+  if (isFineLineDetailLayer(layer)) normalizeScientificFineLineLayer(layer);
   // Never replace a failed provider drawing with a generic chef/body/prop silhouette.
   // Invalid geometry remains visible to strict validation and the semantic AI repair path.
 
