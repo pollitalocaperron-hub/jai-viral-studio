@@ -1636,8 +1636,13 @@ function animationRendererReady(){
    const role=String(layer.role||"").trim().toLowerCase().replace(/[\s-]+/g,"_");
    if(typeof layer.path_d!=="string"||!getVectorPath(layer))return false;
    if(["environment","context","background"].includes(role))return true;
-   const effect=role==="effect",minLength=effect?20:60,minCurves=effect?1:2,minLines=effect?3:6;
-   return layer.path_d.length>=minLength&&((layer.path_d.match(/[CcQq]/g)||[]).length>=minCurves||(layer.path_d.match(/[LlHhVv]/g)||[]).length>=minLines);
+   const identity=(String(layer.id||"")+" "+String(layer.description||"")).toLowerCase().replace(/[_-]+/g," ");
+   const transientEffect=/\b(particle|spark|steam|smoke|droplet|splash|flame|glow|vapor|vapour|dust|ember|beam|photon|ray|sunlight|luminous|pulse|flash|flare)\b/.test(identity);
+   const fineLine=role==="detail"&&!transientEffect&&/\b(vein|veins|vascular|vessel|vessels|xylem|stoma|stomata|pore|pores|cell.?grid|cell.?wall|membrane|capillary|filament|fiber|fibre|nerve|nervure|nervio|nervadura|estoma|poro|membrana|vaso conductor|vasos conductores)\b/.test(identity);
+   const effect=role==="effect",path=layer.path_d,curves=(path.match(/[CcQq]/g)||[]).length,lines=(path.match(/[LlHhVv]/g)||[]).length;
+   if(fineLine)return path.length>=18&&lines>=2&&layer.fill==="none"&&/^#[0-9a-f]{6}$/i.test(String(layer.stroke||""))&&Number(layer.stroke_width)>=1.5&&!/[Zz]/.test(path);
+   const minLength=effect?20:60,minCurves=effect?1:2,minLines=effect?3:6;
+   return path.length>=minLength&&(curves>=minCurves||lines>=minLines);
   }))return false;
   if(!Array.isArray(shot.animation_steps)||shot.animation_steps.length<2||shot.animation_steps.length>3||new Set(shot.animation_steps.map(step=>String(step.target_id))).size<2)return false;
   return shot.animation_steps.every(step=>{
