@@ -3,11 +3,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
+import { isDetailedVectorPath, normalizeOversizedSemanticEffects } from "../api/direct-scenes.js";
 
 const fixturePath = path.join(path.dirname(fileURLToPath(import.meta.url)), "fixtures", "verified-ai-scene-plan.json.gz.base64");
 const encoded = fs.readFileSync(fixturePath, "utf8").trim();
 assert.ok(encoded.length > 1000 && /^[A-Za-z0-9+/]+={0,2}$/.test(encoded), "The cached AI plan must be complete base64 data.");
 const plan = JSON.parse(gunzipSync(Buffer.from(encoded, "base64")).toString("utf8"));
+const effectNormalization = normalizeOversizedSemanticEffects(plan.shots);
 assert.match(String(plan.provider || ""), /^(Groq|Gemini)/, "The cached plan must retain real-provider provenance.");
 assert.equal(plan.fallback_mode, false, "A local/synthetic fallback cannot be used as a real AI scene plan.");
 assert.equal(plan.vector_preview_ready, true, "The cached AI plan must be explicitly ready for vector rendering.");
@@ -23,5 +25,8 @@ for (const [index, shot] of plan.shots.entries()) {
   const targets = new Set(shot.animation_steps.map(step => step.target_id));
   assert.ok([...targets].every(id => layerIds.has(id)), "Scene " + index + " animation targets must resolve to actual layers.");
   assert.ok(targets.size >= 2, "Scene " + index + " must animate at least two distinct layers.");
+  for (const layer of shot.layers.filter(layer => String(layer.role || "").toLowerCase() === "effect")) {
+    assert.equal(isDetailedVectorPath(layer.path_d, "effect", layer.part_id, layer), true, "Cached effect " + layer.id + " must be compact and remain below the 16% scene footprint after semantic normalization.");
+  }
 }
-console.log("Verified real-AI cache fixture: gzip integrity, provider provenance, 4/4 scene coverage, six layers and two motion targets per scene passed.");
+console.log("Verified real-AI cache fixture: gzip integrity, provider provenance, 4/4 scene coverage, six layers, two motion targets and compact semantic effects passed.", effectNormalization);
