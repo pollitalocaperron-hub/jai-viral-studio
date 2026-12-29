@@ -111,10 +111,6 @@ jobs:
           sudo apt-get install -y google-chrome-stable
           google-chrome --version
           google-chrome --headless --no-sandbox --disable-gpu --dump-dom 'data:text/html,<video id="v"></video><script>document.title=document.querySelector("video").canPlayType("video/mp4; codecs="+String.fromCharCode(34)+"avc1.42E01E, mp4a.40.2"+String.fromCharCode(34))||"NO_H264_AAC"</script>' | grep -q '<title>probably</title>\|<title>maybe</title>'
-      - name: Test complete production flow in Chromium
-        run: npm run test:e2e
-      - name: Test real local media import and canvas rendering in Chromium
-        run: npm run test:media-browser
       - name: Install portable FFmpeg and FFprobe tools
         run: |
           npm install --no-save --no-package-lock ffmpeg-static ffprobe-static
@@ -127,6 +123,10 @@ jobs:
           echo "$(dirname "$FFPROBE_BIN")" >> "$GITHUB_PATH"
           ffmpeg -version
           ffprobe -version
+      - name: Test complete production flow in Chromium
+        run: npm run test:e2e
+      - name: Test real local media import and canvas rendering in Chromium
+        run: npm run test:media-browser
       - name: Independently inspect the real production-button export with FFprobe
         run: |
           EXPORT_FILE="$(find artifacts -maxdepth 1 -type f -name 'jai-production-export.*' ! -name '*.json' | head -n 1)"
