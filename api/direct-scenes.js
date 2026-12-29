@@ -915,6 +915,7 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
       const minimumVisibleArea = layerRole === "effect" || isFineLineDetail ? 0.00015 : 0.001;
       const hasVisibleFineLine = isFineLineDetail && bounds && Math.max(bounds.width, bounds.height) >= 12;
       if (!bounds || (!hasVisibleFineLine && (bounds.width < 12 || bounds.height < 12 || bounds.areaRatio < minimumVisibleArea))) return "La capa " + id + " no contiene geometría vectorial visible suficiente (w=" + (bounds?.width ?? "n/a") + ", h=" + (bounds?.height ?? "n/a") + ", area=" + (bounds?.areaRatio ?? "n/a") + ", path=" + path.slice(0, 90) + ").";
+      if (layerRole === "effect" && bounds.areaRatio > 0.16) return "La capa de efecto " + id + " de la toma " + (index + 1) + " ocupa " + (bounds.areaRatio * 100).toFixed(1) + "% del lienzo; los destellos, rayos y partículas deben permanecer por debajo del 16% para no tapar el sujeto.";
       if (bounds.minX < -72 || bounds.maxX > 792 || bounds.minY < -128 || bounds.maxY > 1408) return "La capa " + id + " de la toma " + (index + 1) + " queda fuera del lienzo vertical 720x1280 y podría no aparecer en el render.";
       if (layerPaths.has(normalizedPath)) return "La toma " + (index + 1) + " repite una ruta vectorial: sus capas no son ilustraciones independientes.";
       const descriptionKey = clean(layer.description, 260).toLowerCase();
