@@ -591,7 +591,7 @@ try {
     const visualAuditFailureEvidence = await page.evaluate(() => ({
       status: document.querySelector("#visualAuditStatus")?.textContent || "",
       stageError: jaiLastStageError || null,
-      inspection: { requests: visualAuditResults.length, results: visualAuditResults.map(item => item ? { scene_index:item.scene_index, shot_id:item.shot_id, status:item.status, simulated:item.simulated, score:item.score, reason:item.reason, issues:item.issues } : null) },
+      inspection: { requests: visualAuditResults.length, results: visualAuditResults.map(item => item ? { scene_index:item.scene_index, shot_id:item.shot_id, status:item.status, simulated:item.simulated, local_preflight:item.local_preflight, audit_mode:item.audit_mode, score:item.score, reason:item.reason, issues:item.issues } : null) },
       pipeline: typeof getPipelineState === "function" ? getPipelineState() : null
     }));
     fs.mkdirSync(path.join(root,"artifacts"),{recursive:true});
