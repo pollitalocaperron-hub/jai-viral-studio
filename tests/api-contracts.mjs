@@ -427,6 +427,31 @@ try {
       assert.equal(calls.length, 1);
     }
 
+    // Small gas/oxygen bubbles drawn with SVG arc commands are real transient effects,
+    // not undersized ingredient silhouettes or invalid placeholders.
+    {
+      const bubbleShots = makeValidDirectorShots(story);
+      for (const shot of bubbleShots) {
+        const bubble = shot.layers.find(layer => layer.id === "detail");
+        bubble.id = "oxygen_bubble_2";
+        bubble.description = "Burbuja de oxígeno que asciende desde el estoma";
+        bubble.path_d = "M 320 500 A 12 12 0 1 1 344 500 A 12 12 0 1 1 320 500 Z";
+        bubble.fill = "#D7F3FF";
+        bubble.stroke = "#4A9BB8";
+      }
+      globalThis.fetch = async (url, options = {}) => {
+        assert.ok(String(url).includes("generativelanguage.googleapis.com"));
+        return response({ candidates: [{ content: { parts: [{ text: JSON.stringify({ shots: bubbleShots }) }] } }] });
+      };
+      const bubbleResponse = mockResponse();
+      await directScenesHandler({ method: "POST", body: {
+        topic: "Fotosíntesis", script: "El oxígeno sale de la hoja en forma de burbujas.", story, retention_map: [], provider_preference: "gemini"
+      } }, bubbleResponse);
+      assert.equal(bubbleResponse.statusCode, 200, "Oxygen bubbles with valid SVG arc geometry must pass the same strict scene contract: " + JSON.stringify(bubbleResponse.body));
+      assert.ok(bubbleResponse.body.shots.every(shot => shot.layers.find(layer => layer.id === "oxygen_bubble_2")?.role === "effect"),
+        "Oxygen bubbles must be normalized as transient visual effects.");
+    }
+
     // A Gemini plan with an extra decorative layer and a mismatched motion target must receive
     // one bounded structural repair; the repaired shot keeps its original identity and timing.
     {
