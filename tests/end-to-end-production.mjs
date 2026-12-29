@@ -508,8 +508,14 @@ try {
   const localPreflightCallsBefore = counters.inspect;
   const localPreflight = await page.evaluate(() => runLocalVisualPreflight(currentShotPlan.map((shot, shotIndex) => ({ shot, sceneIndex: Number(shot.scene_index), auditIndex: shotIndex }))));
   assert.equal(localPreflight.length, realScenePlan ? realScenePlan.shots.length : 8, "Local visual preflight must inspect every directed shot.");
-  assert.ok(localPreflight.every(item => item.status === "revise" && item.local_preflight === true && item.score === null), "Local structural preflight must never report an AI or semantic pass.");
-  assert.ok(localPreflight.every(item => /no se utilizó IA/i.test(item.reason)), "Local preflight must explicitly disclose that no AI semantic inspection occurred.");
+  assert.ok(localPreflight.every(item =>
+    ["pass", "revise"].includes(item.status) &&
+    item.local_preflight === true &&
+    item.audit_mode === "deterministic_local" &&
+    Number.isFinite(item.score)
+  ), "Every local preflight result must be an independently measured raster decision, not an AI result or a placeholder.");
+  assert.ok(localPreflight.every(item => !item.simulated && item.audit_mode !== "semantic_ai"), "A local raster result must never claim an AI semantic inspection.");
+  assert.ok(localPreflight.every(item => item.status !== "pass" || /auditoría local independiente/i.test(item.reason)), "A local pass must identify itself as a deterministic raster pass.");
   assert.equal(counters.inspect, localPreflightCallsBefore, "Local visual preflight must not call Gemini or any other provider.");
   await page.locator("#exportCharacterLayers").click();
   const pngCount=await page.locator('#characterLayerExports a[data-png-validated="true"]').count();
