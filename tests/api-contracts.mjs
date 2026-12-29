@@ -2111,7 +2111,7 @@ try {
       bubble.id = "oxygen_bubble_1";
       bubble.description = "Burbuja de oxígeno";
       bubble.role = "ingredient";
-      bubble.path_d = "M 300 300 C 310 285 330 285 340 300 C 350 315 330 330 320 330 C 310 330 290 315 300 300 Z";
+      bubble.path_d = "M 300 900 C 310 885 330 885 340 900 C 350 915 330 930 320 930 C 310 930 290 915 300 900 Z";
       bubble.fill = "#D8F3FF";
       bubble.stroke = "#25364A";
       bubble.stroke_width = 3;
