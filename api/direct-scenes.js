@@ -569,7 +569,7 @@ function isScientificParticleLayer(layer) {
   const bubble = /\b(bubble|bubbles|burbuja|burbujas)\b/.test(identity);
   return !bubble && /\b(oxygen|molecule|co2|glucose|oxigeno|molecula|glucosa)\b/.test(identity);
 }
-function isDetailedVectorPath(path, role = "", partId = "", layer = null) {
+export function isDetailedVectorPath(path, role = "", partId = "", layer = null) {
   const value = String(path || "").trim();
   const effect = String(role || "").trim().toLowerCase() === "effect";
   const articulatedPart = /hand|finger|thumb|eye|ear|nose|mouth|small_detail/i.test(String(partId || ""));
