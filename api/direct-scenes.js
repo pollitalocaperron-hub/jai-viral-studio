@@ -742,6 +742,15 @@ export function normalizePrimaryObjectIllustrationDetail(shots) {
       const nextPath=String(layer.path_d||"")+" "+additions.join(" ");
       if (!isDetailedVectorPath(nextPath,role,layer.part_id,layer)) continue;
       layer.path_d=nextPath;
+      const detailStroke = leafObject ? { color: "#174d2e", width: 3.2 }
+        : rootObject ? { color: "#512710", width: 3.5 }
+        : chloroplastObject ? { color: "#145b2d", width: 4 }
+        : glucoseObject ? { color: "#526d18", width: 3.4 }
+        : moleculeObject ? { color: "#07577f", width: 2.8 } : null;
+      if (detailStroke) {
+        layer.stroke = detailStroke.color;
+        layer.stroke_width = Math.max(Number(layer.stroke_width) || 0, detailStroke.width);
+      }
       layer.geometry_autocorrected=true;
       layer.geometry_detail_version=3;
       layer.geometry_correction_reason=correctionReason;
