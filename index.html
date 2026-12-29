@@ -1927,7 +1927,7 @@ async function inspectFinalMp4Visuals(blob){
   for(let index=0;index<shots.length;index++){
    const shot=shots[index],item=timelineState.items[index],itemShotId=String(item.directedShot?.shot_id||item.shot_id||"");
    if(itemShotId&&itemShotId!==String(shot.shot_id||""))throw new Error("La toma "+(index+1)+" no coincide con su elemento de línea de tiempo.");
-   const duration=Math.max(.1,Number(item.seconds)||0);
+   const duration=Number(item.seconds);
    if(!Number.isFinite(duration)||duration<=0)throw new Error("La duración de la toma "+(index+1)+" no es válida.");
    shotWindows.push({start:cursor,duration});cursor+=duration;
   }
@@ -1968,7 +1968,7 @@ async function inspectFinalMp4Visuals(blob){
     if(!response.ok)throw Object.assign(new Error(data.error||"El inspector no pudo auditar el MP4 final."),{status:response.status});
     if(data.inspection_mode==="simulated"||!Array.isArray(data.results)||data.results.length!==batch.length)throw new Error("La auditoría del MP4 no devolvió resultados reales y completos para cada toma.");
     if(!data.results.every((item,index)=>item&&item.scene_index===index&&["pass","revise"].includes(item.status)))throw new Error("La auditoría del MP4 devolvió resultados incompletos o desordenados.");
-    remoteResults.push(...data.results.map((item,index)=>({...item,shot_id:batch[index].shot_id,mp4_time_seconds:localResults[offset+index].mp4_time_seconds})));
+    remoteResults.push(...data.results.map((item,index)=>({...item,scene_index:offset+index,shot_id:batch[index].shot_id,mp4_time_seconds:localResults[offset+index].mp4_time_seconds})));
    }
   }catch(error){
    const providerUnavailable=error?.status===429||error?.status===503||error?.status===504||error?.name==="TimeoutError"||error?.name==="AbortError"||error?.name==="TypeError";
