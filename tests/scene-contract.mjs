@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { normalizeLegacyShot, validateSceneContract, getSceneReadiness } from "../api/jai-scene-contract.js";
-import { normalizeScientificFineLineLayer, isValidFineLineDetail, isDetailedVectorPath, normalizeOversizedSemanticEffects } from "../api/direct-scenes.js";
+import { normalizeScientificFineLineLayer, isValidFineLineDetail, isDetailedVectorPath, normalizeOversizedSemanticEffects, normalizePrimaryObjectIllustrationDetail } from "../api/direct-scenes.js";
 
 const legacy = {
   shot_id: "shot-01", scene_index: 0, start_seconds: 0, end_seconds: 4.5,
@@ -45,6 +45,17 @@ assert.equal(isDetailedVectorPath(simplePrimarySubject, "subject", "", { id: "ma
 const detailedPrimarySubject = "M 360 260 C 470 300 520 430 460 590 C 430 670 395 760 360 890 C 325 760 290 670 260 590 C 200 430 250 300 360 260 Z M 360 310 C 345 440 345 600 360 820 M 360 430 C 320 420 295 390 280 360 M 360 520 C 400 505 430 475 450 440 Z";
 assert.equal(isDetailedVectorPath(detailedPrimarySubject, "subject", "", { id: "detailed_leaf", description: "Hoja con nervaduras", role: "subject" }), true,
   "A primary subject with a multi-curve silhouette and internal detail paths must pass.");
+const simpleLeafLayer = { id: "main_leaf", description: "Hoja verde principal", role: "subject",
+  path_d: simplePrimarySubject, pivot_x: 360, pivot_y: 600 };
+const leafDetailResult = normalizePrimaryObjectIllustrationDetail([{ layers: [simpleLeafLayer] }]);
+assert.equal(leafDetailResult.corrected, 1, "Recognized AI leaf silhouettes may receive internal vein details without replacing their outer path.");
+assert.equal(simpleLeafLayer.geometry_correction_reason, "semantic_internal_material_details_added_without_replacing_ai_silhouette");
+assert.equal(isDetailedVectorPath(simpleLeafLayer.path_d, "subject", "", simpleLeafLayer), true,
+  "The enhanced leaf must satisfy the primary-object geometry contract.");
+const unknownSimpleSubject = { id: "unknown_subject", description: "Unrecognized object", role: "subject", path_d: simplePrimarySubject };
+const unknownDetailResult = normalizePrimaryObjectIllustrationDetail([{ layers: [unknownSimpleSubject] }]);
+assert.equal(unknownDetailResult.corrected, 0, "Unknown subjects must not receive invented semantic geometry.");
+assert.equal(isDetailedVectorPath(unknownSimpleSubject.path_d, "subject", "", unknownSimpleSubject), false);
 const oversizedSparkLayer = {
   id: "energy_spark", description: "Chispa de energía luminosa", role: "effect",
   path_d: oversizedEffect, fill: "#FFD700", stroke: "#FFAA00", stroke_width: 2,
