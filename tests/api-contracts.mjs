@@ -7,6 +7,7 @@ import directScenesHandler, { buildGeometryRepairTargets, isFineLineDetailLayer,
 import { resolveLayerMotionChain, resolveMotionTransform, resolvePartParentsFromRigs } from "../jai-2d-motion-engine.js";
 import { resolveVisualStyleProfile } from "../api/visual-style-profiles.js";
 assert.equal(isFineLineDetailLayer({ id: "front_glow", description: "Resplandor sobre la membrana vascular", role: "detail" }), false, "Transient glow layers are effects, not open scientific strokes.");
+assert.equal(isFineLineDetailLayer({ id: "photon_beam", description: "Haz de fotones sobre la membrana", role: "detail" }), false, "Photon beams are transient effects, not open scientific strokes.");
 
 // Guard the worst-case provider + retry + repair path against Vercel's 60s function limit.
 const generationSource = readFileSync(new URL("../api/generate.js", import.meta.url), "utf8");
