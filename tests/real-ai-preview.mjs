@@ -97,7 +97,7 @@ if (responseStatus < 200 || responseStatus >= 300) {
     } catch (cacheError) {
       throw new Error("STOP: the previously verified real-AI scene-plan cache failed gzip/JSON integrity validation: " + String(cacheError?.message || cacheError));
     }
-    if (!/^(Groq|Gemini)/.test(String(data.provider || "")) || data.fallback_mode !== false || !Array.isArray(data.shots) || data.shots.length !== story.length) {
+    if (!/^(Groq|Gemini)/.test(String(data.provider || "")) || data.fallback_mode !== false || data.vector_preview_ready !== true || !Array.isArray(data.shots) || data.shots.length !== story.length) {
       throw new Error("The cached provider plan failed provenance or coverage checks; quota fallback is blocked.");
     }
     cachedVerifiedPlanUsed = true;
