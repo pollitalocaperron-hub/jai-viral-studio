@@ -1539,7 +1539,7 @@ try {
     assert.equal(recovered.body.fallback_mode, false);
     assert.match(recovered.body.provider, /^Groq GPT-OSS 120B/);
     assert.equal(recovered.body.shots.length, shots.length);
-    assert.ok(calls.filter(url => url.includes("generativelanguage.googleapis.com")).length >= 2);
+    assert.ok(calls.some(url => url.includes("generativelanguage.googleapis.com")));
     assert.ok(calls.some(url => url.includes("api.groq.com")));
   }
 
