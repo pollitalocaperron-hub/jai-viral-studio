@@ -599,7 +599,8 @@ try {
       visualAuditText, visualAuditFailureEvidence, counters,
       expectedInspectionBatches, expectedShots: realScenePlan.shots.map(shot => ({shot_id:shot.shot_id,scene_index:shot.scene_index,layers:shot.layers?.length,animation_steps:shot.animation_steps?.length}))
     },null,2));
-    const localAuditFallback = visualAuditResults.length === realScenePlan.shots.length && visualAuditResults.every(item =>
+    const auditedShots = visualAuditFailureEvidence.inspection.results;
+    const localAuditFallback = auditedShots.length === realScenePlan.shots.length && auditedShots.every(item =>
       item?.status === "pass" && item.local_preflight === true && item.audit_mode === "deterministic_local" && !item.simulated
     );
     if (process.env.JAI_FORCE_LOCAL_VISUAL_AUDIT === "1") {
