@@ -10,6 +10,9 @@ assert.ok(encoded.length > 1000 && /^[A-Za-z0-9+/]+={0,2}$/.test(encoded), "The 
 const plan = JSON.parse(gunzipSync(Buffer.from(encoded, "base64")).toString("utf8"));
 assert.match(String(plan.provider || ""), /^(Groq|Gemini)/, "The cached plan must retain real-provider provenance.");
 assert.equal(plan.fallback_mode, false, "A local/synthetic fallback cannot be used as a real AI scene plan.");
+assert.equal(plan.vector_preview_ready, true, "The cached AI plan must be explicitly ready for vector rendering.");
+assert.deepEqual(plan.character_bible, [], "The object-only reference plan must not introduce character rigs.");
+assert.deepEqual(plan.reusable_rigs, [], "The object-only reference plan must not introduce reusable character rigs.");
 assert.equal(plan.shots?.length, 4, "The cached plan must cover all four conceptual scenes.");
 assert.deepEqual(plan.shots.map(shot => Number(shot.scene_index)), [0, 1, 2, 3], "Each conceptual scene must appear exactly once and in order.");
 for (const [index, shot] of plan.shots.entries()) {
