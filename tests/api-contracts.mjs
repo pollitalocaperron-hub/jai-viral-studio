@@ -3,12 +3,21 @@ import { readFileSync } from "node:fs";
 import generateHandler from "../api/generate.js";
 import narrateHandler from "../api/narrate.js";
 import inspectVisualHandler from "../api/inspect-visual.js";
-import directScenesHandler, { buildGeometryRepairTargets, isFineLineDetailLayer, isValidFineLineDetail, mergeGeometryRepairPaths, requestGeminiGeometryRepairWithGroqFallback } from "../api/direct-scenes.js";
+import directScenesHandler, { buildGeometryRepairTargets, isFineLineDetailLayer, isValidFineLineDetail, normalizeScientificFineLineLayer, mergeGeometryRepairPaths, requestGeminiGeometryRepairWithGroqFallback } from "../api/direct-scenes.js";
 import { resolveLayerMotionChain, resolveMotionTransform, resolvePartParentsFromRigs } from "../jai-2d-motion-engine.js";
 import { resolveVisualStyleProfile } from "../api/visual-style-profiles.js";
 assert.equal(isFineLineDetailLayer({ id: "front_glow", description: "Resplandor sobre la membrana vascular", role: "detail" }), false, "Transient glow layers are effects, not open scientific strokes.");
 assert.equal(isFineLineDetailLayer({ id: "photon_beam", description: "Haz de fotones sobre la membrana", role: "detail" }), false, "Photon beams are transient effects, not open scientific strokes.");
 assert.equal(isFineLineDetailLayer({ id: "energy_pulse", description: "Pulso energético sobre la membrana", role: "detail" }), false, "Energy pulses are transient effects, not open scientific strokes.");
+const validScientificStroke = { id: "xylem_vessels", description: "Vasos de xilema", role: "detail", path_d: "M 280 420 C 300 455 320 490 350 530", fill: "#285A32", stroke: "none", stroke_width: 0.5 };
+assert.equal(normalizeScientificFineLineLayer(validScientificStroke), true, "Valid open scientific paths must receive the required no-fill visible-stroke paint contract.");
+assert.equal(validScientificStroke.fill, "none");
+assert.match(validScientificStroke.stroke, /^#[0-9a-fA-F]{6}$/);
+assert.ok(validScientificStroke.stroke_width >= 1.5 && validScientificStroke.stroke_width <= 8);
+const closedScientificPlaceholder = { ...validScientificStroke, path_d: "M 280 420 Q 315 475 350 530 Z", fill: "#285A32" };
+assert.equal(normalizeScientificFineLineLayer(closedScientificPlaceholder), false, "A closed placeholder must remain invalid and reach semantic geometry repair.");
+assert.match(closedScientificPlaceholder.path_d, /Z$/);
+
 
 // Guard the worst-case provider + retry + repair path against Vercel's 60s function limit.
 const generationSource = readFileSync(new URL("../api/generate.js", import.meta.url), "utf8");
