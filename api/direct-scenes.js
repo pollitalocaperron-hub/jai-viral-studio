@@ -456,7 +456,7 @@ export function isFineLineDetailLayer(layer) {
   if (String(layer?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_") !== "detail") return false;
   const identity = [layer?.id, layer?.description].map(value => String(value || ""))
     .join(" ").toLowerCase().replace(/[_-]+/g, " ").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-  if (/\b(particle|spark|steam|smoke|droplet|splash|flame|glow|vapor|vapour|dust|ember|beam|photon|ray|sunlight|luminous)\b/.test(identity)) return false;
+  if (/\b(particle|spark|steam|smoke|droplet|splash|flame|glow|vapor|vapour|dust|ember|beam|photon|ray|sunlight|luminous|pulse|flash|flare)\b/.test(identity)) return false;
   return /\b(vein|veins|vascular|vessel|vessels|xylem|stoma|stomata|pore|pores|cell.?grid|cell.?wall|membrane|capillary|filament|fiber|fibre|nerve|nervure|nervio|nervadura|estoma|poro|membrana|vaso conductor|vasos conductores)\b/.test(identity);
 }
 export function isValidFineLineDetail(layer) {
@@ -476,7 +476,7 @@ function normalizeDirectorLayer(layer) {
   // Fine particles, steam, smoke and other transient visual phenomena are effects,
   // not full-size props. Classify them semantically so strict geometry checks use
   // the effect silhouette contract and Gemini repairs them with effect-specific paths.
-  const transientEffect = /particle|spark|steam|smoke|droplet|splash|flame|glow|vapor|vapour|dust|ember|beam|photon|ray|sunlight|luminous|falling\s+spice|spice\s+particles|spice\s+grains/.test(semanticLayerText);
+  const transientEffect = /particle|spark|steam|smoke|droplet|splash|flame|glow|vapor|vapour|dust|ember|beam|photon|ray|sunlight|luminous|pulse|flash|flare|falling\s+spice|spice\s+particles|spice\s+grains/.test(semanticLayerText);
   const functionalProp = /knife|spatula|shaker|jar|skillet|pan|pot|board|plate|utensil|appliance/.test(semanticLayerText);
   const ingredientSubject = /patty|burger|meat|ingredient|food|cheese|bun|vegetable/.test(semanticLayerText);
   if (transientEffect && !["subject", "main_subject", "primary_subject", "character", "prop", "environment", "context", "background"].includes(currentRole)) {
