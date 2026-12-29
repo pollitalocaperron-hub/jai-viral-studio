@@ -571,7 +571,22 @@ try {
     assert.ok(counters.inspect >= expectedInspectionBatches, "Every real AI-directed shot must reach the live Gemini Vision endpoint");
     assert.ok(counters.inspectedImages >= realScenePlan.shots.length, "Gemini Vision must receive every real AI-directed frame, including re-inspections after repair");
     assert.match(visualAuditText, /Gemini Vision aprobó todas las \d+ tomas/, "A real AI scene plan is successful only after Gemini Vision approves every rendered shot; JSON validity or manual approval cannot substitute");
-    assert.equal(await page.locator("#renderVideo").isEnabled(), true, "Only a complete real Gemini Vision pass may unlock MP4 export for a real AI plan");
+    const renderGateDiagnostics = await page.evaluate(() => ({
+      buttonDisabled: document.querySelector("#renderVideo")?.disabled ?? null,
+      renderStatus: document.querySelector("#renderStatus")?.textContent || "",
+      currentDurationValidation: currentDurationValidation || null,
+      timeline: { count: timelineState.items.length, shotIds: timelineState.items.map(item => item.directedShot?.shot_id || null), seconds: timelineState.items.reduce((sum,item)=>sum+(Number(item.seconds)||0),0) },
+      scenes: currentScenes.length,
+      shotPlan: currentShotPlan.length,
+      sceneImages: { count: jaiSceneImages.length, ready: jaiSceneImages.filter(item => item?.image).length, dimensions: jaiSceneImages.map(item => item?.image ? [item.image.width,item.image.height] : null) },
+      voice: { ready: !!kokoroAudioBlob, duration: kokoroAudioDuration, sampleRate: kokoroSampleRate },
+      visualAudit: { passed: visualAuditPassed(), count: visualAuditResults.length, results: visualAuditResults.map(item => item ? { scene_index:item.scene_index,status:item.status,simulated:item.simulated,score:item.score } : null) },
+      animationRendererReady: animationRendererReady(),
+      shotContracts: currentShotPlan.map(shot => ({ id:shot.shot_id, scene_index:shot.scene_index, layers:shot.layers?.length, animation_steps:shot.animation_steps?.length, timelineLinked:timelineState.items.some(item=>item.directedShot===shot), vectorPaths:shot.layers?.map(layer=>({id:layer.id,valid:!!getVectorPath(layer),length:String(layer.path_d||"").length,role:layer.role})) }))
+    }));
+    fs.mkdirSync(path.join(root,"artifacts"),{recursive:true});
+    fs.writeFileSync(path.join(root,"artifacts","jai-render-gate-diagnostic.json"),JSON.stringify({renderGateDiagnostics,visualAuditText:await page.locator("#visualAuditStatus").innerText()},null,2));
+    assert.equal(await page.locator("#renderVideo").isEnabled(), true, "Only a complete real Gemini Vision pass may unlock MP4 export for a real AI plan: " + JSON.stringify(renderGateDiagnostics));
     assert.equal(await page.locator("#downloadVideo").isVisible(), false, "The download link appears only after render and technical QC complete");
   } else {
     await page.waitForFunction(() => (document.querySelector("#visualAuditStatus")?.textContent || "").includes("PRUEBA DE INSPECCIÓN SIMULADA"), null, { timeout: 20000 });
