@@ -24,7 +24,7 @@ assert.throws(() => normalizeLegacyShot({ ...legacy, end_seconds: -1 }), /interv
 
 const scientificVein = {
   id: "vein_output", description: "Red de nervaduras vasculares de la hoja", role: "detail",
-  path_d: "M 120 240 C 150 260 180 280 210 300 Z",
+  path_d: "M 120 240 C 150 260 180 280 210 300",
   fill: "#2d8a4e", stroke: "none", stroke_width: 0
 };
 assert.equal(normalizeScientificFineLineLayer(scientificVein), true);
