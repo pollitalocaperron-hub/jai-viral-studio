@@ -530,12 +530,22 @@ try {
   })));
   assert.ok(pngAudit.every(item=>item.type==="image/png"&&item.width===720&&item.height===1280&&item.opaque>0&&(!item.transparentRequired||item.transparent>0)),"Every semantic PNG must decode at 720×1280 with visible pixels; foreground parts preserve alpha while full-frame environments may be opaque.");
   assert.ok(pngAudit.some(item=>["environment","context","background","backdrop"].includes(item.role)&&!item.transparentRequired),"The layer bank must preserve full-frame environment layers without falsely requiring transparent pixels.");
-  assert.equal(await page.evaluate(()=>collectJaiSoundEvents(timelineState.items).length),8,"The directed timeline must schedule both physical action cues for each of four real scenes.");
+  const expectedSoundCueCount = realScenePlan
+    ? realScenePlan.shots.reduce((sum, shot) => sum + (Array.isArray(shot.narration_sync) ? shot.narration_sync.length : 0), 0)
+    : 8;
+  if (realScenePlan) {
+    assert.ok(realScenePlan.shots.every(shot =>
+      Array.isArray(shot.narration_sync) && shot.narration_sync.length >= 2 &&
+      shot.narration_sync.length === shot.animation_steps.length
+    ), "Every real directed action must have a matching narration/audio synchronization event.");
+  }
+  assert.equal(await page.evaluate(()=>collectJaiSoundEvents(timelineState.items).length),expectedSoundCueCount,
+    "The directed timeline must schedule every narration/audio cue for every physical action in the real scene plan.");
   const soundOffsetAudit=await page.evaluate(()=>{
     const base=collectJaiSoundEvents(timelineState.items),shifted=collectJaiSoundEvents(timelineState.items,1.25);
     return {base:base[0]?.at,shifted:shifted[0]?.at,count:shifted.length};
   });
-  assert.equal(soundOffsetAudit.count,8,"Every directed narration event must retain its sound cue after track alignment.");
+  assert.equal(soundOffsetAudit.count,expectedSoundCueCount,"Every directed narration event must retain its sound cue after track alignment.");
   assert.ok(Math.abs(soundOffsetAudit.shifted-soundOffsetAudit.base-1.25)<0.001,"Sound cues must follow the user-adjustable narration track offset.");
 
   await page.locator("#generateNarration").click();
