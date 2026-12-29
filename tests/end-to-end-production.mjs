@@ -322,6 +322,15 @@ const server = http.createServer((req, res) => {
         res.end(JSON.stringify(inspectionResponse.body || { error: "Gemini Vision no devolvió resultados." }));
         return;
       }
+      // The first pass intentionally returns a simulated result so the UI must require
+      // explicit per-shot manual review. The encoded-MP4 pass is different: it must still
+      // execute the independent local raster audit, so emulate provider unavailability
+      // (not a fake semantic response) and let the production fallback verify each shot.
+      if (counters.inspect > Math.ceil(8 / 4)) {
+        res.statusCode = 429;
+        res.end(JSON.stringify({ error: "Gemini Vision unavailable in fixture mode; use independent MP4 raster audit." }));
+        return;
+      }
       res.end(JSON.stringify({ inspection_mode: "simulated", results: images.map((_, scene_index) => ({
         scene_index, status: "pass", score: 96,
         reason: "Resultado sintético de fixture; no analiza píxeles ni acredita calidad artística.",
