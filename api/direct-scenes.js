@@ -586,10 +586,12 @@ export function isDetailedVectorPath(path, role = "", partId = "", layer = null)
   const effect = String(role || "").trim().toLowerCase() === "effect";
   const articulatedPart = /hand|finger|thumb|eye|ear|nose|mouth|small_detail/i.test(String(partId || ""));
   const scientificParticle = isScientificParticleLayer(layer);
-  const primaryObject = ["subject", "main_subject", "primary_subject", "ingredient", "tool", "utensil", "appliance", "prop"].includes(String(role || "").trim().toLowerCase().replace(/[\s-]+/g, "_")) && !articulatedPart;
+  const normalizedRole = String(role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  const detailRole = normalizedRole === "detail";
+  const primaryObject = ["subject", "main_subject", "primary_subject", "ingredient", "tool", "utensil", "appliance", "prop"].includes(normalizedRole) && !articulatedPart;
   const minLength = effect ? 20 : primaryObject ? 110 : 60;
-  const minCurves = scientificParticle ? 3 : effect ? 1 : primaryObject ? 3 : 2;
-  const minLines = scientificParticle ? 8 : effect ? 4 : primaryObject ? 8 : 6;
+  const minCurves = scientificParticle ? 3 : effect || detailRole ? 1 : primaryObject ? 3 : 2;
+  const minLines = scientificParticle ? 8 : effect ? 4 : detailRole ? 2 : primaryObject ? 8 : 6;
   const bounds = getVectorPathBounds(value);
   // Small anatomical pieces occupy less canvas area by design; keep the same curve/segment
   // complexity checks while using a proportionate visibility floor for those parts.
@@ -647,6 +649,68 @@ export function normalizeOversizedSemanticEffects(shots) {
     console.info("[JAI][Scene Director] Normalización semántica de efectos vectoriales:", JSON.stringify({ corrected, correctedRoles, correctedLayers }));
   }
   return { corrected, correctedRoles, correctedLayers };
+}
+
+export function normalizePrimaryObjectIllustrationDetail(shots) {
+  let corrected = 0;
+  const correctedLayers = [];
+  const fmt = value => String(Number(value.toFixed(2)));
+  const ellipse = (cx, cy, rx, ry) =>
+    "M " + fmt(cx-rx) + " " + fmt(cy) +
+    " C " + fmt(cx-rx) + " " + fmt(cy-ry) + " " + fmt(cx+rx) + " " + fmt(cy-ry) + " " + fmt(cx+rx) + " " + fmt(cy) +
+    " C " + fmt(cx+rx) + " " + fmt(cy+ry) + " " + fmt(cx-rx) + " " + fmt(cy+ry) + " " + fmt(cx-rx) + " " + fmt(cy) + " Z";
+  const ribbon = (x1,y1,c1x,c1y,c2x,c2y,x2,y2,width) => {
+    const dx=x2-x1,dy=y2-y1,len=Math.max(1,Math.hypot(dx,dy)),nx=-dy/len*width,ny=dx/len*width;
+    return "M " + fmt(x1+nx) + " " + fmt(y1+ny) +
+      " C " + fmt(c1x+nx) + " " + fmt(c1y+ny) + " " + fmt(c2+nx) + " " + fmt(c2y+ny) + " " + fmt(x2+nx) + " " + fmt(y2+ny) +
+      " C " + fmt(c2x-nx) + " " + fmt(c2y-ny) + " " + fmt(c1x-nx) + " " + fmt(c1y-ny) + " " + fmt(x1-nx) + " " + fmt(y1-ny) + " Z";
+  };
+  for (const shot of Array.isArray(shots) ? shots : []) {
+    for (const layer of Array.isArray(shot?.layers) ? shot.layers : []) {
+      const role = String(layer?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+      const smallPart = /hand|finger|thumb|eye|ear|nose|mouth|small_detail/i.test(String(layer.part_id || ""));
+      const primary = ["subject","main_subject","primary_subject","ingredient","tool","utensil","appliance","prop"].includes(role) && !smallPart;
+      if (!primary || isDetailedVectorPath(layer.path_d, role, layer.part_id, layer)) continue;
+      const identity = [layer.id,layer.description].join(" ").toLowerCase().replace(/[_-]+/g," ");
+      const bounds = getVectorPathBounds(layer.path_d);
+      if (!bounds || bounds.width < 24 || bounds.height < 24) continue;
+      const cx=(bounds.minX+bounds.maxX)/2,cy=(bounds.minY+bounds.maxY)/2,rx=bounds.width*.32,ry=bounds.height*.32;
+      const additions=[];
+      if (/\b(leaf|foliage|hoja|hojas)\b/.test(identity)) {
+        const w=Math.max(2.5,Math.min(6,rx*.025));
+        additions.push(ribbon(cx,cy-ry*.78,cx-rx*.04,cy-ry*.25,cx-rx*.02,cy+ry*.25,cx,cy+ry*.78,w));
+        additions.push(ribbon(cx,cy-ry*.28,cx-rx*.25,cy-ry*.34,cx-rx*.48,cy-ry*.5,cx-rx*.72,cy-ry*.62,w*.72));
+        additions.push(ribbon(cx,cy+ry*.08,cx+rx*.25,cy+ry*.16,cx+rx*.48,cy+ry*.3,cx+rx*.72,cy+ry*.42,w*.72));
+        additions.push(ribbon(cx,cy+ry*.38,cx-rx*.2,cy+ry*.42,cx-rx*.42,cy+ry*.52,cx-rx*.62,cy+ry*.64,w*.65));
+      } else if (/\b(root|roots|stem|vascular|tallo|raiz|raíces|vaso|vasos)\b/.test(identity)) {
+        for (const offset of [-.34,0,.34]) {
+          const x=cx+rx*offset;
+          additions.push(ribbon(x,cy-ry*.82,x-rx*.06,cy-ry*.25,x+rx*.06,cy+ry*.25,x,cy+ry*.82,Math.max(2.2,Math.min(5,rx*.018))));
+        }
+        additions.push(ribbon(cx-rx*.28,cy+ry*.05,cx-rx*.42,cy+ry*.2,cx-rx*.58,cy+ry*.36,cx-rx*.72,cy+ry*.52,Math.max(2,rx*.014)));
+      } else if (/\b(chloroplast|cloroplast|thylakoid|tilacoide|membrane|membrana|organelle)\b/.test(identity)) {
+        additions.push(ellipse(cx,cy,rx*.7,ry*.46));
+        additions.push(ellipse(cx,cy,rx*.48,ry*.29));
+        additions.push(ellipse(cx,cy,rx*.25,ry*.13));
+      } else if (/\b(molecule|molecules|water|co2|glucose|sugar|oxygen|h2o|oxigeno|oxígeno|glucosa)\b/.test(identity)) {
+        const r=Math.max(5,Math.min(rx*.16,ry*.16,24));
+        additions.push(ellipse(cx-r*1.5,cy-r*.35,r,r));
+        additions.push(ellipse(cx+r*1.5,cy-r*.35,r,r));
+        additions.push(ellipse(cx,cy+r*1.2,r*.88,r*.88));
+      } else {
+        continue;
+      }
+      const nextPath=String(layer.path_d||"")+" "+additions.join(" ");
+      if (!isDetailedVectorPath(nextPath,role,layer.part_id,layer)) continue;
+      layer.path_d=nextPath;
+      layer.geometry_autocorrected=true;
+      layer.geometry_correction_reason="semantic_internal_material_details_added_without_replacing_ai_silhouette";
+      corrected++;
+      correctedLayers.push(String(layer.id||"object"));
+    }
+  }
+  if (corrected) console.info("[JAI][Scene Director] Detalles internos semánticos añadidos a siluetas IA:",JSON.stringify({corrected,correctedLayers}));
+  return {corrected,correctedLayers};
 }
 export function buildGeometryRepairTargets(shots) {
   const representatives = new Map();
@@ -962,10 +1026,11 @@ function validateShots(shots, story, { requireNarrativeCharacter = true } = {}) 
       if (!isFineLineDetail && !/[Zz]/.test(path)) return "La capa " + id + " de la toma " + (index + 1) + " no contiene una ruta vectorial segura y cerrada.";
       const isScientificParticle = isScientificParticleLayer(layer);
       const isSmallArticulatedPart = /hand|finger|thumb|eye|ear|nose|mouth|small_detail/i.test(String(layer.part_id || ""));
+      const isDetailLayer = layerRole === "detail";
       const isPrimaryObjectLayer = ["subject", "main_subject", "primary_subject", "ingredient", "tool", "utensil", "appliance", "prop"].includes(layerRole) && !isSmallArticulatedPart;
       const minPathLength = isFineLineDetail ? 18 : isEffectLayer ? 20 : isPrimaryObjectLayer ? 110 : 60;
-      const minCurveCount = isScientificParticle || isPrimaryObjectLayer ? 3 : isEffectLayer || isFineLineDetail ? 1 : 2;
-      const minLineCount = isScientificParticle || isPrimaryObjectLayer ? 8 : isFineLineDetail ? 2 : isEffectLayer ? 4 : 6;
+      const minCurveCount = isScientificParticle || isPrimaryObjectLayer ? 3 : isEffectLayer || isFineLineDetail || isDetailLayer ? 1 : 2;
+      const minLineCount = isScientificParticle || isPrimaryObjectLayer ? 8 : isFineLineDetail ? 2 : isEffectLayer ? 4 : isDetailLayer ? 2 : 6;
       if (requireNarrativeCharacter && !["environment", "context", "background"].includes(layerRole) &&
           (path.length < minPathLength || ((path.match(/[CcQqAa]/g) || []).length < minCurveCount && (path.match(/[LlHhVv]/g) || []).length < minLineCount))) {
         return "La capa " + id + " de la toma " + (index + 1) + " necesita una silueta ilustrada funcional y detallada, no un placeholder geométrico.";
@@ -2228,6 +2293,7 @@ export default async function handler(req, res) {
   if (parsed && !reusableShotPlan) normalizeProviderCharacterRigs(parsed.shots);
   if (parsed) normalizeSubjectRoleCardinality(parsed.shots);
   if (parsed) normalizeOversizedSemanticEffects(parsed.shots);
+  if (parsed) normalizePrimaryObjectIllustrationDetail(parsed.shots);
   if (parsed && !reusableShotPlan) fitMinimumIngredientVisibility(parsed.shots);
   let validationError = parsed ? validateShots(parsed?.shots, story) : "El director no devolvió JSON válido. Metadatos Gemini: " + JSON.stringify(geminiResponseMeta);
   let characterRigRepairApplied = false;
