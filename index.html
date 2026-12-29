@@ -1904,11 +1904,11 @@ async function inspectRenderedBlob(blob,expectedDuration,expectedAudioTrackCount
  }finally{video.pause();video.removeAttribute("src");video.load();URL.revokeObjectURL(url);}
 }
 async function inspectFinalMp4Visuals(blob){
- if(!(blob instanceof Blob)||!/^video\/mp4(?:;|$)/i.test(blob.type))throw new Error("La auditoría visual final requiere el MP4 ya convertido, no el vídeo fuente.");
+ if(!(blob instanceof Blob)||!/^video\\/mp4(?:;|$)/i.test(blob.type))throw new Error("La auditoría visual final requiere el MP4 ya convertido, no el vídeo fuente.");
  const shots=Array.isArray(currentShotPlan)?currentShotPlan:[];
  if(!shots.length)throw new Error("No hay tomas dirigidas para contrastar con los fotogramas del MP4.");
- const manualReviewOnly=Array.isArray(visualAuditResults)&&visualAuditResults.length===shots.length&&visualAuditResults.every(item=>item?.status==="pass"&&item.manual===true);
- if(manualReviewOnly)return {provider:"Revisión manual explícita",media:"final-mp4",duration_seconds:null,shot_count:shots.length,passed:shots.length,rejected:0,manual:true};
+ if(!Array.isArray(timelineState.items)||timelineState.items.length!==shots.length)throw new Error("La línea de tiempo no coincide exactamente con las tomas dirigidas; no se puede asociar cada fotograma a su escena.");
+ if(typeof window.JAIVisualAudit?.auditRenderedShot!=="function")throw new Error("El auditor raster local no está disponible para verificar el MP4 final.");
  const url=URL.createObjectURL(blob),video=document.createElement("video");
  video.muted=true;video.playsInline=true;video.preload="auto";
  const waitFor=(target,event,timeout=12000)=>new Promise((resolve,reject)=>{
@@ -1919,41 +1919,66 @@ async function inspectFinalMp4Visuals(blob){
  });
  const canvas=document.createElement("canvas");canvas.width=360;canvas.height=640;
  const context=canvas.getContext("2d",{willReadFrequently:true});
- const results=[];
+ const localResults=[],images=[],shotWindows=[];
  try{
   const metadataReady=waitFor(video,"loadedmetadata");video.src=url;await metadataReady;
   if(!Number.isFinite(video.duration)||video.duration<=0)throw new Error("El MP4 no informa una duración válida para inspección visual.");
-  for(let offset=0;offset<shots.length;offset+=4){
-   const batch=shots.slice(offset,offset+4),images=[];
-   for(let localIndex=0;localIndex<batch.length;localIndex++){
-    const shot=batch[localIndex],shotIndex=offset+localIndex;
-    const time=Math.min(Math.max(.04,video.duration-.04),video.duration*(shotIndex+.5)/shots.length);
-    const seekReady=waitFor(video,"seeked");video.currentTime=time;await seekReady;
-    context.clearRect(0,0,canvas.width,canvas.height);context.drawImage(video,0,0,canvas.width,canvas.height);
-    let imageBase64=canvas.toDataURL("image/jpeg",.48).split(",")[1];
-    if(imageBase64.length>250000)imageBase64=canvas.toDataURL("image/jpeg",.32).split(",")[1];
-    if(imageBase64.length>250000)throw new Error("El fotograma MP4 de la toma "+(shotIndex+1)+" supera el límite gratuito de inspección.");
-    images.push({
-     scene_index:localIndex,shot_id:String(shot.shot_id||""),
-     subject:String(shot.subject||"").slice(0,220),state:String(shot.visual_state||"").slice(0,220),
-     action:String(shot.visual_action||"").slice(0,220),proof:String(shot.visual_prompt_en||"").slice(0,220),
-     layer_manifest:(shot.layers||[]).map(layer=>({id:String(layer.id||""),role:String(layer.role||""),description:String(layer.description||"").slice(0,180)})),
-     image_base64:imageBase64,style_profile_id:currentVisualStyleProfileId
-    });
-   }
-   const response=await fetch(jaiApiUrl("/api/inspect-visual"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
-    images,style_profile_id:currentVisualStyleProfileId,topic:currentTopic,script:currentPlanData?.script||""
-   }),signal:AbortSignal.timeout(45000)});
-   const data=await readJsonResponse(response,"Auditoría visual del MP4 final");
-   if(!response.ok)throw new Error(data.error||"El inspector no pudo auditar el MP4 final.");
-   if(data.inspection_mode==="simulated"||!Array.isArray(data.results)||data.results.length!==batch.length)throw new Error("La auditoría del MP4 no devolvió resultados reales y completos para cada toma.");
-   if(!data.results.every((item,index)=>item&&item.scene_index===index&&["pass","revise"].includes(item.status))){
-    throw new Error("La auditoría del MP4 devolvió resultados incompletos o desordenados.");
-   }
-   results.push(...data.results.map((item,index)=>({...item,shot_id:images[index].shot_id,mp4_time_seconds:Number((video.duration*(offset+index+.5)/shots.length).toFixed(3))})));
+  let cursor=0;
+  for(let index=0;index<shots.length;index++){
+   const shot=shots[index],item=timelineState.items[index],itemShotId=String(item.directedShot?.shot_id||item.shot_id||"");
+   if(itemShotId&&itemShotId!==String(shot.shot_id||""))throw new Error("La toma "+(index+1)+" no coincide con su elemento de línea de tiempo.");
+   const duration=Math.max(.1,Number(item.seconds)||0);
+   if(!Number.isFinite(duration)||duration<=0)throw new Error("La duración de la toma "+(index+1)+" no es válida.");
+   shotWindows.push({start:cursor,duration});cursor+=duration;
   }
-  const rejected=results.filter(item=>item.status!=="pass"||Number(item.score)<80||(item.issues||[]).length>0);
-  const report={provider:"Gemini Vision",media:"final-mp4",duration_seconds:video.duration,shot_count:shots.length,results,passed:results.length-rejected.length,rejected:rejected.length};
+  if(Math.abs(cursor-video.duration)>.75)throw new Error("La duración codificada del MP4 no coincide con la línea de tiempo (MP4 "+video.duration.toFixed(3)+" s; línea "+cursor.toFixed(3)+" s).");
+  const capture=async time=>{
+   const target=Math.min(Math.max(.02,video.duration-.02),Math.max(.02,time));
+   const seekReady=waitFor(video,"seeked");video.currentTime=target;await seekReady;
+   context.clearRect(0,0,canvas.width,canvas.height);context.drawImage(video,0,0,canvas.width,canvas.height);
+   return context.getImageData(0,0,canvas.width,canvas.height).data;
+  };
+  for(let index=0;index<shots.length;index++){
+   const shot=shots[index],windowRange=shotWindows[index];
+   const earlyPixels=await capture(windowRange.start+windowRange.duration*.15);
+   const middlePixels=await capture(windowRange.start+windowRange.duration*.5);
+   const latePixels=await capture(windowRange.start+windowRange.duration*.85);
+   const local=window.JAIVisualAudit.auditRenderedShot({shot,width:360,height:640,pixels:middlePixels,earlyPixels,latePixels});
+   const shotId=String(shot.shot_id||"");
+   localResults.push({...local,scene_index:index,shot_id:shotId,mp4_time_seconds:Number((windowRange.start+windowRange.duration*.5).toFixed(3)),audit_mode:"deterministic_local_mp4"});
+   if(local.status!=="pass")throw new Error("La auditoría raster del MP4 rechazó la toma "+(index+1)+" ("+shotId+"): "+JSON.stringify(local.issues));
+   let imageBase64=canvas.toDataURL("image/jpeg",.48).split(",")[1];
+   if(imageBase64.length>250000)imageBase64=canvas.toDataURL("image/jpeg",.32).split(",")[1];
+   if(imageBase64.length>250000)throw new Error("El fotograma MP4 de la toma "+(index+1)+" supera el límite gratuito de inspección.");
+   images.push({scene_index:index,shot_id:shotId,subject:String(shot.subject||"").slice(0,220),state:String(shot.visual_state||"").slice(0,220),
+    action:String(shot.visual_action||"").slice(0,220),proof:String(shot.visual_prompt_en||"").slice(0,220),
+    layer_manifest:(shot.layers||[]).map(layer=>({id:String(layer.id||""),role:String(layer.role||""),description:String(layer.description||"").slice(0,180)})),
+    image_base64:imageBase64,style_profile_id:currentVisualStyleProfileId});
+  }
+  const localReport={provider:"J.A.I. local raster auditor",media:"final-mp4",audit_mode:"deterministic_local_mp4",duration_seconds:video.duration,shot_count:shots.length,results:localResults,passed:localResults.length,rejected:0};
+  const remoteResults=[];
+  try{
+   for(let offset=0;offset<images.length;offset+=4){
+    const batch=images.slice(offset,offset+4);
+    const response=await fetch(jaiApiUrl("/api/inspect-visual"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+     images:batch,style_profile_id:currentVisualStyleProfileId,topic:currentTopic,script:currentPlanData?.script||""
+    }),signal:AbortSignal.timeout(45000)});
+    const data=await readJsonResponse(response,"Auditoría visual del MP4 final");
+    if(!response.ok)throw Object.assign(new Error(data.error||"El inspector no pudo auditar el MP4 final."),{status:response.status});
+    if(data.inspection_mode==="simulated"||!Array.isArray(data.results)||data.results.length!==batch.length)throw new Error("La auditoría del MP4 no devolvió resultados reales y completos para cada toma.");
+    if(!data.results.every((item,index)=>item&&item.scene_index===index&&["pass","revise"].includes(item.status)))throw new Error("La auditoría del MP4 devolvió resultados incompletos o desordenados.");
+    remoteResults.push(...data.results.map((item,index)=>({...item,shot_id:batch[index].shot_id,mp4_time_seconds:localResults[offset+index].mp4_time_seconds})));
+   }
+  }catch(error){
+   const providerUnavailable=error?.status===429||error?.status===503||error?.status===504||error?.name==="TimeoutError"||error?.name==="AbortError"||error?.name==="TypeError";
+   if(!providerUnavailable)throw error;
+   localReport.provider_unavailable=error?.status||error?.name||"network";
+   localReport.note="Gemini Vision no disponible; la exportación fue comprobada localmente sobre el MP4 decodificado en tres puntos temporales por toma. La comprobación raster no sustituye una revisión semántica humana.";
+   window.jaiMp4VisualAuditDiagnostic=localReport;
+   return localReport;
+  }
+  const rejected=remoteResults.filter(item=>item.status!=="pass"||Number(item.score)<80||(item.issues||[]).length>0);
+  const report={provider:"Gemini Vision + J.A.I. local raster auditor",media:"final-mp4",duration_seconds:video.duration,shot_count:shots.length,results:remoteResults,local_results:localResults,passed:remoteResults.length-rejected.length,rejected:rejected.length};
   window.jaiMp4VisualAuditDiagnostic=report;
   if(rejected.length)throw new Error("La inspección visual independiente del MP4 rechazó "+rejected.length+"/"+shots.length+" tomas: "+JSON.stringify(rejected));
   return report;
