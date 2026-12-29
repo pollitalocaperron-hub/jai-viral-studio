@@ -2616,9 +2616,38 @@ export default async function handler(req, res) {
         validationError = validateShots(parsed.shots, story);
         if (validationError) {
           const remainingTargets = buildGeometryRepairTargets(parsed.shots);
-          if (remainingTargets.length) {
+          if (remainingTargets.length && process.env.GROQ_API_KEY) {
+            const remainingRepairPrompt = [
+              "Eres un director de arte vectorial 2D. Gemini ya corrigió parte del plan, pero quedan únicamente los objetivos listados. Repara todos y solo esos IDs.",
+              "Devuelve solo JSON con repairs; cada reparación debe copiar exactamente shot_index, shot_id y scene_index, e incluir una capa por cada ID solicitado con id y path_d.",
+              "No reutilices la geometría de otra capa de la toma. Si un efecto de luz, resplandor, rayo u overlay tiene el mismo path que el fondo, sustitúyelo por una forma de luz localizada, curva y claramente distinta; nunca uses un rectángulo de lienzo completo como efecto.",
+              "Conserva identidad, escala semántica, color, relación espacial y función. No cambies tiempos, narración, subtítulos ni IDs. No generes placeholders ni siluetas básicas.",
+              "Cada objetivo incluye su shot, rol, descripción y geometría actual. El defecto global detectado por el validador es: " + String(validationError).slice(0, 500),
+              "Objetivos exactos: " + JSON.stringify(remainingTargets.map(target => ({
+                shot_index: target.shot_index, shot_id: target.shot_id, scene_index: target.scene_index,
+                layers: (target.layers || []).map(layer => ({
+                  id: layer.id, role: layer.role, description: layer.description,
+                  current_path: String(layer.current_path || layer.path_d || "").slice(0, 1400),
+                  face_overlap_head: layer.face_overlap_head === true
+                }))
+              })))
+            ].join("\\n");
+            const groqRepair = await requestGroqGeometryRepair(remainingRepairPrompt, 45000, 4500);
+            const repairedRemaining = applyScopedGeometryRepair(remainingTargets, groqRepair.repair, groqRepair.output, "stop", "Groq");
+            groqResponseMeta = {
+              ...(groqResponseMeta || {}),
+              finishReason: groqRepair.data?.choices?.[0]?.finish_reason || "stop",
+              remainingGeometryRepair: true,
+              repairedLayers: repairedRemaining,
+              fallbackFrom: "Gemini 3.5 Flash-Lite"
+            };
+            provider = "Gemini 3.5 Flash-Lite + Groq GPT-OSS 120B (reparación geométrica dirigida)";
+            validationError = validateShots(parsed.shots, story);
+          }
+          if (validationError) {
+            const stillInvalid = buildGeometryRepairTargets(parsed.shots);
             throw new Error("La reparación dirigida dejó geometría inválida: " + validationError +
-              "; remainingTargets=" + JSON.stringify(summarizeRepairTargets(remainingTargets)));
+              "; remainingTargets=" + JSON.stringify(summarizeRepairTargets(stillInvalid)));
           }
         }
         directorOutputSummary = (Array.isArray(parsed.shots) ? parsed.shots : []).slice(0, 2).map(shot => ({
