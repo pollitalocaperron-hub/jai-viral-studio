@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import { gunzipSync } from "node:zlib";
-import directScenesHandler, { isFineLineDetailLayer, isValidFineLineDetail } from "../api/direct-scenes.js";
+import directScenesHandler, { isFineLineDetailLayer, isValidFineLineDetail, isDetailedVectorPath, normalizeOversizedSemanticEffects } from "../api/direct-scenes.js";
 function apiResponse() {
   return {
     statusCode: 200, body: null, headers: {},
@@ -187,6 +187,7 @@ for (let sceneIndex = 0; sceneIndex < story.length; sceneIndex++) {
       }
       const effect = role === "effect", minLength = fineLine ? 18 : effect ? 20 : 60,
         minCurves = fineLine || effect ? 1 : 2, minLines = fineLine ? 2 : effect ? 3 : 6;
+      if (effect && !isDetailedVectorPath(layer.path_d, role, layer.part_id, layer)) throw new Error("The effect layer " + layer.id + " exceeds the 16% scene footprint or lacks valid compact geometry.");
       if (!["environment", "context", "background"].includes(role) &&
           (layer.path_d.length < minLength || ((layer.path_d.match(/[CcQq]/g) || []).length < minCurves && (layer.path_d.match(/[LlHhVv]/g) || []).length < minLines))) {
         throw new Error("The provider scene layer " + layer.id + " is not sufficiently detailed for its semantic role.");
@@ -221,6 +222,8 @@ if (characterIds.size || (candidate.character_bible || []).length || (candidate.
 }
   return true;
 };
+const effectNormalization = normalizeOversizedSemanticEffects(data.shots);
+data.test_effect_normalization = effectNormalization;
 try {
   validateScenePlan(data);
 } catch (livePlanValidationError) {
