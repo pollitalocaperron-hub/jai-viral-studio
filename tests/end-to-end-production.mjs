@@ -982,7 +982,18 @@ try {
     return { snapshot: pair?.snapshot || null, checkpoint: pair?.checkpoint || null };
   });
   assert.equal(restoredFirstCheckpoint.checkpoint?.runId, beforeFirstReload.runId, "The first orchestration checkpoint must survive an actual browser reload.");
-  assert.deepEqual(restoredFirstCheckpoint.checkpoint?.completed, ["plan"], "The recovered checkpoint must retain the stage completed before reload.");
+  assert.deepEqual(
+    restoredFirstCheckpoint.checkpoint?.completed,
+    ["plan"],
+    "The recovered checkpoint must retain the stage completed before reload. " +
+      JSON.stringify({
+        beforeFirstReload,
+        restored: restoredFirstCheckpoint.checkpoint,
+        trace: await page.evaluate(() => window.__jaiRecoveryTrace || []),
+        networkTrace: await page.evaluate(() => window.__jaiNetworkTrace || []),
+        remoteRecords: [...remoteCheckpointRecords.values()]
+      })
+  );
   assert.ok(restoredFirstCheckpoint.snapshot?.data?.story?.length > 0, "The recovered snapshot must retain the storyboard.");
   await page.locator("#runProduction").click();
   try {
