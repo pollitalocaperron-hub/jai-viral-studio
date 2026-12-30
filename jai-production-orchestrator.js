@@ -98,7 +98,9 @@ export function createProductionOrchestrator({ stages, loadCheckpoint, saveCheck
         state.attempts[stage.name] = (state.attempts[stage.name] || 0) + 1;
         await persist(state);
         try {
+          if (typeof window !== "undefined") window.__jaiRecoveryTrace.push({ event: "orchestrator-stage-run-enter", stage: stage.name, runId: state.runId, completed: [...state.completed] });
           const result = await stage.run({ context: structuredClone(state.context), outputs: structuredClone(state.outputs), checkpoint: structuredClone(state) });
+          if (typeof window !== "undefined") window.__jaiRecoveryTrace.push({ event: "orchestrator-stage-run-done", stage: stage.name, ok: result?.ok === true });
           if (!result || result.ok !== true) throw new Error(result?.error || "La etapa no confirmó un resultado válido.");
           if (stage.name === "inspection" && result.inspection_mode === "simulated") {
             throw Object.assign(new Error("La inspección simulada no acredita calidad visual real."), { code: "SIMULATED_INSPECTION" });
