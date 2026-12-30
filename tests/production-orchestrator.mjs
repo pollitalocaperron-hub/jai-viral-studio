@@ -183,4 +183,35 @@ const build = (handlers, calls, store, options = {}) => createProductionOrchestr
   assert.deepEqual(receivedContext, { topic: "Historia del océano", language: "es-MX", format: "vertical" });
 }
 
-console.log("Production orchestrator contract: 11 scenarios passed.");
+// 9. A durable adapter can reconcile a remote checkpoint after writing the local seed.
+{
+  const calls = {};
+  let persisted = null;
+  const remoteCanonical = {
+    version: 1, runId: "remote-existing-run", status: "failed", currentStage: "inspection",
+    completed: ["plan", "director", "visuals"], outputs: {
+      plan: "plan-output", director: "director-output", visuals: "visuals-output"
+    }, attempts: { plan: 1, director: 1, visuals: 1, inspection: 1 },
+    error: { stage: "inspection", code: "SIMULATED_INSPECTION", message: "QA stop" },
+    context: { topic: "Tema remoto" }, updatedAt: new Date().toISOString()
+  };
+  const orchestrator = createProductionOrchestrator({
+    stages: makeStages({}, calls),
+    loadCheckpoint: async () => null,
+    saveCheckpoint: async state => {
+      // The first local durable write must occur before the adapter waits for remote reconciliation.
+      if (!persisted) persisted = structuredClone(state);
+      if (!state.completed.length && !state.currentStage) return structuredClone(remoteCanonical);
+      persisted = structuredClone(state);
+      return structuredClone(state);
+    }
+  });
+  const result = await orchestrator.run({ resume: true, context: { topic: "Tema remoto" } });
+  assert.deepEqual(persisted.completed, PRODUCTION_STAGES, "The orchestrator must adopt and resume from the canonical remote checkpoint.");
+  assert.equal(calls.plan || 0, 0, "Remote completed stages must not be repeated after reconciliation.");
+  assert.equal(calls.inspection, 1, "Only the incomplete inspection stage should run.");
+  assert.equal(result.ok, true);
+  assert.equal(result.state.runId, "remote-existing-run");
+}
+
+console.log("Production orchestrator contract: 12 scenarios passed.");
