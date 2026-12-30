@@ -2832,14 +2832,22 @@ async function getJaiProductionOrchestrator(){
       jaiProductionRunState=canonicalState;
      }
      /* Create/update the remote production row before uploading media. */
+     window.__jaiRecoveryTrace.push({event:"checkpoint-remote-save-start",runId:canonicalState?.runId||null,stage:canonicalState?.currentStage||null,completed:[...(canonicalState?.completed||[])]});
      await remoteClient.save(canonicalState);
+     window.__jaiRecoveryTrace.push({event:"checkpoint-remote-save-done",runId:canonicalState?.runId||null});
+     window.__jaiRecoveryTrace.push({event:"checkpoint-remote-project-start",topic});
      const projectSnapshot=freshSnapshot?await remoteClient.saveProject(topic,freshSnapshot):(priorRemote?.projectSnapshot||null);
+     window.__jaiRecoveryTrace.push({event:"checkpoint-remote-project-done",hasProject:!!projectSnapshot});
      let remoteRender=canonicalState.remoteRender||priorRemote?.remoteRender||null;
      if(canonicalState.completed.includes("render")&&jaiRenderedVideoBlob){
+      window.__jaiRecoveryTrace.push({event:"checkpoint-remote-render-start"});
       remoteRender=await remoteClient.saveMedia(topic,"render-mp4",jaiRenderedVideoBlob);
+      window.__jaiRecoveryTrace.push({event:"checkpoint-remote-render-done"});
      }
      canonicalState={...canonicalState,...(projectSnapshot?{projectSnapshot}:{}),...(remoteRender?{remoteRender}:{})};
+     window.__jaiRecoveryTrace.push({event:"checkpoint-remote-final-save-start",runId:canonicalState?.runId||null});
      await remoteClient.save(canonicalState);
+     window.__jaiRecoveryTrace.push({event:"checkpoint-remote-final-save-done",runId:canonicalState?.runId||null});
      jaiLoadedLocalCheckpoint=canonicalState;
     }
    }catch(remoteError){
