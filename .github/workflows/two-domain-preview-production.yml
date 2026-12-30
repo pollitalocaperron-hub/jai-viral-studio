@@ -40,7 +40,7 @@ jobs:
           echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main" | sudo tee /etc/apt/sources.list.d/google-chrome.list
           sudo apt-get update
           sudo apt-get install -y google-chrome-stable
-          npm install --no-save --no-package-lock ffprobe-static
+          npm install --no-save --no-package-lock ffprobe-static ffmpeg-static
       - name: Render both topics in the deployed Vercel Preview using real J.A.I. APIs
         env:
           JAI_PREVIEW_URL: https://jai-viral-studio-git-jai-build-production-check-744557-jai-cc19.vercel.app
