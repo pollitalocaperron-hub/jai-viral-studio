@@ -2712,6 +2712,8 @@ async function getJaiProductionOrchestrator(){
    return latest;
   },
   saveCheckpoint:async state=>{
+   window.__jaiRecoveryTrace=window.__jaiRecoveryTrace||[];
+   window.__jaiRecoveryTrace.push({event:"checkpoint-save-enter",stage:state.currentStage,status:state.status,topic:state.context?.topic||"",currentTopic:currentTopic||"",topicInput:$("topic").value.trim(),hasPlanData:!!currentPlanData,sceneCount:currentScenes.length,shotCount:currentShotPlan.length});
    /* Serialize checkpoint commits with the debounced autosave. A timer that
       starts a second IndexedDB writer during a checkpoint can leave the
       browser waiting on database connections instead of advancing stages. */
@@ -2749,6 +2751,7 @@ async function getJaiProductionOrchestrator(){
       }
       const base=chooseJaiRecoveryCheckpoint(snapshot?.productionRun,durable);
       const checkpoint=chooseJaiRecoveryCheckpoint(state,base);
+      window.__jaiRecoveryTrace.push({event:"checkpoint-reconcile",stage:state.currentStage,snapshotReady:!!snapshot,checkpointReady:!!checkpoint,checkpointTopic,hasCheckpointData:!!checkpointData,persistedSnapshot:!!persistedSnapshot});
       jaiProductionRunState=checkpoint||null;
       if(checkpoint)store.put(checkpoint,"latest-production-run");
       if(snapshot&&checkpoint){
@@ -2765,7 +2768,7 @@ async function getJaiProductionOrchestrator(){
      snapshotRequest.onsuccess=()=>{persistedSnapshot=snapshotRequest.result||null;snapshotReady=true;reconcile();};
      durableRequest.onerror=()=>{try{tx.abort();}catch{}};
      snapshotRequest.onerror=()=>{try{tx.abort();}catch{}};
-     tx.oncomplete=()=>{if(nextSnapshotSignature!==null)jaiLastCheckpointSnapshotSignature=nextSnapshotSignature;resolve();};
+     tx.oncomplete=()=>{window.__jaiRecoveryTrace.push({event:"checkpoint-save-commit",stage:state.currentStage,snapshotWritten:nextSnapshotSignature!==null});if(nextSnapshotSignature!==null)jaiLastCheckpointSnapshotSignature=nextSnapshotSignature;resolve();};
      tx.onerror=()=>reject(tx.error);
      tx.onabort=()=>reject(tx.error||new Error("No se pudo guardar el checkpoint de producción."));
     });
@@ -2792,7 +2795,10 @@ async function getJaiProductionOrchestrator(){
  return jaiProductionOrchestrator;
 }
 async function runJaiProduction(){
- if(jaiProductionRunning||projectRecoveryInProgress||planningInProgress||shotPlanningInProgress||visualGenerationRunning||narrationGenerating||renderRecording)return;
+ const runFlags={jaiProductionRunning,projectRecoveryInProgress,planningInProgress,shotPlanningInProgress,visualGenerationRunning,narrationGenerating,renderRecording};
+ window.__jaiRecoveryTrace=window.__jaiRecoveryTrace||[];
+ if(Object.values(runFlags).some(Boolean)){window.__jaiRecoveryTrace.push({event:"orchestrator-run-skipped",flags:runFlags});return;}
+ window.__jaiRecoveryTrace.push({event:"orchestrator-run-start",topic:$("topic").value.trim()||currentTopic||""});
  if(jaiAutoRetryTimer){clearTimeout(jaiAutoRetryTimer);jaiAutoRetryTimer=null;}
  if(!$("topic").value.trim()&&!currentPlanData){$("topic").focus();$("status").textContent="Escribe el tema antes de crear el vídeo.";return;}
  jaiProductionRunning=true;$("runProduction").disabled=true;$("create").disabled=true;
@@ -2808,6 +2814,7 @@ async function runJaiProduction(){
    return;
   }
   const orchestrator=await getJaiProductionOrchestrator();
+  window.__jaiRecoveryTrace.push({event:"orchestrator-run-ready",topic:$("topic").value.trim()||currentTopic||"",hasPlan:!!currentPlanData,sceneCount:currentScenes.length,shotCount:currentShotPlan.length});
   const result=await orchestrator.run({resume:true,context:{topic:$("topic").value.trim()||currentTopic}});
   if(result.ok){
    $("status").textContent="Producción completada. El MP4 superó el control técnico y está listo para descargar.";
@@ -2823,7 +2830,7 @@ async function runJaiProduction(){
    if(transient&&retrySeconds>0&&attempts<=2){scheduledRetrySeconds=retrySeconds;scheduledRetryTopic=$("topic").value.trim()||currentTopic;}
    else $("status").textContent+=" Pulsa «Crear vídeo automáticamente / Reanudar» para continuar cuando corresponda.";
   }
- }catch(error){$("status").textContent=(JAI_REMOTE_RUNNER_ENABLED?"No se pudo activar el runner autónomo: ":"No se pudo iniciar el orquestador: ")+(error?.message||String(error));}
+ }catch(error){window.__jaiRecoveryTrace.push({event:"orchestrator-run-error",name:error?.name||"",message:String(error?.message||error)});$("status").textContent=(JAI_REMOTE_RUNNER_ENABLED?"No se pudo activar el runner autónomo: ":"No se pudo iniciar el orquestador: ")+(error?.message||String(error));}
  finally{
   jaiProductionRunning=false;$("runProduction").disabled=false;$("create").disabled=false;
   if(scheduledRetrySeconds>0){
