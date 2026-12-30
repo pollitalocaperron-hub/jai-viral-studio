@@ -1193,7 +1193,7 @@ try {
   assert.equal(counters.inspectedImages, providerCallsBeforeOrchestration.inspectedImages + firstInspectionBatchSize,
     "Only the first bounded batch may reach the provider before simulated output blocks the inspection stage.");
 
-  const remoteRenderManifest = await page.evaluate(async () => {
+  const remoteRenderManifest = await page.evaluate(async expectedRunId => {
     const saved = await readJaiRecovery("latest-render");
     if (!(saved?.blob instanceof Blob)) throw new Error("The real MP4 export is missing from local recovery.");
     const client = await getJaiRemoteRecoveryClient();
@@ -1202,7 +1202,7 @@ try {
     // place. Seed the artifact round-trip from the recovered local checkpoint,
     // not by loading that intentionally stale remote record.
     const checkpoint = (await readJaiRecoveryPair())?.checkpoint;
-    if (!checkpoint || checkpoint.runId !== firstCheckpoint.runId) {
+    if (!checkpoint || checkpoint.runId !== expectedRunId) {
       throw new Error("The recovered local checkpoint is unavailable for the remote MP4 round-trip.");
     }
     await client.save({ ...checkpoint, remoteRender: manifest });
@@ -1212,7 +1212,7 @@ try {
     }
     await deleteJaiRecoveryKey("latest-render");
     return { ...manifest, verifiedByteLength: roundTrip.size, verifiedMimeType: roundTrip.type };
-  });
+  }, firstCheckpoint.runId);
   assert.ok(remoteRenderManifest.chunks.length > 0, "The real MP4 must be uploaded to remote artifact storage before browser reload.");
   const remoteRenderCheckpoint = [...remoteCheckpointRecords.values()].find(record => record.checkpoint?.remoteRender?.mediaId === remoteRenderManifest.mediaId);
   assert.ok(remoteRenderCheckpoint, "The remote checkpoint must retain the MP4 manifest after upload.");
