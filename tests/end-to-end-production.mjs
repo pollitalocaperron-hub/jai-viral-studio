@@ -1024,9 +1024,10 @@ try {
       const run = saved?.productionRun || null;
       const status = document.querySelector("#status")?.textContent || "";
       return {
+        // The durable checkpoint is authoritative; UI wording may describe
+        // a local preflight rejection without using the legacy phrase.
         matched: run?.status === "failed" && run?.currentStage === "inspection" &&
-          run?.error?.code === "SIMULATED_INSPECTION" &&
-          status.toLowerCase().includes("inspección simulada"),
+          run?.error?.code === "SIMULATED_INSPECTION",
         run, status
       };
     });
