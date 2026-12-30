@@ -1,0 +1,89 @@
+import assert from "node:assert/strict";
+import "../jai-checkpoint-reconciliation.js";
+
+const { reconcile, completedPrefix, stages } = globalThis.JAIRecoveryReconciliation;
+const make = (overrides = {}) => ({
+  version: 1,
+  runId: "run-local",
+  status: "running",
+  currentStage: "visuals",
+  completed: ["plan", "director"],
+  outputs: { plan: { source: "plan" }, director: { source: "director" } },
+  attempts: { plan: 1, director: 2, visuals: 1 },
+  error: null,
+  context: { topic: "Tema A" },
+  updatedAt: "2026-12-30T10:00:00.000Z",
+  ...overrides
+});
+
+// A remote checkpoint from another execution must never replace the local
+// execution merely because its clock is ahead or its completed count is larger.
+{
+  const local = make({ runId: "local-run", updatedAt: "2026-12-30T08:00:00.000Z" });
+  const staleRemote = make({
+    runId: "remote-old-run",
+    status: "completed",
+    currentStage: null,
+    completed: [...stages],
+    outputs: Object.fromEntries(stages.map(name => [name, { source: "stale-remote" }])),
+    updatedAt: "2027-12-30T08:00:00.000Z"
+  });
+  const chosen = reconcile(local, staleRemote, "Tema A");
+  assert.equal(chosen.runId, "local-run");
+  assert.deepEqual(chosen.completed, ["plan", "director"]);
+  assert.equal(chosen.outputs.director.source, "director");
+}
+
+// For the same run, monotonic progress wins even when the lagging remote copy
+// has a future timestamp caused by clock skew.
+{
+  const local = make({ completed: ["plan", "director", "visuals"], currentStage: "inspection",
+    outputs: { plan: "p", director: "d", visuals: "v" }, updatedAt: "2026-12-30T10:00:00.000Z" });
+  const staleRemote = make({ completed: ["plan"], currentStage: "director",
+    outputs: { plan: "remote-p" }, updatedAt: "2030-01-01T00:00:00.000Z" });
+  const chosen = reconcile(local, staleRemote, "Tema A");
+  assert.deepEqual(chosen.completed, ["plan", "director", "visuals"]);
+  assert.equal(chosen.outputs.director, "d");
+  assert.equal(chosen.outputs.visuals, "v");
+}
+
+// A remote same-run checkpoint may contribute a genuinely committed later
+// stage and its output without discarding the local checkpoint's earlier data.
+{
+  const local = make({ completed: ["plan"], currentStage: "director",
+    outputs: { plan: "local-plan" }, attempts: { plan: 1, director: 1 } });
+  const remote = make({ completed: ["plan", "director"], currentStage: "visuals",
+    outputs: { plan: "remote-plan", director: "remote-director" }, attempts: { plan: 2, director: 3 } });
+  const chosen = reconcile(local, remote, "Tema A");
+  assert.deepEqual(chosen.completed, ["plan", "director"]);
+  assert.equal(chosen.outputs.plan, "remote-plan");
+  assert.equal(chosen.outputs.director, "remote-director");
+  assert.equal(chosen.attempts.plan, 2);
+  assert.equal(chosen.attempts.director, 3);
+}
+
+// Completed counts alone are insufficient: gaps and missing outputs are not
+// durable completion and must not skip the first incomplete stage.
+{
+  const malformed = make({ completed: ["plan", "visuals"], outputs: { plan: "p", visuals: "v" } });
+  assert.equal(completedPrefix(malformed), 1);
+  const chosen = reconcile(malformed, null, "Tema A");
+  assert.deepEqual(chosen.completed, ["plan"]);
+}
+
+// Topic identity takes precedence over a checkpoint belonging to another
+// project; a matching remote checkpoint can recover when local belongs elsewhere.
+{
+  const localOtherTopic = make({ context: { topic: "Tema anterior" } });
+  const remoteExpectedTopic = make({ runId: "remote-topic-run", context: { topic: "Tema nuevo" } });
+  assert.equal(reconcile(localOtherTopic, remoteExpectedTopic, "Tema nuevo").runId, "remote-topic-run");
+  assert.equal(reconcile(localOtherTopic, remoteExpectedTopic, "Tema desconocido").runId, "local-run");
+}
+
+// No local state allows a valid remote checkpoint to bootstrap recovery.
+{
+  const remote = make({ runId: "remote-bootstrap" });
+  assert.equal(reconcile(null, remote, "Tema A"), remote);
+}
+
+console.log("Checkpoint reconciliation contract: 6 scenarios passed.");
