@@ -995,24 +995,28 @@ try {
   /* Let the first stage commit, then reload at a real durable boundary. The
      next browser session must restore that checkpoint and resume without
      rerunning the completed plan stage. */
-  await page.waitForFunction(async (expectedRunId) => {
-    const snapshot = await readJaiRecoveryRaw(JAI_AUTOSAVE_KEY);
-    const checkpoint = await readJaiRecoveryRaw("latest-production-run");
-    const compact = value => value ? { runId: value.runId, currentStage: value.currentStage, completed: value.completed } : null;
-    const matches = value => value?.runId === expectedRunId &&
-      value.completed?.includes("plan") && value.currentStage === "director";
-    const matched = matches(checkpoint) && matches(snapshot?.productionRun);
-    window.__jaiCheckpointWaitTrace = window.__jaiCheckpointWaitTrace || [];
-    window.__jaiCheckpointWaitTrace.push({ expectedRunId, checkpoint: compact(checkpoint),
-      snapshot: compact(snapshot?.productionRun), matched });
-    if (window.__jaiCheckpointWaitTrace.length > 24) window.__jaiCheckpointWaitTrace.shift();
-    return matched;
-  }, firstLocalCommit.checkpoint.runId, { timeout: 20000 });
+  let durableBoundary = null;
+  const durableBoundaryDeadline = Date.now() + 20000;
+  while (Date.now() < durableBoundaryDeadline) {
+    durableBoundary = await page.evaluate(async expectedRunId => {
+      const snapshot = await readJaiRecoveryRaw(JAI_AUTOSAVE_KEY);
+      const checkpoint = await readJaiRecoveryRaw("latest-production-run");
+      const compact = value => value ? { runId: value.runId, currentStage: value.currentStage, completed: value.completed } : null;
+      const matches = value => value?.runId === expectedRunId &&
+        value.completed?.includes("plan") && value.currentStage === "director";
+      return { checkpoint: compact(checkpoint), snapshot: compact(snapshot?.productionRun),
+        matched: matches(checkpoint) && matches(snapshot?.productionRun) };
+    }, firstLocalCommit.checkpoint.runId);
+    if (durableBoundary.matched) break;
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  assert.ok(durableBoundary?.matched, "Both raw IndexedDB records must durably commit the completed plan before reload: " +
+    JSON.stringify({ durableBoundary, trace: (await page.evaluate(() => window.__jaiRecoveryTrace || [])).slice(-48) }));
   const beforeFirstReload = await page.evaluate(async () => {
     const snapshot = await readJaiRecoveryRaw(JAI_AUTOSAVE_KEY);
     const checkpoint = await readJaiRecoveryRaw("latest-production-run");
     return { snapshotCheckpoint: snapshot?.productionRun || null, checkpoint,
-      waitTrace: window.__jaiCheckpointWaitTrace || null };
+      waitTrace: durableBoundary };
   });
   assert.equal(beforeFirstReload.checkpoint?.runId, firstLocalCommit.checkpoint.runId,
     "The pre-reload durable checkpoint must belong to the newly initialized orchestration run: " +
