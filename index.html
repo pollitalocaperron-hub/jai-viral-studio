@@ -2704,8 +2704,14 @@ async function getJaiProductionOrchestrator(){
    }}
   ],
   loadCheckpoint:async()=>{
-   const [snapshot,durableCheckpoint,remoteClient]=await Promise.all([readJaiRecovery(JAI_AUTOSAVE_KEY),readJaiRecovery("latest-production-run"),getJaiRemoteRecoveryClient()]);
-   const localCheckpoint=durableCheckpoint||snapshot?.productionRun||jaiProductionRunState||null;
+   /* Read both local recovery records in one readonly IndexedDB transaction.
+      Opening two independent readers in parallel can contend with the page's
+      startup recovery/autosave work and leave orchestration waiting before its
+      first durable checkpoint is written. */
+   const pair=await readJaiRecoveryPair();
+   const snapshot=pair?.snapshot||null;
+   const localCheckpoint=pair?.checkpoint||snapshot?.productionRun||jaiProductionRunState||null;
+   const remoteClient=await getJaiRemoteRecoveryClient();
    if(!remoteClient)return localCheckpoint;
    const remoteCheckpoint=await remoteClient.load($("topic").value.trim()||currentTopic||snapshot?.topic||"");
    const latest=chooseJaiRecoveryCheckpoint(remoteCheckpoint,localCheckpoint);
