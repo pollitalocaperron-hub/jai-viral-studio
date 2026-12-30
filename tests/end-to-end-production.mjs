@@ -953,6 +953,9 @@ try {
       };
     });
     assert.ok(firstLocalCommit.localCommitObserved, "The first local checkpoint transaction must commit before the remote read is allowed to finish.");
+    for (const event of ["orchestrator-load-checkpoint-call", "checkpoint-load-local-start", "checkpoint-load-local-done", "orchestrator-core-loaded", "orchestrator-core-first-persist", "orchestrator-persist-start", "checkpoint-save-enter", "checkpoint-save-commit", "orchestrator-persist-done"]) {
+      assert.ok(firstLocalCommit.trace.some(item => item.event === event), "The initial checkpoint lifecycle must reach " + event + ": " + JSON.stringify(firstLocalCommit.trace));
+    }
     assert.ok(firstLocalCommit.snapshot?.topic, "The initial local write must include a recoverable project identity.");
     assert.ok(firstLocalCommit.snapshot?.data?.story?.length > 0, "The initial local write must include the generated storyboard.");
     assert.ok(firstLocalCommit.snapshot?.plan, "The initial local write must include the production plan.");
