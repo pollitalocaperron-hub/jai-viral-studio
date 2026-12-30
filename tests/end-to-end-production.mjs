@@ -1093,17 +1093,25 @@ try {
   assert.ok(restoredFirstCheckpoint.snapshot?.data?.story?.length > 0, "The recovered snapshot must retain the storyboard.");
   await page.locator("#runProduction").click();
   try {
-    await page.waitForFunction(async () => {
-      const saved = await readJaiRecovery("latest");
-      const run = saved?.productionRun || null;
-      const status = document.querySelector("#status")?.textContent || "";
-      // The durable checkpoint is the source of truth; status text is presentation
-      // and can be updated by autosave/recovery UI independently.
-      return run?.status === "failed"
-        && run?.currentStage === "inspection"
-        && run?.error?.code === "SIMULATED_INSPECTION"
-        && status.toLowerCase().includes("inspección simulada");
-    }, null, { timeout: 60000 });
+    let inspectorStop = null;
+    const inspectorStopDeadline = Date.now() + 60000;
+    while (Date.now() < inspectorStopDeadline) {
+      inspectorStop = await page.evaluate(async () => {
+        const saved = await readJaiRecovery("latest");
+        const run = saved?.productionRun || null;
+        const status = document.querySelector("#status")?.textContent || "";
+        return {
+          matched: run?.status === "failed" && run?.currentStage === "inspection" &&
+            run?.error?.code === "SIMULATED_INSPECTION" &&
+            status.toLowerCase().includes("inspección simulada"),
+          run, status
+        };
+      });
+      if (inspectorStop?.matched) break;
+      await new Promise(resolve => setTimeout(resolve, 150));
+    }
+    assert.ok(inspectorStop?.matched, "The durable run must reach the simulated inspection stop: " +
+      JSON.stringify({ run: inspectorStop?.run, status: inspectorStop?.status }));
   } catch (error) {
     const diagnostic = await page.evaluate(async () => {
       const saved = await readJaiRecovery("latest");
