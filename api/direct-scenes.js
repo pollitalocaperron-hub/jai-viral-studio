@@ -669,9 +669,10 @@ export function normalizePrimaryObjectIllustrationDetail(shots) {
     for (const layer of Array.isArray(shot?.layers) ? shot.layers : []) {
       const role = String(layer?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
       const smallPart = /hand|finger|thumb|eye|ear|nose|mouth|small_detail/i.test(String(layer.part_id || ""));
-      const primary = ["subject","main_subject","primary_subject","ingredient","tool","utensil","appliance","prop"].includes(role) && !smallPart;
-      if (!primary) continue;
       const identity = [layer.id,layer.description].join(" ").toLowerCase().replace(/[_-]+/g," ");
+      const semanticObject = /\\b(leaf|foliage|hoja|hojas|root|roots|stem|vascular|tallo|raiz|raíces|vaso|vasos|chloroplast|cloroplast|thylakoid|tilacoide|membrane|membrana|organelle|glucose|sugar|glucosa|azucar|azúcar|molecule|molecules|water|co2|oxygen|h2o|oxigeno|oxígeno|molécula|moléculas)\\b/.test(identity);
+      const primary = ["subject","main_subject","primary_subject","ingredient","tool","utensil","appliance","prop"].includes(role) && !smallPart;
+      if (!primary && !(role === "detail" && semanticObject)) continue;
       const leafObject = /\b(leaf|foliage|hoja|hojas)\b/.test(identity);
       const rootObject = /\b(root|roots|stem|vascular|tallo|raiz|raíces|vaso|vasos)\b/.test(identity);
       const chloroplastObject = /\b(chloroplast|cloroplast|thylakoid|tilacoide|membrane|membrana|organelle)\b/.test(identity);
@@ -680,11 +681,11 @@ export function normalizePrimaryObjectIllustrationDetail(shots) {
       if (!leafObject && !rootObject && !chloroplastObject && !glucoseObject && !moleculeObject) continue;
       const existingCurveCount = (String(layer.path_d || "").match(/[CcQq]/g) || []).length;
       const bubbleParticle = /\b(bubble|bubbles|oxygen bubble|burbuja|burbujas)\b/.test(identity);
-      if (bubbleParticle && existingCurveCount >= 3) continue;
-      if (Number(layer.geometry_detail_version) >= 3) continue;
-      const existingSubpaths = (String(layer.path_d || "").match(/[Mm]/g) || []).length;
-      const requiredSubpaths = glucoseObject ? 10 : rootObject ? 6 : leafObject ? 4 : chloroplastObject ? 7 : moleculeObject ? 6 : 2;
-      if (existingSubpaths >= requiredSubpaths) continue;
+      if (bubbleParticle && existingCurveCount >= 3 && isDetailedVectorPath(layer.path_d,role,layer.part_id,layer)) continue;
+      /* Provider subpath counts are not a quality signal: several simple
+         triangles can satisfy the count while failing the actual silhouette
+         contract. Only skip repair when the complete path validator passes. */
+      if (isDetailedVectorPath(layer.path_d,role,layer.part_id,layer)) continue;
       const bounds = getVectorPathBounds(layer.path_d);
       if (!bounds || bounds.width < 24 || bounds.height < 24) continue;
       const cx=(bounds.minX+bounds.maxX)/2,cy=(bounds.minY+bounds.maxY)/2,rx=bounds.width*.32,ry=bounds.height*.32;
