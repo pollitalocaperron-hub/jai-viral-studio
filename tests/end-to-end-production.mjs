@@ -900,7 +900,9 @@ try {
     // Isolate the orchestrator regression scenario from the MP4/export checkpoint
     // produced earlier in this same browser session. Otherwise run({resume:true})
     // can legitimately reuse a completed run and never exercise the simulated-QA stop.
-    if (jaiAutosaveTimer) { clearTimeout(jaiAutosaveTimer); jaiAutosaveTimer = null; }
+    invalidateJaiAutosave();
+    while (jaiAutosaveBusy) await new Promise(resolve => setTimeout(resolve, 10));
+    window.__jaiRecoveryTrace = [];
     const db = await openJaiRecoveryDB();
     await new Promise((resolve, reject) => {
       const tx = db.transaction(JAI_AUTOSAVE_STORE, "readwrite");
@@ -971,11 +973,14 @@ try {
   /* Let the first stage commit, then reload at a real durable boundary. The
      next browser session must restore that checkpoint and resume without
      rerunning the completed plan stage. */
-  await page.waitForFunction(async () => {
+  await page.waitForFunction(async (expectedRunId) => {
     const pair = await readJaiRecoveryPair();
-    return pair?.checkpoint?.completed?.includes("plan") && pair.checkpoint.currentStage === "director";
-  }, null, { timeout: 20000 });
+    return pair?.checkpoint?.runId === expectedRunId &&
+      pair.checkpoint.completed?.includes("plan") &&
+      pair.checkpoint.currentStage === "director";
+  }, firstLocalCommit.checkpoint.runId, { timeout: 20000 });
   const beforeFirstReload = await page.evaluate(async () => (await readJaiRecoveryPair())?.checkpoint || null);
+  assert.equal(beforeFirstReload?.runId, firstLocalCommit.checkpoint.runId, "The pre-reload checkpoint must belong to the newly initialized orchestration run.");
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => (document.querySelector("#status")?.textContent || "").includes("J.A.I. recuperó tu último proyecto"), null, { timeout: 15000 });
   const restoredFirstCheckpoint = await page.evaluate(async () => {
