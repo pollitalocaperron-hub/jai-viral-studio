@@ -996,10 +996,11 @@ try {
      next browser session must restore that checkpoint and resume without
      rerunning the completed plan stage. */
   await page.waitForFunction(async (expectedRunId) => {
-    const pair = await readJaiRecoveryPair();
-    return pair?.checkpoint?.runId === expectedRunId &&
-      pair.checkpoint.completed?.includes("plan") &&
-      pair.checkpoint.currentStage === "director";
+    const snapshot = await readJaiRecoveryRaw(JAI_AUTOSAVE_KEY);
+    const checkpoint = await readJaiRecoveryRaw("latest-production-run");
+    const matches = value => value?.runId === expectedRunId &&
+      value.completed?.includes("plan") && value.currentStage === "director";
+    return matches(checkpoint) && matches(snapshot?.productionRun);
   }, firstLocalCommit.checkpoint.runId, { timeout: 20000 });
   const beforeFirstReload = await page.evaluate(async () => {
     const snapshot = await readJaiRecoveryRaw(JAI_AUTOSAVE_KEY);
