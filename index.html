@@ -280,8 +280,19 @@ async function deleteJaiRecoveryKey(key){
 }
 async function writeJaiRecoveryKey(key,snapshot){
  let db=null;
- try{db=await openJaiRecoveryDB();await new Promise((resolve,reject)=>{const tx=db.transaction(JAI_AUTOSAVE_STORE,"readwrite");tx.objectStore(JAI_AUTOSAVE_STORE).put(snapshot,key);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("Guardado cancelado"));});}
- finally{if(db)db.close();}
+ try{
+  if(key==="latest-production-run"){
+   window.__jaiRecoveryTrace=window.__jaiRecoveryTrace||[];
+   window.__jaiRecoveryTrace.push({event:"checkpoint-key-write-start",runId:snapshot?.runId||null,currentStage:snapshot?.currentStage||null,completed:[...(snapshot?.completed||[])],topic:snapshot?.context?.topic||""});
+  }
+  db=await openJaiRecoveryDB();
+  await new Promise((resolve,reject)=>{
+   const tx=db.transaction(JAI_AUTOSAVE_STORE,"readwrite");
+   tx.objectStore(JAI_AUTOSAVE_STORE).put(snapshot,key);
+   tx.oncomplete=()=>{if(key==="latest-production-run")window.__jaiRecoveryTrace.push({event:"checkpoint-key-write-commit",runId:snapshot?.runId||null,currentStage:snapshot?.currentStage||null,completed:[...(snapshot?.completed||[])]});resolve();};
+   tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("Guardado cancelado"));
+  });
+ }finally{if(db)db.close();}
 }
 async function prepareJaiRecoveryMedia(snapshot,scenes){
  if(!snapshot?.data||!Array.isArray(scenes)||!scenes.length)throw Error("La copia no contiene un storyboard válido.");
@@ -2767,7 +2778,7 @@ async function getJaiProductionOrchestrator(){
       }
       const base=chooseJaiRecoveryCheckpoint(snapshot?.productionRun,durable,checkpointTopic);
       const checkpoint=chooseJaiRecoveryCheckpoint(state,base,checkpointTopic);
-      window.__jaiRecoveryTrace.push({event:"checkpoint-reconcile",stage:state.currentStage,snapshotReady:!!snapshot,checkpointReady:!!checkpoint,checkpointTopic,hasCheckpointData:!!checkpointData,persistedSnapshot:!!persistedSnapshot});
+      window.__jaiRecoveryTrace.push({event:"checkpoint-reconcile",stage:state.currentStage,stateRunId:state.runId,stateCompleted:[...(state.completed||[])],stateOutputs:Object.keys(state.outputs||{}),durableRunId:durable?.runId||null,durableStage:durable?.currentStage||null,durableCompleted:[...(durable?.completed||[])],snapshotRunId:snapshot?.productionRun?.runId||null,snapshotStage:snapshot?.productionRun?.currentStage||null,snapshotCompleted:[...(snapshot?.productionRun?.completed||[])],checkpointRunId:checkpoint?.runId||null,checkpointStage:checkpoint?.currentStage||null,checkpointCompleted:[...(checkpoint?.completed||[])],snapshotReady:!!snapshot,checkpointReady:!!checkpoint,checkpointTopic,hasCheckpointData:!!checkpointData,persistedSnapshot:!!persistedSnapshot});
       jaiProductionRunState=checkpoint||null;
       localCanonicalState=checkpoint||state;
       if(checkpoint)store.put(checkpoint,"latest-production-run");
@@ -2802,7 +2813,7 @@ async function getJaiProductionOrchestrator(){
       /* Explicit local-first order is essential: a previous remote run ID must never replace this browser's active durable run. */
       canonicalState=window.JAIRecoveryReconciliation.reconcileLocalFirst(canonicalState,priorRemote,topic);
      }
-     window.__jaiRecoveryTrace.push({event:"checkpoint-remote-reconcile",localRunId:state.runId,remoteRunId:priorRemote?.runId||null,loadedLocal:!!jaiLoadedLocalCheckpoint,localCompleted:[...(state.completed||[])],remoteCompleted:[...(priorRemote?.completed||[])],canonicalRunId:canonicalState?.runId||null,canonicalCompleted:[...(canonicalState?.completed||[])]});
+     window.__jaiRecoveryTrace.push({event:"checkpoint-remote-reconcile",localRunId:state.runId,localStage:state.currentStage||null,localCompleted:[...(state.completed||[])],remoteRunId:priorRemote?.runId||null,remoteStage:priorRemote?.currentStage||null,remoteCompleted:[...(priorRemote?.completed||[])],loadedLocal:!!jaiLoadedLocalCheckpoint,canonicalRunId:canonicalState?.runId||null,canonicalStage:canonicalState?.currentStage||null,canonicalCompleted:[...(canonicalState?.completed||[])]});
      if(canonicalState!==state){
       let reconcileDb=null;
       try{
