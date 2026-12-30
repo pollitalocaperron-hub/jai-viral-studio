@@ -5,30 +5,23 @@ concurrency:
   group: jai-dev-worker-settings
   cancel-in-progress: false
 
+# Never deploy or synchronize provider secrets as a side effect of a code push.
+# Manual dispatch is inert unless the operator explicitly confirms the dev Worker change.
 on:
-  push:
-    branches: [jai/build-production-checkpoint-recovery]
-    paths:
-      - 'tests/triggers/real-ai-preview'
-      - '.github/workflows/real-ai-preview.yml'
-      - 'api/direct-scenes.js'
-      - 'api/build-info.js'
-      - 'api/visual-style-profiles.js'
-      - 'api/search-visual-assets.js'
-      - 'jai-openverse-asset-bridge.js'
-      - 'jai-visual-asset-store.js'
-      - 'jai-media-renderer.js'
-      - 'jai-visual-audit.js'
-      - 'index.html'
-      - 'tests/real-ai-preview.mjs'
-      - 'tests/end-to-end-production.mjs'
   workflow_dispatch:
+    inputs:
+      authorize_dev_worker_deploy:
+        description: "Authorize deployment and provider-secret synchronization to the isolated development Worker"
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   real-ai-preview:
+    if: ${{ inputs.authorize_dev_worker_deploy == true }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
