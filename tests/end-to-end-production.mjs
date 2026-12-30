@@ -939,12 +939,13 @@ try {
     return document.querySelector("#status")?.textContent || "";
   });
   assert.match(immediateResetStatus, /Espera a que termine la tarea actual/i, "A project reset must be blocked while the orchestrator owns the active production");
+  let firstLocalCommit = null;
   try {
     await Promise.race([
       firstRemoteCheckpointReadStarted,
       new Promise((_, reject) => setTimeout(() => reject(new Error("The first remote checkpoint read did not start.")), 10000))
     ]);
-    const firstLocalCommit = await page.evaluate(async () => {
+    firstLocalCommit = await page.evaluate(async () => {
       const pair = await readJaiRecoveryPair();
       const trace = window.__jaiRecoveryTrace || [];
       return {
