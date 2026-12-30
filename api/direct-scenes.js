@@ -651,7 +651,7 @@ export function normalizeOversizedSemanticEffects(shots) {
   return { corrected, correctedRoles, correctedLayers };
 }
 
-export function normalizePrimaryObjectIllustrationDetail(shots) {
+export export function normalizePrimaryObjectIllustrationDetail(shots) {
   let corrected = 0;
   const correctedLayers = [];
   const fmt = value => String(Number(value.toFixed(2)));
@@ -670,6 +670,9 @@ export function normalizePrimaryObjectIllustrationDetail(shots) {
       const role = String(layer?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
       const smallPart = /hand|finger|thumb|eye|ear|nose|mouth|small_detail/i.test(String(layer.part_id || ""));
       const identity = [layer.id,layer.description].join(" ").toLowerCase().replace(/[_-]+/g," ");
+      // Scientific microstructures are open, unfilled strokes. Never pass them through
+      // the closed-silhouette semantic detail repair, which would corrupt their contract.
+      if (isFineLineDetailLayer(layer)) continue;
       const semanticObject = /\b(leaf|foliage|hoja|hojas|root|roots|stem|vascular|tallo|raiz|raíces|vaso|vasos|chloroplast|cloroplast|thylakoid|tilacoide|membrane|membrana|organelle|glucose|sugar|glucosa|azucar|azúcar|molecule|molecules|water|co2|oxygen|h2o|oxigeno|oxígeno|molécula|moléculas)\b/.test(identity);
       const primary = ["subject","main_subject","primary_subject","ingredient","tool","utensil","appliance","prop"].includes(role) && !smallPart;
       if (!primary && !(role === "detail" && semanticObject)) continue;
