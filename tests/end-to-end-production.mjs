@@ -369,14 +369,16 @@ try {
   await page.route("https://jai-viral-studio-api-dev.cesarjulio21hdz.workers.dev/api/productions/**", async route => {
     const request = route.request();
     const url = new URL(request.url());
+    const corsHeaders = {
+      "Access-Control-Allow-Origin": "http://127.0.0.1:4174",
+      "Access-Control-Allow-Methods": "GET, PUT, OPTIONS",
+      "Access-Control-Allow-Headers": "Authorization, Content-Type",
+      "Vary": "Origin"
+    };
     const productionId = url.pathname.split("/").at(-2);
     const resource = url.pathname.split("/").at(-1);
     if (request.method() === "OPTIONS") {
-      await route.fulfill({ status: 204, headers: {
-        "Access-Control-Allow-Origin": "http://127.0.0.1:4174",
-        "Access-Control-Allow-Methods": "GET, PUT, OPTIONS",
-        "Access-Control-Allow-Headers": "Authorization, Content-Type"
-      } });
+      await route.fulfill({ status: 204, headers: { ...corsHeaders, "Access-Control-Max-Age": "600" } });
       return;
     }
     assert.match(request.headers()["authorization"] || "", /^Bearer [a-f0-9]{64}$/);
@@ -385,8 +387,8 @@ try {
       if (request.method() === "GET") {
         const artifact = remoteArtifactRecords.get(artifactKey);
         await route.fulfill(artifact
-          ? { status: 200, contentType: "application/json", body: JSON.stringify(artifact) }
-          : { status: 404, contentType: "application/json", body: JSON.stringify({ error: "not found" }) });
+          ? { status: 200, contentType: "application/json", headers: corsHeaders, body: JSON.stringify(artifact) }
+          : { status: 404, contentType: "application/json", headers: corsHeaders, body: JSON.stringify({ error: "not found" }) });
         return;
       }
       assert.equal(request.method(), "PUT");
@@ -399,15 +401,15 @@ try {
         data_base64: payload.dataBase64, byte_length: bytes.length
       });
       remoteArtifactWrites++;
-      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ id: productionId, artifactId: payload.artifactId, byteLength: bytes.length }) });
+      await route.fulfill({ status: 200, contentType: "application/json", headers: corsHeaders, body: JSON.stringify({ id: productionId, artifactId: payload.artifactId, byteLength: bytes.length }) });
       return;
     }
     assert.equal(resource, "checkpoint");
     if (request.method() === "GET") {
       const record = remoteCheckpointRecords.get(productionId);
       await route.fulfill(record
-        ? { status: 200, contentType: "application/json", body: JSON.stringify(record) }
-        : { status: 200, contentType: "application/json", body: JSON.stringify({ id: productionId, status: "pending", revision: 0, checkpoint: null, stages: [] }) });
+        ? { status: 200, contentType: "application/json", headers: corsHeaders, body: JSON.stringify(record) }
+        : { status: 200, contentType: "application/json", headers: corsHeaders, body: JSON.stringify({ id: productionId, status: "pending", revision: 0, checkpoint: null, stages: [] }) });
       return;
     }
     assert.equal(request.method(), "PUT");
@@ -415,7 +417,7 @@ try {
     assert.equal(payload.stages.length, 7);
     remoteCheckpointRecords.set(productionId, { id: productionId, checkpoint: payload.checkpoint, stages: payload.stages });
     remoteCheckpointWrites++;
-    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ id: productionId, revision: remoteCheckpointWrites }) });
+    await route.fulfill({ status: 200, contentType: "application/json", headers: corsHeaders, body: JSON.stringify({ id: productionId, revision: remoteCheckpointWrites }) });
   });
   // Fuerza el camino de compatibilidad WebM aunque Chromium admita MP4 nativo.
   // La aplicación debe transcodificar ese intermedio a MP4 H.264/AAC antes de ofrecer descarga.
