@@ -198,7 +198,7 @@ const JAI_AUTOSAVE_DB="jai-viral-studio-recovery",JAI_AUTOSAVE_STORE="sessions",
 let jaiAutosaveTimer=null,jaiAutosaveBusy=false,jaiAutosavePending=false,projectRecoveryInProgress=false,jaiAutosaveRevision=0,jaiProductionOrchestrator=null,jaiProductionRunState=null,jaiProductionRunning=false,jaiProductionInternalAction=false,jaiAutoRetryTimer=null,jaiLoadedLocalCheckpoint=null;
 function openJaiRecoveryDB(){return new Promise((resolve,reject)=>{if(!("indexedDB" in window)){reject(new Error("IndexedDB no disponible"));return;}const request=indexedDB.open(JAI_AUTOSAVE_DB,1);request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains(JAI_AUTOSAVE_STORE))db.createObjectStore(JAI_AUTOSAVE_STORE);};request.onsuccess=()=>{const db=request.result;db.onversionchange=()=>db.close();resolve(db);};request.onerror=()=>reject(request.error||new Error("No se pudo abrir el almacenamiento local"));request.onblocked=()=>reject(new Error("La base de recuperación está bloqueada por otra pestaña. Cierra la pestaña antigua e inténtalo de nuevo."));});}
 function jaiRecoverySnapshot(fallbackTopic=""){const recoveryTopic=currentTopic||$("topic").value.trim()||String(fallbackTopic||"").trim();const recoveryData=currentPlanData||(Array.isArray(currentScenes)&&currentScenes.length?{story:currentScenes}:null);if(!recoveryTopic||!recoveryData)return null;return {savedAt:Date.now(),topic:recoveryTopic,notes:$("research").value,plan:currentPlan||JSON.stringify(recoveryData),data:recoveryData,retentionMap:currentRetentionMap,shotPlan:currentShotPlan,characterBible:currentCharacterBible,reusableRigs:currentReusableRigs,seriesBible:currentSeriesBible,images:jaiSceneImages.map(item=>item&&item.src?{src:item.src,shot:item.shot,time:item.time,sceneIndex:item.sceneIndex,prompt:item.prompt,provider:item.provider,assetTitle:item.assetTitle,sourceUrl:item.sourceUrl,license:item.license}:null),audit:visualAuditResults,timeline:timelineState.items.map(item=>({...item})),audio:kokoroAudioBlob,audioDuration:kokoroAudioDuration,audioSampleRate:kokoroSampleRate,audioEdit:{...audioEdit},audioTrackOffset,subtitleTrackOffset,captions:captionCues.map(cue=>({...cue})),productionRun:jaiProductionRunState};}
-let jaiLastCheckpointSnapshotSignature=null;
+let jaiLastCheckpointSnapshotSignature=null,jaiLastRemoteProjectSnapshotSignature=null;
 function jaiRecoverySnapshotSignature(snapshot){
  if(!snapshot)return null;
  return JSON.stringify({
@@ -2835,9 +2835,17 @@ async function getJaiProductionOrchestrator(){
      window.__jaiRecoveryTrace.push({event:"checkpoint-remote-save-start",runId:canonicalState?.runId||null,stage:canonicalState?.currentStage||null,completed:[...(canonicalState?.completed||[])]});
      await remoteClient.save(canonicalState);
      window.__jaiRecoveryTrace.push({event:"checkpoint-remote-save-done",runId:canonicalState?.runId||null});
-     window.__jaiRecoveryTrace.push({event:"checkpoint-remote-project-start",topic});
-     const projectSnapshot=freshSnapshot?await remoteClient.saveProject(topic,freshSnapshot):(priorRemote?.projectSnapshot||null);
-     window.__jaiRecoveryTrace.push({event:"checkpoint-remote-project-done",hasProject:!!projectSnapshot});
+     const projectSignature=freshSnapshot?jaiRecoverySnapshotSignature(freshSnapshot):null;
+     const remoteProjectNeedsSave=!!freshSnapshot&&(!priorRemote?.projectSnapshot||projectSignature!==jaiLastRemoteProjectSnapshotSignature);
+     let projectSnapshot=priorRemote?.projectSnapshot||null;
+     if(remoteProjectNeedsSave){
+      window.__jaiRecoveryTrace.push({event:"checkpoint-remote-project-start",topic});
+      projectSnapshot=await remoteClient.saveProject(topic,freshSnapshot);
+      if(projectSnapshot)jaiLastRemoteProjectSnapshotSignature=projectSignature;
+      window.__jaiRecoveryTrace.push({event:"checkpoint-remote-project-done",hasProject:!!projectSnapshot});
+     }else{
+      window.__jaiRecoveryTrace.push({event:"checkpoint-remote-project-skip",reason:"unchanged-snapshot",topic});
+     }
      let remoteRender=canonicalState.remoteRender||priorRemote?.remoteRender||null;
      if(canonicalState.completed.includes("render")&&jaiRenderedVideoBlob){
       window.__jaiRecoveryTrace.push({event:"checkpoint-remote-render-start"});
