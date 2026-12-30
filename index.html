@@ -397,7 +397,10 @@ async function restoreJaiRecovery(){
     if(remoteClient){
      const remoteRun=await remoteClient.load(snapshot.topic);
      if(remoteRun){
-      const chosen=chooseJaiRecoveryCheckpoint(remoteRun,snapshot.productionRun);
+      const localCheckpoint=snapshot.productionRun||null;
+      const chosen=chooseJaiRecoveryCheckpoint(remoteRun,localCheckpoint);
+      window.__jaiRecoveryTrace=window.__jaiRecoveryTrace||[];
+      window.__jaiRecoveryTrace.push({event:"restore-remote-checkpoint-reconcile",localRunId:localCheckpoint?.runId||null,remoteRunId:remoteRun?.runId||null,localCompleted:[...(localCheckpoint?.completed||[])],remoteCompleted:[...(remoteRun?.completed||[])],chosenRunId:chosen?.runId||null,chosenCompleted:[...(chosen?.completed||[])]});
       snapshot={...snapshot,productionRun:remoteRun.remoteRender?{...chosen,remoteRender:remoteRun.remoteRender}:chosen};
      }
     }
@@ -2792,6 +2795,7 @@ async function getJaiProductionOrchestrator(){
        ? chooseJaiRecoveryCheckpoint(state,priorRemote)
        : priorRemote;
      }
+     window.__jaiRecoveryTrace.push({event:"checkpoint-remote-reconcile",localRunId:state.runId,remoteRunId:priorRemote?.runId||null,loadedLocal:!!jaiLoadedLocalCheckpoint,localCompleted:[...(state.completed||[])],remoteCompleted:[...(priorRemote?.completed||[])],canonicalRunId:canonicalState?.runId||null,canonicalCompleted:[...(canonicalState?.completed||[])]});
      if(canonicalState!==state){
       let reconcileDb=null;
       try{
