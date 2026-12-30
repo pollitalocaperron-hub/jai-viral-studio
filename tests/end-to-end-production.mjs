@@ -427,6 +427,9 @@ try {
     });
     window.jaiForcedWebmFallbackTest = true;
   });
+  await page.addInitScript(forceLocalAudit => {
+    window.jaiForceLocalMp4AuditTest = forceLocalAudit;
+  }, process.env.JAI_FORCE_LOCAL_VISUAL_AUDIT === "1");
   const errors = [];
   const consoleErrors = [];
   page.on("pageerror", error => errors.push("pageerror: " + error.message));
