@@ -16,7 +16,11 @@
   }
 
   function reconcile(local, remote, expectedTopic = "") {
-    if (!local) return remote || null;
+    if (!local) {
+      if (!remote) return null;
+      const expected = String(expectedTopic || "").trim();
+      return !expected || topicOf(remote) === expected ? remote : null;
+    }
     if (!remote) return local;
     const topic = String(expectedTopic || "").trim();
     /* With an expected project identity, an absent topic is unknown, not a match. */
