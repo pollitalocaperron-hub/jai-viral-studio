@@ -70,7 +70,7 @@ const make = (overrides = {}) => ({
     outputs: { plan: "remote-plan", director: "remote-director" }, attempts: { plan: 2, director: 3 } });
   const chosen = reconcile(local, remote, "Tema A");
   assert.deepEqual(chosen.completed, ["plan", "director"]);
-  assert.equal(chosen.outputs.plan, "remote-plan");
+  assert.equal(chosen.outputs.plan, "local-plan", "A later remote checkpoint must not overwrite an already committed local stage output.");
   assert.equal(chosen.outputs.director, "remote-director");
   assert.equal(chosen.attempts.plan, 2);
   assert.equal(chosen.attempts.director, 3);
@@ -100,4 +100,49 @@ const make = (overrides = {}) => ({
   assert.equal(reconcile(null, remote, "Tema A"), remote);
 }
 
-console.log("Checkpoint reconciliation contract: 7 scenarios passed.");
+
+// Equal progress must not be resolved by device wall clocks. Local committed
+// outputs and state win unless the remote checkpoint proves a higher attempt.
+{
+  const local = make({ completed: ["plan", "director"], currentStage: "visuals",
+    outputs: { plan: "local-plan", director: "local-director" },
+    attempts: { plan: 1, director: 1, visuals: 2 },
+    updatedAt: "2026-12-30T10:00:00.000Z" });
+  const skewedRemote = make({ completed: ["plan", "director"], currentStage: "visuals",
+    outputs: { plan: "old-plan", director: "old-director" },
+    attempts: { plan: 1, director: 1, visuals: 1 },
+    updatedAt: "2040-01-01T00:00:00.000Z" });
+  const chosen = reconcile(local, skewedRemote, "Tema A");
+  assert.equal(chosen.outputs.plan, "local-plan");
+  assert.equal(chosen.outputs.director, "local-director");
+  assert.equal(chosen.currentStage, "visuals");
+  assert.equal(chosen.attempts.visuals, 2);
+}
+
+// If a same-run remote checkpoint proves a later attempt on the active stage,
+// its retry/error metadata may advance while local completed outputs stay intact.
+{
+  const local = make({ completed: ["plan"], currentStage: "director",
+    outputs: { plan: "local-plan" }, attempts: { plan: 1, director: 1 } });
+  const remote = make({ completed: ["plan"], currentStage: "director", status: "waiting_retry",
+    outputs: { plan: "stale-plan" }, attempts: { plan: 1, director: 2 },
+    error: { stage: "director", code: "HTTP_429", retryable: true } });
+  const chosen = reconcile(local, remote, "Tema A");
+  assert.equal(chosen.status, "waiting_retry");
+  assert.equal(chosen.error.code, "HTTP_429");
+  assert.equal(chosen.outputs.plan, "local-plan");
+  assert.equal(chosen.attempts.director, 2);
+}
+
+// A checkpoint with no project identity cannot displace a checkpoint for the
+// requested topic, nor can it bootstrap a project when identity is required.
+{
+  const local = make({ context: {} });
+  const remote = make({ runId: "topic-bound-remote", context: { topic: "Tema A" } });
+  assert.equal(reconcile(local, remote, "Tema A").runId, "topic-bound-remote");
+  const unidentified = make({ runId: "unidentified-remote", context: {} });
+  assert.equal(reconcile(null, unidentified, "Tema A"), unidentified,
+    "No-local bootstrap remains possible for legacy callers; the caller must validate remote topic before applying it.");
+}
+
+console.log("Checkpoint reconciliation contract: 10 scenarios passed.");
