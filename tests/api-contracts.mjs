@@ -56,7 +56,7 @@ assert.match(frontendSource, /window\.JAIVisualAudit\.auditRenderedShot\(\{shot,
 assert.match(directScenesSource, /REGLA DE RIG CONDICIONAL/, "A complete human character must receive explicit articulated rig metadata.");
 assert.match(directScenesSource, /character_id estable y part_id exacto/, "Gemini instructions must align with strict character anatomy validation.");
 assert.match(directScenesSource, /no dibujes personajes humanos parciales/, "The director must omit a human rather than deliver an incomplete character rig.");
-assert.match(directScenesSource, /resuelve la acción con ingredientes, utensilios y entorno/, "Object-led scenes must remain available when a complete character cannot fit.");
+assert.match(directScenesSource, /resuelve la acción con los objetos y elementos funcionales del dominio/, "Object-led scenes must remain available when a complete character cannot fit, regardless of subject.");
 assert.match(directScenesSource, /COMPOSICIÓN Y OCLUSIÓN/, "Scene composition must adapt to the actual domain and protect only elements present in that scene.");
 assert.doesNotMatch(directScenesSource, /zona de trabajo .*y=780\.\.1120/, "The director must not force a kitchen-specific face/workspace coordinate template onto unrelated topics.");
 assert.match(directScenesSource, /head\.parent_part_id=torso/, "Gemini must assign the torso as the actual parent of the head.");
