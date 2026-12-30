@@ -415,11 +415,14 @@ async function restoreJaiRecovery(){
   if(snapshot?.data&&snapshot?.topic&&snapshot?.productionRun){
    /* Persist the selected local-first checkpoint, not just the in-memory copy,
       so a second reload cannot resurrect a stale remote version. */
+   window.__jaiRecoveryTrace=window.__jaiRecoveryTrace||[];
+   window.__jaiRecoveryTrace.push({event:"restore-local-reconcile-write",chosenRunId:snapshot.productionRun?.runId||null,chosenStage:snapshot.productionRun?.currentStage||null,chosenCompleted:[...(snapshot.productionRun?.completed||[])],topic:snapshot.topic});
    await new Promise((resolve,reject)=>{
     const tx=db.transaction(JAI_AUTOSAVE_STORE,"readwrite"),store=tx.objectStore(JAI_AUTOSAVE_STORE);
     store.put(snapshot,JAI_AUTOSAVE_KEY);
     store.put(snapshot.productionRun,"latest-production-run");
-    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("No se pudo guardar la reconciliación local/remota."));
+    tx.oncomplete=()=>{window.__jaiRecoveryTrace.push({event:"restore-local-reconcile-commit",chosenRunId:snapshot.productionRun?.runId||null,chosenStage:snapshot.productionRun?.currentStage||null,chosenCompleted:[...(snapshot.productionRun?.completed||[])]});resolve();};
+    tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("No se pudo guardar la reconciliación local/remota."));
    });
   }
   /* If this browser has no local snapshot, rebuild the project from the Worker.
