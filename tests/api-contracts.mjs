@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import generateHandler from "../api/generate.js";
 import narrateHandler from "../api/narrate.js";
 import inspectVisualHandler from "../api/inspect-visual.js";
-import directScenesHandler, { buildGeometryRepairTargets, isFineLineDetailLayer, isValidFineLineDetail, normalizeScientificFineLineLayer, isDetailedVectorPath, mergeGeometryRepairPaths, requestGeminiGeometryRepairWithGroqFallback } from "../api/direct-scenes.js";
+import directScenesHandler, { buildGeometryRepairTargets, isFineLineDetailLayer, isValidFineLineDetail, normalizeScientificFineLineLayer, normalizePrimaryObjectIllustrationDetail, isDetailedVectorPath, mergeGeometryRepairPaths, requestGeminiGeometryRepairWithGroqFallback } from "../api/direct-scenes.js";
 import { resolveLayerMotionChain, resolveMotionTransform, resolvePartParentsFromRigs } from "../jai-2d-motion-engine.js";
 import { resolveVisualStyleProfile } from "../api/visual-style-profiles.js";
 assert.equal(isFineLineDetailLayer({ id: "front_glow", description: "Resplandor sobre la membrana vascular", role: "detail" }), false, "Transient glow layers are effects, not open scientific strokes.");
@@ -22,6 +22,21 @@ assert.ok(validScientificStroke.stroke_width >= 1.5 && validScientificStroke.str
 const closedScientificPlaceholder = { ...validScientificStroke, path_d: "M 280 420 Q 315 475 350 530 Z", fill: "#285A32" };
 assert.equal(normalizeScientificFineLineLayer(closedScientificPlaceholder), false, "A closed placeholder must remain invalid and reach semantic geometry repair.");
 assert.match(closedScientificPlaceholder.path_d, /Z$/);
+const preservedXylem = {
+  id: "xylem_vessels",
+  description: "Vasos de xilema",
+  role: "detail",
+  path_d: "M 280 420 C 300 455 320 490 350 530",
+  fill: "none",
+  stroke: "#285A32",
+  stroke_width: 2.5
+};
+const preservedXylemPath = preservedXylem.path_d;
+const xylemRepair = normalizePrimaryObjectIllustrationDetail([{ layers: [preservedXylem] }]);
+assert.equal(xylemRepair.corrected, 0, "Open scientific vessel strokes must be excluded from closed semantic silhouette repair.");
+assert.equal(preservedXylem.path_d, preservedXylemPath, "Semantic repair must preserve the original open scientific path byte-for-byte.");
+assert.equal(preservedXylem.geometry_autocorrected, undefined);
+assert.equal(isValidFineLineDetail(preservedXylem), true, "The scientific open-stroke contract must remain valid after semantic normalization.");
 
 
 // Guard the worst-case provider + retry + repair path against Vercel's 60s function limit.
