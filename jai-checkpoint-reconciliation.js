@@ -5,14 +5,22 @@
   const topicOf = state => String(state?.context?.topic || "").trim();
 
   function completedPrefix(state) {
-    const completed = new Set(Array.isArray(state?.completed) ? state.completed : []);
+    const completed = Array.isArray(state?.completed) ? state.completed : [];
     const outputs = state?.outputs && typeof state.outputs === "object" ? state.outputs : {};
     let length = 0;
-    for (const stage of STAGES) {
-      if (!completed.has(stage) || !has(outputs, stage) || outputs[stage] === undefined) break;
+    for (let index = 0; index < STAGES.length; index++) {
+      const stage = STAGES[index];
+      /* Completion is an ordered, contiguous prefix. Do not normalize a
+         malformed list such as ["plan", "visuals"] into skipped work. */
+      if (completed[index] !== stage || !has(outputs, stage) || outputs[stage] == null) break;
       length++;
     }
     return length;
+  }
+
+  function attemptCount(state, stage) {
+    const value = Number(state?.attempts?.[stage]);
+    return Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
   }
 
   function reconcile(local, remote, expectedTopic = "") {
@@ -35,12 +43,15 @@
 
     const localPrefix = completedPrefix(local);
     const remotePrefix = completedPrefix(remote);
-    const nextStage = STAGES[Math.min(localPrefix, STAGES.length - 1)];
-    const localAttempts = Math.max(0, Number(local.attempts?.[nextStage]) || 0);
-    const remoteAttempts = Math.max(0, Number(remote.attempts?.[nextStage]) || 0);
-    /* Progress and explicit attempt counters are monotonic evidence; updatedAt is not. */
+    const nextStage = localPrefix < STAGES.length ? STAGES[localPrefix] : null;
+    const localAttempts = nextStage ? attemptCount(local, nextStage) : 0;
+    const remoteAttempts = nextStage ? attemptCount(remote, nextStage) : 0;
+    /* Attempt counters are evidence only for the same next stage. A stray
+       counter on another stage, or a retry after all stages completed, cannot
+       replace the local state. Wall-clock timestamps are never authoritative. */
+    const remoteAttemptWins = !!nextStage && remote.currentStage === nextStage && remoteAttempts > localAttempts;
     const remoteWins = remotePrefix > localPrefix ||
-      (remotePrefix === localPrefix && remoteAttempts > localAttempts);
+      (remotePrefix === localPrefix && remoteAttemptWins);
     const winner = remoteWins ? remote : local;
 
     const outputs = {};
@@ -53,14 +64,14 @@
       /* A local committed output is immutable during reconciliation. Remote can
          fill only stages that are genuinely ahead of the local durable prefix. */
       const source = localDone ? local : remote;
-      if (!has(source.outputs, stage) || source.outputs[stage] === undefined) break;
+      if (!has(source.outputs, stage) || source.outputs[stage] == null) break;
       completed.push(stage);
       outputs[stage] = source.outputs[stage];
     }
 
     const attempts = { ...(remote.attempts || {}), ...(local.attempts || {}) };
     for (const stage of STAGES) {
-      attempts[stage] = Math.max(0, Number(local.attempts?.[stage]) || 0, Number(remote.attempts?.[stage]) || 0);
+      attempts[stage] = Math.max(attemptCount(local, stage), attemptCount(remote, stage));
     }
     const result = { ...winner, completed, outputs, attempts };
     if (remote.remoteRender && (!local.remoteRender || remoteWins)) result.remoteRender = remote.remoteRender;
