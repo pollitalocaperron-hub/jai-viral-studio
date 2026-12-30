@@ -1011,7 +1011,10 @@ try {
     JSON.stringify({ checkpoint: beforeFirstReload.checkpoint, snapshotCheckpoint: beforeFirstReload.snapshotCheckpoint,
       trace: (await page.evaluate(() => window.__jaiRecoveryTrace || [])).slice(-24) }));
   assert.deepEqual(beforeFirstReload.checkpoint?.completed, ["plan"],
-    "The raw IndexedDB checkpoint must durably contain the completed plan before reload.");
+    "The raw IndexedDB checkpoint must durably contain the completed plan before reload: " +
+    JSON.stringify({ checkpoint: beforeFirstReload.checkpoint, snapshotCheckpoint: beforeFirstReload.snapshotCheckpoint,
+      reconciledPair: await page.evaluate(async () => { const pair = await readJaiRecoveryPair(); return { runId: pair?.checkpoint?.runId, completed: pair?.checkpoint?.completed, currentStage: pair?.checkpoint?.currentStage }; }),
+      trace: (await page.evaluate(() => window.__jaiRecoveryTrace || [])).slice(-36) }));
   assert.equal(beforeFirstReload.checkpoint?.currentStage, "director");
   assert.equal(beforeFirstReload.snapshotCheckpoint?.runId, beforeFirstReload.checkpoint.runId,
     "The project snapshot and standalone checkpoint must refer to the same run.");
