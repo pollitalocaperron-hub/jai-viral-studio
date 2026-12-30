@@ -2691,11 +2691,13 @@ async function getJaiProductionOrchestrator(){
       throw error;
      }
      const realSemanticApproval=visualAuditResults.length===visualAuditUnitCount()&&visualAuditResults.every(item=>item&&item.status==="pass"&&!item.simulated&&!item.local_preflight);
-     if(hadSimulatedInspection&&!realSemanticApproval){
-      // A quota fallback or another simulated result cannot erase the persisted simulated state.
-      // Only a fresh, complete semantic provider approval may replace it.
-      visualAuditResults=previousAudit;
+     if(!realSemanticApproval&&visualAuditResults.some(item=>item?.simulated||item?.local_preflight)){
+      /* A deterministic local preflight proves raster/geometry integrity, not
+         semantic correctness. It must never advance the production
+         orchestrator, even when there was no earlier simulated audit to restore. */
+      if(hadSimulatedInspection)visualAuditResults=previousAudit;
       renderVisualScenes();scheduleJaiAutosave();
+      throw Object.assign(new Error("La auditoría local o simulada no sustituye la aprobación semántica completa de Gemini Vision; la producción permanece bloqueada en inspección."),{code:"SIMULATED_INSPECTION"});
      }
     }
     const simulated=visualAuditResults.some(item=>item?.simulated);
