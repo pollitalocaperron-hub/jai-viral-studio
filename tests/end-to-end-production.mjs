@@ -442,6 +442,17 @@ try {
   await page.addInitScript(forceLocalAudit => {
     window.jaiForceLocalMp4AuditTest = forceLocalAudit;
   }, process.env.JAI_FORCE_LOCAL_VISUAL_AUDIT === "1");
+  await page.addInitScript(() => {
+    window.__jaiNetworkTrace = [];
+    const nativeFetch = window.fetch.bind(window);
+    window.fetch = (...args) => {
+      const url = String(args[0]?.url || args[0] || "");
+      if (url.includes("/api/productions/") && url.includes("/checkpoint")) {
+        window.__jaiNetworkTrace.push({ url, method: args[1]?.method || "GET", stack: new Error("checkpoint fetch").stack });
+      }
+      return nativeFetch(...args);
+    };
+  });
   const errors = [];
   const consoleErrors = [];
   page.on("pageerror", error => errors.push("pageerror: " + error.message));
@@ -1005,7 +1016,7 @@ try {
     };
   });
   const recoverySnapshot = recoveryPair?.snapshot;
-  if (!recoverySnapshot?.topic) console.error("RECOVERY_SNAPSHOT_DIAGNOSTIC", JSON.stringify({ recoverySnapshot, recoveryPair, trace: await page.evaluate(() => window.__jaiRecoveryTrace || []), currentTopic: await page.evaluate(() => window.currentTopic || null), topicInput: await page.locator("#topic").inputValue() }));
+  if (!recoverySnapshot?.topic) console.error("RECOVERY_SNAPSHOT_DIAGNOSTIC", JSON.stringify({ recoverySnapshot, recoveryPair, trace: await page.evaluate(() => window.__jaiRecoveryTrace || []), networkTrace: await page.evaluate(() => window.__jaiNetworkTrace || []), currentTopic: await page.evaluate(() => window.currentTopic || null), topicInput: await page.locator("#topic").inputValue() }));
   assert.ok(recoverySnapshot?.topic, "The first orchestration checkpoint must create a recoverable project snapshot even when the debounced autosave has not run");
   assert.ok(recoverySnapshot?.data?.story?.length > 0, "The initial recovery snapshot must retain the generated storyboard, not only the production state");
   assert.ok(recoverySnapshot?.plan, "The initial recovery snapshot must retain the generated production plan");
