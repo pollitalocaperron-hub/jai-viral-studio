@@ -65,6 +65,8 @@ assert.equal(isDetailedVectorPath(sparseProviderLeaf.path_d, "detail", "", spars
 const sparseLeafRepair = normalizePrimaryObjectIllustrationDetail([{ layers: [sparseProviderLeaf] }]);
 assert.equal(sparseLeafRepair.corrected, 1, "Semantic leaf details must be repaired even when the provider supplied enough empty subpaths.");
 assert.equal(sparseProviderLeaf.geometry_semantic_detail, true);
+assert.equal(sparseProviderLeaf.role, "detail", "Semantic repair must preserve the provider layer role.");
+assert.equal(sparseProviderLeaf.geometry_autocorrected, true);
 assert.equal(isDetailedVectorPath(sparseProviderLeaf.path_d, "detail", "", sparseProviderLeaf), true,
   "The repaired secondary leaf must satisfy the same detailed vector validator without changing its semantic role.");
 const unknownSimpleSubject = { id: "unknown_subject", description: "Unrecognized object", role: "subject", path_d: simplePrimarySubject };
