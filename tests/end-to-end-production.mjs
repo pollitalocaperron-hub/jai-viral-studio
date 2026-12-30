@@ -1014,7 +1014,8 @@ try {
   assert.equal(beforeFirstReload.checkpoint?.runId, firstLocalCommit.checkpoint.runId,
     "The pre-reload durable checkpoint must belong to the newly initialized orchestration run: " +
     JSON.stringify({ checkpoint: beforeFirstReload.checkpoint, snapshotCheckpoint: beforeFirstReload.snapshotCheckpoint,
-      trace: (await page.evaluate(() => window.__jaiRecoveryTrace || [])).slice(-24) }));
+      waitTrace: beforeFirstReload.waitTrace,
+      trace: (await page.evaluate(() => window.__jaiRecoveryTrace || [])).slice(-36) }));
   assert.deepEqual(beforeFirstReload.checkpoint?.completed, ["plan"],
     "The raw IndexedDB checkpoint must durably contain the completed plan before reload: " +
     JSON.stringify(await page.evaluate(async () => {
