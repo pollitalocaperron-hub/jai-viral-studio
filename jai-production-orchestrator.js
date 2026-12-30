@@ -43,7 +43,17 @@ export function createProductionOrchestrator({ stages, loadCheckpoint, saveCheck
     running = true;
     try {
       if (typeof window !== "undefined") { window.__jaiRecoveryTrace = window.__jaiRecoveryTrace || []; window.__jaiRecoveryTrace.push({ event: "orchestrator-core-enter", resume, contextTopic: context?.topic || "" }); }
-      let state = resume ? await loadCheckpoint() : null;
+      let state = null;
+      if (resume) {
+        if (typeof window !== "undefined") window.__jaiRecoveryTrace.push({ event: "orchestrator-load-checkpoint-call" });
+        try {
+          state = await loadCheckpoint();
+          if (typeof window !== "undefined") window.__jaiRecoveryTrace.push({ event: "orchestrator-load-checkpoint-resolved", hasState: !!state, runId: state?.runId || null });
+        } catch (error) {
+          if (typeof window !== "undefined") window.__jaiRecoveryTrace.push({ event: "orchestrator-load-checkpoint-error", name: error?.name || "", message: String(error?.message || error) });
+          throw error;
+        }
+      }
       if (typeof window !== "undefined") window.__jaiRecoveryTrace.push({ event: "orchestrator-core-loaded", hasState: !!state, status: state?.status || "", currentStage: state?.currentStage || null, completed: [...(state?.completed || [])], retryAtMs: state?.error?.retryAtMs || null, errorCode: state?.error?.code || "" });
       const topicChanged = state?.context?.topic && context?.topic && state.context.topic !== context.topic;
       const wasWaitingRetry = state?.status === "waiting_retry";
