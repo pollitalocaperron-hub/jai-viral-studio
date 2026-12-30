@@ -48,6 +48,7 @@ jobs:
           node --check --input-type=module < jai-remote-production-recovery.js
           node --check tests/remote-production-recovery.mjs
           node --check tests/autonomous-production-runner.mjs
+          node --check tests/two-domain-preview-production.mjs
           node --check tests/bootstrap-autonomous-production.mjs
           node --check tests/real-ai-preview.mjs
           node --check tests/worker-production-checkpoint.mjs
