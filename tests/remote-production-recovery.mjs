@@ -132,4 +132,23 @@ assert.deepEqual(await runnerRecovery.load(runnerTopic), runnerCheckpoint,
   "The autonomous runner must reuse its URL-safe callback credential and original production identity.");
 assert.deepEqual(JSON.parse(runnerStorageRecords.get("jai.remote-production.v1:" + runnerTopic)), runnerIdentity,
   "A valid URL-safe runner credential must not be silently replaced with a browser-generated identity.");
-console.log("Remote production recovery and chunked media contract: PASS");
+
+// A stalled Worker request must abort deterministically rather than hold an
+// orchestration checkpoint load/save promise forever.
+let timeoutSignal = null;
+const timeoutRecovery = createRemoteProductionRecovery({
+  baseUrl: "https://worker.example.workers.dev",
+  storage: runnerStorage, cryptoImpl: fakeCrypto, requestTimeoutMs: 1000,
+  fetchImpl: async (_url, init = {}) => {
+    timeoutSignal = init.signal;
+    return new Promise((_resolve, reject) => {
+      init.signal?.addEventListener("abort", () => reject(Object.assign(new Error("aborted"), { name: "AbortError" })), { once: true });
+    });
+  }
+});
+await assert.rejects(
+  () => timeoutRecovery.load(runnerTopic),
+  error => error?.name === "TimeoutError" && error?.code === "REMOTE_REQUEST_TIMEOUT"
+);
+assert.equal(timeoutSignal?.aborted, true, "A stalled remote request must receive an AbortSignal when its deadline expires.");
+console.log("Remote production recovery, bounded requests and chunked media contract: PASS");
