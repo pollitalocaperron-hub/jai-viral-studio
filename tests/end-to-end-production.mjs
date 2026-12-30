@@ -1012,10 +1012,21 @@ try {
       trace: (await page.evaluate(() => window.__jaiRecoveryTrace || [])).slice(-24) }));
   assert.deepEqual(beforeFirstReload.checkpoint?.completed, ["plan"],
     "The raw IndexedDB checkpoint must durably contain the completed plan before reload: " +
-    JSON.stringify({ checkpoint: beforeFirstReload.checkpoint, snapshotCheckpoint: beforeFirstReload.snapshotCheckpoint,
-      reconciledPair: await page.evaluate(async () => { const pair = await readJaiRecoveryPair(); return { runId: pair?.checkpoint?.runId, completed: pair?.checkpoint?.completed, currentStage: pair?.checkpoint?.currentStage }; }),
-      trace: (await page.evaluate(() => window.__jaiRecoveryTrace || [])).slice(-36) }));
-  assert.equal(beforeFirstReload.checkpoint?.currentStage, "director");
+    JSON.stringify(await page.evaluate(async () => {
+      const pair = await readJaiRecoveryPair();
+      const compact = value => value ? { runId: value.runId, currentStage: value.currentStage,
+        completed: value.completed, attempts: value.attempts, context: value.context } : null;
+      return {
+        rawCheckpoint: compact(await readJaiRecoveryRaw("latest-production-run")),
+        rawSnapshotCheckpoint: compact((await readJaiRecoveryRaw(JAI_AUTOSAVE_KEY))?.productionRun),
+        reconciledCheckpoint: compact(pair?.checkpoint),
+        memoryCheckpoint: compact(jaiProductionRunState),
+        trace: (window.__jaiRecoveryTrace || []).filter(event =>
+          ["checkpoint-save-enter", "checkpoint-reconcile", "checkpoint-save-commit",
+           "checkpoint-remote-reconcile", "autosave-choose", "autosave-commit",
+           "orchestrator-persist-done"].includes(event.event)).slice(-40)
+      };
+    })));  assert.equal(beforeFirstReload.checkpoint?.currentStage, "director");
   assert.equal(beforeFirstReload.snapshotCheckpoint?.runId, beforeFirstReload.checkpoint.runId,
     "The project snapshot and standalone checkpoint must refer to the same run.");
   assert.deepEqual(beforeFirstReload.snapshotCheckpoint?.completed, ["plan"],
