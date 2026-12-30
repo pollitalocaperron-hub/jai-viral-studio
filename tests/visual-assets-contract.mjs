@@ -101,7 +101,7 @@ assert.ok(direct.includes("path.match(/[CcQq]/g)"));
 assert.match(direct, /shot\.layers\.length !== 6/, "The director contract requires exactly six semantic vector layers");
 assert.match(direct, /shot\.animation_steps\.length > 3/, "The director contract must reject more than three animation steps");
 assert.match(direct, /entre 2 y 3 acciones de animación/);
-assert.match(direct, /Cada toma avanza el proceso con un estado o acción diferente/);
+assert.match(direct, /Cada toma avanza la explicación con un estado, relación o acción diferente/);
 assert.doesNotMatch(direct, /const characterBible\s*=\s*parsed\?\.character_bible/);
 
 const endpoint = readFileSync(new URL("../api/search-visual-assets.js", import.meta.url), "utf8");
