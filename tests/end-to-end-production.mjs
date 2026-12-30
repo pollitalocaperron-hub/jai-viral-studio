@@ -372,6 +372,8 @@ try {
   const firstRemoteCheckpointReadStarted = new Promise(resolve => { resolveFirstRemoteCheckpointRead = resolve; });
   let releaseFirstRemoteCheckpointRead;
   const firstRemoteCheckpointReadGate = new Promise(resolve => { releaseFirstRemoteCheckpointRead = resolve; });
+  let holdRemoteCheckpointWrites = false, releaseRemoteCheckpointWrites;
+  const remoteCheckpointWriteGate = new Promise(resolve => { releaseRemoteCheckpointWrites = resolve; });
   await page.route("https://jai-viral-studio-api-dev.cesarjulio21hdz.workers.dev/api/productions/**", async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -427,6 +429,10 @@ try {
     assert.equal(request.method(), "PUT");
     const payload = request.postDataJSON();
     assert.equal(payload.stages.length, 7);
+    /* Keep late in-flight writes from racing the deliberately stale remote
+       fixture during the reload read. They are released after recovery has
+       observed and reconciled the stale record. */
+    if (holdRemoteCheckpointWrites) await remoteCheckpointWriteGate;
     remoteCheckpointRecords.set(productionId, { id: productionId, checkpoint: payload.checkpoint, stages: payload.stages });
     remoteCheckpointWrites++;
     await route.fulfill({ status: 200, contentType: "application/json", headers: corsHeaders, body: JSON.stringify({ id: productionId, revision: remoteCheckpointWrites }) });
@@ -1112,10 +1118,13 @@ try {
     context: { topic: firstLocalCommit.snapshot.topic },
     updatedAt: "2040-12-30T10:00:00.000Z"
   };
+  holdRemoteCheckpointWrites = true;
   remoteCheckpointRecords.set(firstRemoteCheckpointProductionId, {
     id: firstRemoteCheckpointProductionId, checkpoint: staleRemoteBeforeReload,
     stages: ["plan", "director", "visuals", "inspection", "narration", "timeline", "render"].map(stage => ({ name: stage, status: "completed" }))
   });
+  assert.equal(remoteCheckpointRecords.get(firstRemoteCheckpointProductionId)?.checkpoint?.runId,
+    staleRemoteBeforeReload.runId, "The stale remote fixture must be installed before browser reload.");
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => (document.querySelector("#status")?.textContent || "").includes("J.A.I. recuperó tu último proyecto"), null, { timeout: 15000 });
   const restoredFirstCheckpoint = await page.evaluate(async () => {
@@ -1123,6 +1132,8 @@ try {
     return { snapshot: pair?.snapshot || null, checkpoint: pair?.checkpoint || null,
       trace: window.__jaiRecoveryTrace || [] };
   });
+  holdRemoteCheckpointWrites = false;
+  releaseRemoteCheckpointWrites();
   assert.equal(restoredFirstCheckpoint.checkpoint?.runId, beforeFirstReload.checkpoint.runId,
     "The first orchestration checkpoint must survive an actual browser reload.");
   assert.deepEqual(restoredFirstCheckpoint.checkpoint?.completed, beforeFirstReload.checkpoint.completed,
