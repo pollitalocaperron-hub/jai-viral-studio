@@ -403,13 +403,16 @@ try {
   };
   await page.evaluate(async (checkpoint) => {
     const snapshot = await readJaiRecovery("latest");
-    assertSnapshotForCheckpoint(snapshot);
+    if (!snapshot?.topic || !snapshot?.data?.story?.length || !snapshot?.plan) {
+      throw new Error("The separated-checkpoint fixture requires a complete recoverable project snapshot.");
+    }
     snapshot.productionRun = null;
     await writeJaiRecoveryKey("latest", snapshot);
     await writeJaiRecoveryKey("latest-production-run", checkpoint);
   }, separatedCheckpoint);
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => (document.querySelector("#status")?.textContent || "").includes("J.A.I. recuperó tu último proyecto"), null, { timeout: 15000 });
+  await page.waitForFunction(async (runId) => (await readJaiRecovery("latest"))?.productionRun?.runId === runId, separatedCheckpoint.runId, { timeout: 15000 });
   const firstReloadRecovery = await page.evaluate(async () => ({
     topic: currentTopic,
     state: jaiProductionRunState,
@@ -433,6 +436,7 @@ try {
   assert.equal(secondReloadRecovery.runId, separatedCheckpoint.runId, "The production run must survive a second full reload.");
   assert.deepEqual(secondReloadRecovery.completed, ["plan", "director"], "Completed stages must remain unchanged after the second reload.");
   assert.equal(secondReloadRecovery.durableRunId, separatedCheckpoint.runId, "The durable checkpoint must remain available after the second reload.");
+  assert.deepEqual(pageErrors, [], "Both checkpoint recovery reloads must complete without uncaught JavaScript exceptions.");
   // Exercise the real Save Project control, then reload and recover the saved project from its persisted list.
   await page.locator("#save").click();
   await page.waitForFunction(() => (document.querySelector("#status")?.textContent || "").includes("Proyecto completo guardado"));
