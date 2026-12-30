@@ -196,4 +196,54 @@ const make = (overrides = {}) => ({
   assert.equal(chosen.outputs.plan, "local-plan");
 }
 
-console.log("Checkpoint reconciliation contract: 14 scenarios passed.");
+// A local terminal failure must not be downgraded to the older remote
+// running state when both replicas have the same completed prefix and attempts.
+{
+  const localFailure = make({ status: "failed", currentStage: "inspection",
+    completed: ["plan", "director", "visuals"],
+    outputs: { plan: "p", director: "d", visuals: "v" },
+    attempts: { plan: 1, director: 1, visuals: 1, inspection: 1 },
+    error: { stage: "inspection", code: "SIMULATED_INSPECTION" } });
+  const staleRemoteRunning = make({ status: "running", currentStage: "inspection",
+    completed: ["plan", "director", "visuals"],
+    outputs: { plan: "p", director: "d", visuals: "v" },
+    attempts: { plan: 1, director: 1, visuals: 1, inspection: 1 } });
+  const chosen = reconcileLocalFirst(localFailure, staleRemoteRunning, "Tema A");
+  assert.equal(chosen.status, "failed");
+  assert.equal(chosen.error.code, "SIMULATED_INSPECTION");
+  assert.deepEqual(chosen.completed, ["plan", "director", "visuals"]);
+}
+
+// A remote terminal failure can recover over a stale local running copy with
+// equal progress, but only when it does not contradict a newer retry attempt.
+{
+  const localRunning = make({ status: "running", currentStage: "inspection",
+    completed: ["plan", "director", "visuals"],
+    outputs: { plan: "p", director: "d", visuals: "v" },
+    attempts: { plan: 1, director: 1, visuals: 1, inspection: 1 } });
+  const remoteFailure = make({ status: "failed", currentStage: "inspection",
+    completed: ["plan", "director", "visuals"],
+    outputs: { plan: "p", director: "d", visuals: "v" },
+    attempts: { plan: 1, director: 1, visuals: 1, inspection: 1 },
+    error: { stage: "inspection", code: "SIMULATED_INSPECTION" } });
+  assert.equal(reconcile(localRunning, remoteFailure, "Tema A").status, "failed");
+
+  const newerLocalRetry = { ...localRunning, attempts: { ...localRunning.attempts, inspection: 2 } };
+  const chosen = reconcile(newerLocalRetry, remoteFailure, "Tema A");
+  assert.equal(chosen.status, "running", "A strictly newer retry attempt outranks an older terminal checkpoint.");
+  assert.equal(chosen.attempts.inspection, 2);
+}
+
+// A completed run remains completed over a stale same-run retry state.
+{
+  const localComplete = make({ status: "completed", currentStage: null, completed: [...stages],
+    outputs: Object.fromEntries(stages.map(stage => [stage, "local-" + stage])) });
+  const remoteRetry = make({ status: "waiting_retry", currentStage: "render", completed: [...stages],
+    outputs: Object.fromEntries(stages.map(stage => [stage, "remote-" + stage])),
+    error: { stage: "render", code: "STALE_RETRY" } });
+  const chosen = reconcileLocalFirst(localComplete, remoteRetry, "Tema A");
+  assert.equal(chosen.status, "completed");
+  assert.equal(chosen.outputs.render, "local-render");
+}
+
+console.log("Checkpoint reconciliation contract: 17 scenarios passed.");
