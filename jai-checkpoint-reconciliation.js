@@ -23,6 +23,14 @@
     return Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
   }
 
+  function statusRank(state, completed) {
+    if (completed === STAGES.length && state?.status === "completed") return 4;
+    if (state?.status === "failed") return 3;
+    if (state?.status === "waiting_retry") return 2;
+    if (state?.status === "running") return 1;
+    return 0;
+  }
+
   function reconcile(local, remote, expectedTopic = "") {
     if (!local) {
       if (!remote) return null;
@@ -50,8 +58,16 @@
        counter on another stage, or a retry after all stages completed, cannot
        replace the local state. Wall-clock timestamps are never authoritative. */
     const remoteAttemptWins = !!nextStage && remote.currentStage === nextStage && remoteAttempts > localAttempts;
+    const localAttemptWins = !!nextStage && local.currentStage === nextStage && localAttempts > remoteAttempts;
+    const remoteStatusRank = statusRank(remote, remotePrefix);
+    const localStatusRank = statusRank(local, localPrefix);
+    /* At equal durable progress and retry count, a terminal result must beat
+       an older running copy. This preserves failed/completed transitions even
+       when both replicas have the same completed prefix and attempt number. */
+    const remoteTerminalWins = remoteStatusRank > localStatusRank;
     const remoteWins = remotePrefix > localPrefix ||
-      (remotePrefix === localPrefix && remoteAttemptWins);
+      (remotePrefix === localPrefix && remoteAttemptWins) ||
+      (remotePrefix === localPrefix && !localAttemptWins && remoteAttempts === localAttempts && remoteTerminalWins);
     const winner = remoteWins ? remote : local;
 
     const outputs = {};
