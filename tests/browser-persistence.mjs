@@ -106,6 +106,26 @@ try {
     caption: "Hola",
     deleted: true
   });
+  const firstCheckpoint = await page.evaluate(async () => {
+    const checkpoint = {
+      version: 1, runId: "first-checkpoint-browser-regression", currentStage: "plan",
+      completed: [], outputs: {}, status: "running", updatedAt: new Date().toISOString(),
+      context: { topic: "Primer checkpoint" }
+    };
+    await writeJaiRecoveryKey("latest-production-run", checkpoint);
+    const pair = await readJaiRecoveryPair();
+    return {
+      snapshot: pair.snapshot,
+      runId: pair.checkpoint?.runId,
+      stage: pair.checkpoint?.currentStage,
+      completed: pair.checkpoint?.completed
+    };
+  });
+  assert.equal(firstCheckpoint.snapshot, null, "A first-stage checkpoint must be discoverable even before a full project snapshot exists.");
+  assert.equal(firstCheckpoint.runId, "first-checkpoint-browser-regression");
+  assert.equal(firstCheckpoint.stage, "plan");
+  assert.deepEqual(firstCheckpoint.completed, []);
+
   const sceneTimes = ["00:00 - 00:09", "00:09 - 00:18", "00:18 - 00:27", "00:27 - 00:36"];
   const beatTimes = Array.from({ length: 12 }, (_, index) => {
     const start = index * 3;
