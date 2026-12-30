@@ -1185,8 +1185,12 @@ try {
   assert.equal(counters.narrate, providerCallsBeforeOrchestration.narrate, "Already generated narration must not be requested again by orchestration");
   assert.equal(counters.generate, providerCallsBeforeOrchestration.generate, "A completed editorial plan must not be generated again");
   assert.equal(counters.directScenes, providerCallsBeforeOrchestration.directScenes, "A completed direction plan must not be requested again");
-  assert.equal(counters.inspect, providerCallsBeforeOrchestration.inspect + Math.ceil((realScenePlan ? realScenePlan.shots.length : 8) / 4), "Orchestration must inspect every directed shot in bounded batches; simulated results remain blocked and are never auto-approved");
-  assert.equal(counters.inspectedImages, providerCallsBeforeOrchestration.inspectedImages + (realScenePlan ? realScenePlan.shots.length : 8));
+  const orchestrationShotCount = realScenePlan ? realScenePlan.shots.length : 8;
+  const firstInspectionBatchSize = Math.min(4, orchestrationShotCount);
+  assert.equal(counters.inspect, providerCallsBeforeOrchestration.inspect + 1,
+    "A simulated result in the first bounded batch must short-circuit later provider batches and remain blocked.");
+  assert.equal(counters.inspectedImages, providerCallsBeforeOrchestration.inspectedImages + firstInspectionBatchSize,
+    "Only the first bounded batch may reach the provider before simulated output blocks the inspection stage.");
 
   const remoteRenderManifest = await page.evaluate(async () => {
     const saved = await readJaiRecovery("latest-render");
