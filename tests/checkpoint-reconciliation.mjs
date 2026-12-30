@@ -141,8 +141,8 @@ const make = (overrides = {}) => ({
   const remote = make({ runId: "topic-bound-remote", context: { topic: "Tema A" } });
   assert.equal(reconcile(local, remote, "Tema A").runId, "topic-bound-remote");
   const unidentified = make({ runId: "unidentified-remote", context: {} });
-  assert.equal(reconcile(null, unidentified, "Tema A"), unidentified,
-    "No-local bootstrap remains possible for legacy callers; the caller must validate remote topic before applying it.");
+  assert.equal(reconcile(null, unidentified, "Tema A"), null,
+    "A remote bootstrap without the requested project identity must be rejected.");
 }
 
 console.log("Checkpoint reconciliation contract: 10 scenarios passed.");
