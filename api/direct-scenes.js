@@ -456,15 +456,15 @@ function isFunctionalToolLayer(layer) {
     /\b(knife|spatula|skillet|pan|pot|shaker|utensil|herramienta|utensilio)\b/.test(description);
 }
 export function isFineLineDetailLayer(layer) {
-  if (String(layer?.role || "").trim().toLowerCase().replace(/[\\s-]+/g, "_") !== "detail") return false;
+  if (String(layer?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_") !== "detail") return false;
   const rawId = String(layer?.id || "").toLowerCase().replace(/[_-]+/g, " ").trim();
   const identity = [layer?.id, layer?.description].map(value => String(value || ""))
-    .join(" ").toLowerCase().replace(/[_-]+/g, " ").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "");
+    .join(" ").toLowerCase().replace(/[_-]+/g, " ").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   // A complete leaf/root/chloroplast is an object silhouette, not a fine-line
   // detail merely because its description mentions veins or vascular structure.
   if (/^(?:(?:main|primary|principal) )?(?:leaf|foliage|hoja|hojas|root|roots|stem|tallo|chloroplast|cloroplasto)$/.test(rawId)) return false;
-  if (/\\b(particle|spark|steam|smoke|droplet|splash|bubble|bubbles|oxygen bubble|gas bubble|air bubble|flame|glow|vapor|vapour|dust|ember|beam|photon|ray|sunlight|luminous|pulse|flash|flare)\\b/.test(identity)) return false;
-  return /\\b(vein|veins|vascular|vessel|vessels|xylem|stoma|stomata|pore|pores|cell.?grid|cell.?wall|membrane|capillary|filament|fiber|fibre|nerve|nervure|nervio|nervadura|estoma|poro|membrana|vaso conductor|vasos conductores)\\b/.test(identity);
+  if (/\b(particle|spark|steam|smoke|droplet|splash|bubble|bubbles|oxygen bubble|gas bubble|air bubble|flame|glow|vapor|vapour|dust|ember|beam|photon|ray|sunlight|luminous|pulse|flash|flare)\b/.test(identity)) return false;
+  return /\b(vein|veins|vascular|vessel|vessels|xylem|stoma|stomata|pore|pores|cell.?grid|cell.?wall|membrane|capillary|filament|fiber|fibre|nerve|nervure|nervio|nervadura|estoma|poro|membrana|vaso conductor|vasos conductores)\b/.test(identity);
 }
 export function isValidFineLineDetail(layer) {
   const path = String(layer?.path_d || "").trim();
