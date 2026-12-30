@@ -1,0 +1,56 @@
+name: J.A.I. two-domain audiovisual validation (Vercel Preview only)
+
+on:
+  push:
+    branches: [jai/build-production-checkpoint-recovery]
+    paths:
+      - ".jai-runner-queue/two-domain-production.json"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jai-two-domain-preview-production
+  cancel-in-progress: false
+
+jobs:
+  render-and-verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Validate the explicit two-production request
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const request=JSON.parse(fs.readFileSync(".jai-runner-queue/two-domain-production.json","utf8"));
+          if(request.suite!=="two-domain-production-v1") throw new Error("Unexpected production suite.");
+          NODE
+      - name: Install Chromium, H.264 Chrome and FFprobe
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          sudo install -d -m 0755 /etc/apt/keyrings
+          curl -fsSL https://dl.google.com/linux/linux_signing_key.pub | sudo gpg --dearmor --yes -o /etc/apt/keyrings/google-chrome.gpg
+          echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main" | sudo tee /etc/apt/sources.list.d/google-chrome.list
+          sudo apt-get update
+          sudo apt-get install -y google-chrome-stable
+          npm install --no-save --no-package-lock ffprobe-static
+      - name: Render both topics in the deployed Vercel Preview using real J.A.I. APIs
+        env:
+          JAI_PREVIEW_URL: https://jai-viral-studio-git-jai-build-production-check-744557-jai-cc19.vercel.app
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: node tests/two-domain-preview-production.mjs
+      - name: Preserve MP4 files, screenshots and diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jai-two-domain-audiovisual-evidence
+          path: artifacts/two-domain-production/
+          if-no-files-found: error
+          retention-days: 14
