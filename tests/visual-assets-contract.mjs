@@ -9,7 +9,7 @@ assert.deepEqual(getVisualStyleProfileIds(), ["cinematic-cartoon-story"]);
 assert.match(locked.prompt, /premium, topic-specific animated film/i);
 assert.match(locked.prompt, /never force a human protagonist/i);
 assert.match(locked.prompt, /complete audiovisual scene, never a slide deck/i);
-assert.match(locked.prompt, /abstract geometric placeholders/i);
+assert.match(locked.prompt, /generic geometric placeholders/i);
 assert.match(locked.prompt, /use people only when a human action or experience is being taught/i);
 assert.match(locked.prompt, /abstract geometric placeholders/i);
 
