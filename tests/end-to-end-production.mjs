@@ -1001,27 +1001,61 @@ try {
       pair.checkpoint.completed?.includes("plan") &&
       pair.checkpoint.currentStage === "director";
   }, firstLocalCommit.checkpoint.runId, { timeout: 20000 });
-  const beforeFirstReload = await page.evaluate(async () => (await readJaiRecoveryPair())?.checkpoint || null);
-  assert.equal(beforeFirstReload?.runId, firstLocalCommit.checkpoint.runId, "The pre-reload checkpoint must belong to the newly initialized orchestration run.");
+  const beforeFirstReload = await page.evaluate(async () => {
+    const snapshot = await readJaiRecoveryRaw(JAI_AUTOSAVE_KEY);
+    const checkpoint = await readJaiRecoveryRaw("latest-production-run");
+    return { snapshotCheckpoint: snapshot?.productionRun || null, checkpoint };
+  });
+  assert.equal(beforeFirstReload.checkpoint?.runId, firstLocalCommit.checkpoint.runId,
+    "The pre-reload durable checkpoint must belong to the newly initialized orchestration run: " +
+    JSON.stringify({ checkpoint: beforeFirstReload.checkpoint, snapshotCheckpoint: beforeFirstReload.snapshotCheckpoint,
+      trace: (await page.evaluate(() => window.__jaiRecoveryTrace || [])).slice(-24) }));
+  assert.deepEqual(beforeFirstReload.checkpoint?.completed, ["plan"],
+    "The raw IndexedDB checkpoint must durably contain the completed plan before reload.");
+  assert.equal(beforeFirstReload.checkpoint?.currentStage, "director");
+  assert.equal(beforeFirstReload.snapshotCheckpoint?.runId, beforeFirstReload.checkpoint.runId,
+    "The project snapshot and standalone checkpoint must refer to the same run.");
+  assert.deepEqual(beforeFirstReload.snapshotCheckpoint?.completed, ["plan"],
+    "The project snapshot must not lag behind its standalone checkpoint.");
+  /* Reintroduce an older, fully-completed remote run after the local commit.
+     Startup recovery must reject it and preserve the current local run. */
+  const staleRemoteBeforeReload = {
+    version: 1, runId: "stale-remote-run-reload-regression", status: "completed", currentStage: null,
+    completed: ["plan", "director", "visuals", "inspection", "narration", "timeline", "render"],
+    outputs: Object.fromEntries(["plan", "director", "visuals", "inspection", "narration", "timeline", "render"].map(stage => [stage, "stale-reload-" + stage])),
+    attempts: {}, error: null,
+    context: { topic: firstLocalCommit.snapshot.topic },
+    updatedAt: "2040-12-30T10:00:00.000Z"
+  };
+  remoteCheckpointRecords.set(firstRemoteCheckpointProductionId, {
+    id: firstRemoteCheckpointProductionId, checkpoint: staleRemoteBeforeReload,
+    stages: ["plan", "director", "visuals", "inspection", "narration", "timeline", "render"].map(stage => ({ name: stage, status: "completed" }))
+  });
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => (document.querySelector("#status")?.textContent || "").includes("J.A.I. recuperó tu último proyecto"), null, { timeout: 15000 });
   const restoredFirstCheckpoint = await page.evaluate(async () => {
     const pair = await readJaiRecoveryPair();
-    return { snapshot: pair?.snapshot || null, checkpoint: pair?.checkpoint || null };
+    return { snapshot: pair?.snapshot || null, checkpoint: pair?.checkpoint || null,
+      trace: window.__jaiRecoveryTrace || [] };
   });
-  assert.equal(restoredFirstCheckpoint.checkpoint?.runId, beforeFirstReload.runId, "The first orchestration checkpoint must survive an actual browser reload.");
-  assert.deepEqual(
-    restoredFirstCheckpoint.checkpoint?.completed,
-    ["plan"],
-    "The recovered checkpoint must retain the stage completed before reload. " +
-      JSON.stringify({
-        beforeFirstReload,
-        restored: restoredFirstCheckpoint.checkpoint,
-        trace: await page.evaluate(() => window.__jaiRecoveryTrace || []),
-        networkTrace: await page.evaluate(() => window.__jaiNetworkTrace || []),
-        remoteRecords: [...remoteCheckpointRecords.values()]
-      })
-  );
+  assert.equal(restoredFirstCheckpoint.checkpoint?.runId, beforeFirstReload.checkpoint.runId,
+    "The first orchestration checkpoint must survive an actual browser reload.");
+  assert.deepEqual(restoredFirstCheckpoint.checkpoint?.completed, ["plan"],
+    "Startup recovery must reject a stale remote run without losing the locally completed plan: " +
+    JSON.stringify({
+      before: { runId: beforeFirstReload.checkpoint?.runId, completed: beforeFirstReload.checkpoint?.completed,
+        snapshotRunId: beforeFirstReload.snapshotCheckpoint?.runId, snapshotCompleted: beforeFirstReload.snapshotCheckpoint?.completed },
+      restored: { runId: restoredFirstCheckpoint.checkpoint?.runId, completed: restoredFirstCheckpoint.checkpoint?.completed },
+      reconciliation: restoredFirstCheckpoint.trace.filter(event => event.event === "restore-remote-checkpoint-reconcile"),
+      recentTrace: restoredFirstCheckpoint.trace.slice(-30)
+    }));
+  const startupReconciliation = restoredFirstCheckpoint.trace.find(event => event.event === "restore-remote-checkpoint-reconcile");
+  assert.equal(startupReconciliation?.remoteRunId, "stale-remote-run-reload-regression",
+    "The reload test must actually reconcile against a stale remote checkpoint.");
+  assert.equal(startupReconciliation?.chosenRunId, beforeFirstReload.checkpoint.runId,
+    "Startup reconciliation must preserve the local run identifier.");
+  assert.equal(startupReconciliation?.remoteRejected, true,
+    "Startup reconciliation must explicitly reject a remote checkpoint from another run.");
   assert.ok(restoredFirstCheckpoint.snapshot?.data?.story?.length > 0, "The recovered snapshot must retain the storyboard.");
   await page.locator("#runProduction").click();
   try {
