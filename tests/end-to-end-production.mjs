@@ -1001,9 +1001,12 @@ try {
     const compact = value => value ? { runId: value.runId, currentStage: value.currentStage, completed: value.completed } : null;
     const matches = value => value?.runId === expectedRunId &&
       value.completed?.includes("plan") && value.currentStage === "director";
-    window.__jaiCheckpointWaitTrace = { checkpoint: compact(checkpoint), snapshot: compact(snapshot?.productionRun),
-      matched: matches(checkpoint) && matches(snapshot?.productionRun) };
-    return window.__jaiCheckpointWaitTrace.matched;
+    const matched = matches(checkpoint) && matches(snapshot?.productionRun);
+    window.__jaiCheckpointWaitTrace = window.__jaiCheckpointWaitTrace || [];
+    window.__jaiCheckpointWaitTrace.push({ expectedRunId, checkpoint: compact(checkpoint),
+      snapshot: compact(snapshot?.productionRun), matched });
+    if (window.__jaiCheckpointWaitTrace.length > 24) window.__jaiCheckpointWaitTrace.shift();
+    return matched;
   }, firstLocalCommit.checkpoint.runId, { timeout: 20000 });
   const beforeFirstReload = await page.evaluate(async () => {
     const snapshot = await readJaiRecoveryRaw(JAI_AUTOSAVE_KEY);
@@ -1025,6 +1028,7 @@ try {
       return {
         rawCheckpoint: compact(await readJaiRecoveryRaw("latest-production-run")),
         rawSnapshotCheckpoint: compact((await readJaiRecoveryRaw(JAI_AUTOSAVE_KEY))?.productionRun),
+        waitTrace: window.__jaiCheckpointWaitTrace || [],
         reconciledCheckpoint: compact(pair?.checkpoint),
         memoryCheckpoint: compact(jaiProductionRunState),
         trace: (window.__jaiRecoveryTrace || []).filter(event =>
