@@ -1,0 +1,144 @@
+{
+  "version": 1,
+  "purpose": "Regression fixtures for real-provider topic-adaptive scene direction; these are editorial test inputs, not generated or approved videos.",
+  "scenarios": [
+    {
+      "id": "whatsapp-install-senior",
+      "topic": "Cómo instalar WhatsApp paso a paso para una persona mayor",
+      "audience": "Persona adulta mayor sin experiencia instalando aplicaciones",
+      "platform_policy": "No asumir Android ni iPhone. Usar la tienda oficial del dispositivo y separar las variantes cuando cambie la interfaz. Los nombres exactos de botones deben verificarse contra la plataforma y versión antes de publicar.",
+      "narration": "Primero identifica si tu teléfono es Android o iPhone. Abre la tienda oficial de aplicaciones y busca WhatsApp Messenger. Comprueba que el desarrollador sea WhatsApp LLC y selecciona instalar u obtener, según tu teléfono. Cuando termine, abre la aplicación y sigue la verificación de tu número con el código que recibas. Nunca compartas ese código con otra persona. Al terminar, comprueba que puedes ver la pantalla principal y enviar un mensaje de prueba a alguien de confianza.",
+      "scenes": [
+        {
+          "time": "00:00–00:09",
+          "objective": "Identificar la tienda oficial del dispositivo",
+          "teaching_point": "Android y iPhone usan tiendas oficiales distintas",
+          "visual_subject": "Teléfono real con pantalla de inicio y dos rutas de plataforma claramente diferenciadas",
+          "visual_state": "El usuario todavía no ha abierto la tienda",
+          "visual_action": "La mano toca el icono de la tienda oficial correspondiente al dispositivo",
+          "continuity_anchor": "Mismo teléfono, tamaño de texto grande, controles legibles y un solo objetivo resaltado"
+        },
+        {
+          "time": "00:09–00:18",
+          "objective": "Buscar y reconocer la aplicación correcta",
+          "teaching_point": "Verificar nombre e identidad del desarrollador",
+          "visual_subject": "Pantalla de tienda con búsqueda WhatsApp Messenger y ficha de aplicación verificable",
+          "visual_state": "La búsqueda muestra resultados y la ficha correcta",
+          "visual_action": "El dedo selecciona la ficha correcta después de comprobar nombre y desarrollador",
+          "continuity_anchor": "Mantener la misma plataforma y jerarquía visual; no inventar etiquetas ni logotipos"
+        },
+        {
+          "time": "00:18–00:27",
+          "objective": "Instalar y abrir la aplicación",
+          "teaching_point": "Esperar a que finalice la instalación antes de abrir",
+          "visual_subject": "Ficha de aplicación y progreso de instalación en el teléfono",
+          "visual_state": "La aplicación pasa de no instalada a instalada",
+          "visual_action": "El usuario inicia la instalación, espera el resultado y abre la aplicación",
+          "continuity_anchor": "La pantalla cambia como consecuencia directa de cada toque; no saltar estados"
+        },
+        {
+          "time": "00:27–00:36",
+          "objective": "Completar la verificación con seguridad",
+          "teaching_point": "El código de verificación es privado",
+          "visual_subject": "Pantalla de verificación con campo de código y aviso visual de privacidad",
+          "visual_state": "La aplicación espera la verificación del número",
+          "visual_action": "El usuario introduce el código recibido sin mostrarlo a terceros y llega a la pantalla principal",
+          "continuity_anchor": "No mostrar números reales ni códigos; conservar interfaz y legibilidad"
+        }
+      ],
+      "visual_requirements": [
+        "phone",
+        "official_app_store_ui",
+        "search_field",
+        "verified_app_listing",
+        "install_state",
+        "open_app_state",
+        "verification_screen",
+        "privacy_warning"
+      ],
+      "motion_requirements": [
+        "tap exact control",
+        "show resulting screen state",
+        "wait for install completion",
+        "show verification result"
+      ],
+      "forbidden": [
+        "fake interface labels",
+        "unverified publisher claims",
+        "real phone numbers or verification codes",
+        "tiny unreadable text",
+        "patronizing depiction of older adults"
+      ]
+    },
+    {
+      "id": "microwave-vegetable-food-safety",
+      "topic": "Qué ocurre si excedemos el tiempo de microondas al calentar un vegetal y cómo distinguirlo de una contaminación",
+      "audience": "Público general",
+      "scientific_guardrail": "El exceso de tiempo de microondas no contamina automáticamente un vegetal. Separar cambios de calidad por sobrecalentamiento de peligros microbiológicos por contaminación, calentamiento desigual y almacenamiento.",
+      "narration": "Si dejas un vegetal demasiado tiempo en el microondas, puede perder humedad y quedar blando, seco o con cambios de textura. Eso es un deterioro de calidad, no una contaminación automática. Los riesgos microbiológicos dependen de cómo se manipuló y almacenó el alimento, de la contaminación cruzada y de si el calentamiento fue uniforme. El microondas puede dejar zonas frías si la comida se calienta de forma desigual. Usa recipientes adecuados, distribuye y remueve el alimento cuando corresponda, deja reposar y refrigera pronto las sobras.",
+      "scenes": [
+        {
+          "time": "00:00–00:09",
+          "objective": "Distinguir el exceso de calentamiento del concepto de contaminación",
+          "teaching_point": "Más tiempo puede cambiar calidad, pero no crea contaminación por sí solo",
+          "visual_subject": "Vegetal reconocible dentro de un recipiente apto para microondas junto al temporizador",
+          "visual_state": "Vegetal fresco antes del calentamiento",
+          "visual_action": "El temporizador avanza y el vegetal pasa a un estado sobrecalentado con pérdida visible de humedad",
+          "continuity_anchor": "Mismo vegetal y recipiente; representar solo cambios de textura y humedad"
+        },
+        {
+          "time": "00:09–00:18",
+          "objective": "Mostrar cambios de calidad por sobrecalentamiento",
+          "teaching_point": "La pérdida de humedad afecta textura y apariencia",
+          "visual_subject": "Comparación del mismo vegetal antes y después del calentamiento excesivo",
+          "visual_state": "Una mitad conserva textura y la otra aparece blanda o reseca",
+          "visual_action": "Un acercamiento de cámara revela la superficie y la pérdida de turgencia sin introducir microbios",
+          "continuity_anchor": "No usar bacterias, manchas de moho ni símbolos de infección para representar simple sobrecocción"
+        },
+        {
+          "time": "00:18–00:27",
+          "objective": "Explicar vías reales de contaminación y calentamiento desigual",
+          "teaching_point": "Manipulación, contaminación cruzada y puntos fríos son riesgos distintos",
+          "visual_subject": "Manos, tabla, utensilio y recipiente con zonas de temperatura desigual señaladas de forma didáctica",
+          "visual_state": "Se muestran rutas separadas de contaminación por contacto y áreas frías del alimento",
+          "visual_action": "Un utensilio contaminado transfiere microorganismos entre superficies mientras un mapa térmico revela una zona fría",
+          "continuity_anchor": "Diferenciar visualmente transferencia por contacto y calentamiento desigual; no afirmar que el microondas genera microorganismos"
+        },
+        {
+          "time": "00:27–00:36",
+          "objective": "Cerrar con prácticas de manipulación y almacenamiento",
+          "teaching_point": "Calentar uniformemente, manipular con higiene y refrigerar pronto",
+          "visual_subject": "Recipiente de vegetal, utensilio limpio, acción de remover y refrigerador",
+          "visual_state": "El alimento se manipula de forma higiénica y se guarda correctamente",
+          "visual_action": "La persona remueve el alimento para uniformar el calentamiento, deja reposar y guarda las sobras en refrigeración",
+          "continuity_anchor": "Mantener el mismo vegetal y recipiente; acciones claras y secuencia de seguridad coherente"
+        }
+      ],
+      "visual_requirements": [
+        "vegetable",
+        "microwave_safe_container",
+        "timer",
+        "moisture_texture_comparison",
+        "clean_hands",
+        "utensil_cross_contamination_path",
+        "uneven_heat_map",
+        "refrigerator"
+      ],
+      "motion_requirements": [
+        "timer progresses",
+        "vegetable texture changes",
+        "camera close-up reveals moisture loss",
+        "microorganism transfer follows contact only",
+        "heat map reveals cold spot",
+        "food is stirred and stored"
+      ],
+      "forbidden": [
+        "claim that excess microwave time automatically contaminates food",
+        "claim that microwaves spontaneously create microbes",
+        "equate overcooking with spoilage or microbial contamination",
+        "invent universal safe heating times",
+        "show pathogens as decoration without a causal route"
+      ]
+    }
+  ]
+}
