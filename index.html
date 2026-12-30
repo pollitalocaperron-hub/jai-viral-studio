@@ -2821,7 +2821,9 @@ async function getJaiProductionOrchestrator(){
      const topic=String(state.context?.topic||freshSnapshot?.topic||currentTopic||"").trim();
      /* Local IndexedDB is already committed above. Only now may a remote
         request delay or fail; local recovery remains authoritative and usable. */
+     window.__jaiRecoveryTrace.push({event:"checkpoint-remote-load-start",runId:state.runId||null,stage:state.currentStage||null,topic});
      const priorRemote=await remoteClient.load(topic);
+     window.__jaiRecoveryTrace.push({event:"checkpoint-remote-load-done",runId:priorRemote?.runId||null,stage:priorRemote?.currentStage||null,completed:[...(priorRemote?.completed||[])],found:!!priorRemote});
      if(priorRemote?.context?.topic===topic){
       /* Explicit local-first order is essential: a previous remote run ID must never replace this browser's active durable run. */
       canonicalState=window.JAIRecoveryReconciliation.reconcileLocalFirst(canonicalState,priorRemote,topic);
