@@ -34,4 +34,5 @@ assert.match(food.scenes[2].visual_action, /utensilio contaminado transfiere mic
 assert.match(food.scenes[2].visual_action, /mapa térmico revela una zona fría/i);
 assert.match(food.scenes[1].continuity_anchor, /No usar bacterias/i);
 
+// Safe regression fixture; no provider, deployment or paid service is invoked.
 console.log("Domain scenario fixtures: WhatsApp novice tutorial and microwave vegetable food-safety causality: PASS");
