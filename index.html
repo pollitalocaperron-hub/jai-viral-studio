@@ -2649,7 +2649,11 @@ async function getJaiProductionOrchestrator(){
  jaiProductionOrchestrator=module.createProductionOrchestrator({
   stages:[
    {name:"plan",run:async()=>{
-    const requestedTopic=$("topic").value.trim();
+    /* runJaiProduction already falls back to currentTopic when the editable
+       field is blank. Keep the stage handler on that same canonical identity;
+       otherwise resume needlessly regenerates a valid plan and can stall
+       before the first completed-stage checkpoint is committed. */
+    const requestedTopic=$("topic").value.trim()||currentTopic;
     if(!currentPlanData||!currentScenes.length||currentTopic!==requestedTopic){jaiLastStageError=null;await makePlan(true);}
     if(!currentPlanData||!currentScenes.length||currentTopic!==requestedTopic||currentPlanData.clarification_required)throw Object.assign(new Error(currentPlanData?.clarification_question||$("status").textContent||"El plan editorial no quedó listo para el tema solicitado."),jaiLastStageError||{});
     return {ok:true,output:{topic:currentTopic,sceneCount:currentScenes.length}};
