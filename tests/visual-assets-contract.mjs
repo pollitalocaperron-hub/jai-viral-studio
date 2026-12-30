@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolveVisualStyleProfile, getVisualStyleProfileIds } from "../api/visual-style-profiles.js";
 
+// Assertions describe the domain-adaptive visual contract, not the retired fixed kitchen layout.
 const locked = resolveVisualStyleProfile("paper-craft-explainer", "un tema cualquiera", "texto");
 assert.equal(locked.id, "cinematic-cartoon-story");
 assert.deepEqual(getVisualStyleProfileIds(), ["cinematic-cartoon-story"]);
