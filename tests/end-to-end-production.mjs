@@ -953,7 +953,7 @@ try {
       };
     });
     assert.ok(firstLocalCommit.localCommitObserved, "The first local checkpoint transaction must commit before the remote read is allowed to finish.");
-    for (const event of ["orchestrator-load-checkpoint-call", "checkpoint-load-local-start", "checkpoint-load-local-done", "orchestrator-core-loaded", "orchestrator-core-first-persist", "orchestrator-persist-start", "checkpoint-save-enter", "checkpoint-save-commit", "orchestrator-persist-done"]) {
+    for (const event of ["orchestrator-load-checkpoint-call", "checkpoint-load-local-start", "checkpoint-load-local-done", "orchestrator-load-checkpoint-resolved", "orchestrator-core-loaded", "orchestrator-core-first-persist", "orchestrator-persist-start", "checkpoint-save-enter", "checkpoint-save-commit"]) {
       assert.ok(firstLocalCommit.trace.some(item => item.event === event), "The initial checkpoint lifecycle must reach " + event + ": " + JSON.stringify(firstLocalCommit.trace));
     }
     assert.ok(firstLocalCommit.snapshot?.topic, "The initial local write must include a recoverable project identity.");
@@ -967,6 +967,7 @@ try {
     releaseFirstRemoteCheckpointRead();
     holdFirstRemoteCheckpointRead = false;
   }
+  await page.waitForFunction(() => (window.__jaiRecoveryTrace || []).some(event => event.event === "orchestrator-persist-done"), null, { timeout: 15000 });
   /* Let the first stage commit, then reload at a real durable boundary. The
      next browser session must restore that checkpoint and resume without
      rerunning the completed plan stage. */
