@@ -2799,7 +2799,8 @@ async function getJaiProductionOrchestrator(){
         request delay or fail; local recovery remains authoritative and usable. */
      const priorRemote=await remoteClient.load(topic);
      if(priorRemote?.context?.topic===topic){
-      canonicalState=chooseJaiRecoveryCheckpoint(canonicalState,priorRemote,topic);
+      /* Explicit local-first order is essential: a previous remote run ID must never replace this browser's active durable run. */
+      canonicalState=window.JAIRecoveryReconciliation.reconcileLocalFirst(canonicalState,priorRemote,topic);
      }
      window.__jaiRecoveryTrace.push({event:"checkpoint-remote-reconcile",localRunId:state.runId,remoteRunId:priorRemote?.runId||null,loadedLocal:!!jaiLoadedLocalCheckpoint,localCompleted:[...(state.completed||[])],remoteCompleted:[...(priorRemote?.completed||[])],canonicalRunId:canonicalState?.runId||null,canonicalCompleted:[...(canonicalState?.completed||[])]});
      if(canonicalState!==state){
