@@ -1045,8 +1045,15 @@ try {
            "orchestrator-stage-run-enter", "orchestrator-stage-run-done"].includes(event.event)).slice(-40)
       };
     }, beforeFirstReload.waitTrace)));
-  assert.equal(beforeFirstReload.checkpoint?.currentStage, durableBoundary.checkpoint.currentStage,
-    "The checkpoint must retain the exact stage observed at the durable boundary.");
+  const boundaryCompleted = durableBoundary.checkpoint?.completed || [];
+  assert.ok(beforeFirstReload.checkpoint?.completed?.length >= boundaryCompleted.length &&
+    boundaryCompleted.every((stage, index) => beforeFirstReload.checkpoint.completed[index] === stage),
+    "The checkpoint may advance between polling and reload, but it must never lose a completed stage.");
+  const stageIndex = stage => stage == null ? stageOrder.length : stageOrder.indexOf(stage);
+  assert.ok(stageIndex(beforeFirstReload.checkpoint?.currentStage) >= stageIndex(durableBoundary.checkpoint?.currentStage) &&
+    (beforeFirstReload.checkpoint?.currentStage != null || (beforeFirstReload.checkpoint?.status === "completed" &&
+      beforeFirstReload.checkpoint?.completed?.length === stageOrder.length)),
+    "The active stage may advance before reload but must not regress.");
   assert.equal(beforeFirstReload.snapshotCheckpoint?.runId, beforeFirstReload.checkpoint.runId,
     "The project snapshot and standalone checkpoint must refer to the same run.");
   assert.deepEqual(beforeFirstReload.snapshotCheckpoint?.completed, beforeFirstReload.checkpoint.completed,
