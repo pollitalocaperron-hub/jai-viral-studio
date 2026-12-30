@@ -1049,6 +1049,7 @@ try {
   assert.ok(beforeFirstReload.checkpoint?.completed?.length >= boundaryCompleted.length &&
     boundaryCompleted.every((stage, index) => beforeFirstReload.checkpoint.completed[index] === stage),
     "The checkpoint may advance between polling and reload, but it must never lose a completed stage.");
+  const stageOrder = ["plan", "director", "visuals", "inspection", "narration", "timeline", "render"];
   const stageIndex = stage => stage == null ? stageOrder.length : stageOrder.indexOf(stage);
   assert.ok(stageIndex(beforeFirstReload.checkpoint?.currentStage) >= stageIndex(durableBoundary.checkpoint?.currentStage) &&
     (beforeFirstReload.checkpoint?.currentStage != null || (beforeFirstReload.checkpoint?.status === "completed" &&
