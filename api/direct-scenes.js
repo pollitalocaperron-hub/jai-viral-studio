@@ -753,6 +753,7 @@ export function normalizePrimaryObjectIllustrationDetail(shots) {
         layer.stroke_width = Math.max(Number(layer.stroke_width) || 0, detailStroke.width);
       }
       layer.geometry_autocorrected=true;
+      if (role === "detail") layer.geometry_semantic_detail = true;
       layer.geometry_detail_version=3;
       layer.geometry_correction_reason=correctionReason;
       corrected++;
