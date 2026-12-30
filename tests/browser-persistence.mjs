@@ -388,6 +388,51 @@ try {
   assert.deepEqual(rebuiltTimeline.sceneAssignments, [0, 1, 2, 3], "Each recovered directed shot must remain assigned to its corresponding conceptual scene");
   // Wait for the project-load autosave to finish before reloading the page.
   await page.waitForFunction(() => (document.querySelector("#autosaveStatus")?.textContent || "").includes("Recuperación automática guardada"), null, { timeout: 15000 });
+  // Seed the first durable production checkpoint independently from the project snapshot.
+  // This reproduces the crash window where the run record commits before snapshot.productionRun.
+  const separatedCheckpoint = {
+    version: 1,
+    runId: "separated-checkpoint-two-reload-regression",
+    currentStage: "visuals",
+    completed: ["plan", "director"],
+    outputs: { plan: { id: "plan-output" }, director: { id: "director-output" } },
+    status: "failed",
+    error: { code: "SIMULATED_RECOVERY_REGRESSION", message: "Fixture checkpoint" },
+    updatedAt: new Date().toISOString(),
+    context: { topic: uiProject.topic }
+  };
+  await page.evaluate(async (checkpoint) => {
+    const snapshot = await readJaiRecovery("latest");
+    assertSnapshotForCheckpoint(snapshot);
+    snapshot.productionRun = null;
+    await writeJaiRecoveryKey("latest", snapshot);
+    await writeJaiRecoveryKey("latest-production-run", checkpoint);
+  }, separatedCheckpoint);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => (document.querySelector("#status")?.textContent || "").includes("J.A.I. recuperó tu último proyecto"), null, { timeout: 15000 });
+  const firstReloadRecovery = await page.evaluate(async () => ({
+    topic: currentTopic,
+    state: jaiProductionRunState,
+    durable: (await readJaiRecoveryPair())?.checkpoint || null,
+    snapshotRun: (await readJaiRecovery("latest"))?.productionRun || null
+  }));
+  assert.equal(firstReloadRecovery.topic, uiProject.topic, "The first reload must restore the associated project topic.");
+  assert.equal(firstReloadRecovery.state?.runId, separatedCheckpoint.runId, "The first reload must incorporate the separate durable checkpoint into production state.");
+  assert.deepEqual(firstReloadRecovery.state?.completed, ["plan", "director"], "The first reload must preserve completed production stages.");
+  assert.equal(firstReloadRecovery.durable?.runId, separatedCheckpoint.runId, "The first reload must retain the independent durable checkpoint.");
+  assert.equal(firstReloadRecovery.snapshotRun?.runId, separatedCheckpoint.runId, "The recovered snapshot must bind the checkpoint to its project.");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => (document.querySelector("#status")?.textContent || "").includes("J.A.I. recuperó tu último proyecto"), null, { timeout: 15000 });
+  const secondReloadRecovery = await page.evaluate(async () => ({
+    topic: currentTopic,
+    runId: jaiProductionRunState?.runId || null,
+    completed: jaiProductionRunState?.completed || [],
+    durableRunId: (await readJaiRecoveryPair())?.checkpoint?.runId || null
+  }));
+  assert.equal(secondReloadRecovery.topic, uiProject.topic, "The second reload must preserve the restored project.");
+  assert.equal(secondReloadRecovery.runId, separatedCheckpoint.runId, "The production run must survive a second full reload.");
+  assert.deepEqual(secondReloadRecovery.completed, ["plan", "director"], "Completed stages must remain unchanged after the second reload.");
+  assert.equal(secondReloadRecovery.durableRunId, separatedCheckpoint.runId, "The durable checkpoint must remain available after the second reload.");
   // Exercise the real Save Project control, then reload and recover the saved project from its persisted list.
   await page.locator("#save").click();
   await page.waitForFunction(() => (document.querySelector("#status")?.textContent || "").includes("Proyecto completo guardado"));
