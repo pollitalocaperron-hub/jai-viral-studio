@@ -63,5 +63,10 @@
     return result;
   }
 
-  root.JAIRecoveryReconciliation = Object.freeze({ stages: STAGES, completedPrefix, reconcile });
+  /* Explicit local-first entry point for call sites that merge an IndexedDB checkpoint with a remote candidate. */
+  function reconcileLocalFirst(localCheckpoint, remoteCheckpoint, expectedTopic = "") {
+    return reconcile(localCheckpoint, remoteCheckpoint, expectedTopic);
+  }
+
+  root.JAIRecoveryReconciliation = Object.freeze({ stages: STAGES, completedPrefix, reconcile, reconcileLocalFirst });
 })(globalThis);
