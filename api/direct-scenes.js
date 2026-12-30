@@ -670,7 +670,7 @@ export function normalizePrimaryObjectIllustrationDetail(shots) {
       const role = String(layer?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
       const smallPart = /hand|finger|thumb|eye|ear|nose|mouth|small_detail/i.test(String(layer.part_id || ""));
       const identity = [layer.id,layer.description].join(" ").toLowerCase().replace(/[_-]+/g," ");
-      const semanticObject = /\\b(leaf|foliage|hoja|hojas|root|roots|stem|vascular|tallo|raiz|raíces|vaso|vasos|chloroplast|cloroplast|thylakoid|tilacoide|membrane|membrana|organelle|glucose|sugar|glucosa|azucar|azúcar|molecule|molecules|water|co2|oxygen|h2o|oxigeno|oxígeno|molécula|moléculas)\\b/.test(identity);
+      const semanticObject = /\b(leaf|foliage|hoja|hojas|root|roots|stem|vascular|tallo|raiz|raíces|vaso|vasos|chloroplast|cloroplast|thylakoid|tilacoide|membrane|membrana|organelle|glucose|sugar|glucosa|azucar|azúcar|molecule|molecules|water|co2|oxygen|h2o|oxigeno|oxígeno|molécula|moléculas)\b/.test(identity);
       const primary = ["subject","main_subject","primary_subject","ingredient","tool","utensil","appliance","prop"].includes(role) && !smallPart;
       if (!primary && !(role === "detail" && semanticObject)) continue;
       const leafObject = /\b(leaf|foliage|hoja|hojas)\b/.test(identity);
