@@ -40,7 +40,7 @@ assert.equal(preservedXylem.geometry_autocorrected, undefined);
 assert.equal(isValidFineLineDetail(preservedXylem), true, "The scientific open-stroke contract must remain valid after semantic normalization.");
 
 
-// Guard the worst-case provider + retry + repair path against Vercel's 60s function limit.
+// Guard domain-adaptive composition and the worst-case provider + retry + repair path.
 const generationSource = readFileSync(new URL("../api/generate.js", import.meta.url), "utf8");
 const frontendSource = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const directScenesSource = readFileSync(new URL("../api/direct-scenes.js", import.meta.url), "utf8");
