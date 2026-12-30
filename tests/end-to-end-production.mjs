@@ -1013,6 +1013,28 @@ try {
   }
   assert.ok(durableBoundary?.matched, "Both raw IndexedDB records must durably commit the completed plan before reload: " +
     JSON.stringify({ durableBoundary, trace: (await page.evaluate(() => window.__jaiRecoveryTrace || [])).slice(-48) }));
+  // Let the current orchestration reach its durable simulated-inspection stop
+  // before replacing the remote fixture. Otherwise a still-running stage can
+  // legitimately write a newer local checkpoint over the injected stale record.
+  let inspectorStop = null;
+  const inspectorStopDeadline = Date.now() + 60000;
+  while (Date.now() < inspectorStopDeadline) {
+    inspectorStop = await page.evaluate(async () => {
+      const saved = await readJaiRecovery("latest");
+      const run = saved?.productionRun || null;
+      const status = document.querySelector("#status")?.textContent || "";
+      return {
+        matched: run?.status === "failed" && run?.currentStage === "inspection" &&
+          run?.error?.code === "SIMULATED_INSPECTION" &&
+          status.toLowerCase().includes("inspección simulada"),
+        run, status
+      };
+    });
+    if (inspectorStop?.matched) break;
+    await new Promise(resolve => setTimeout(resolve, 150));
+  }
+  assert.ok(inspectorStop?.matched, "The durable run must reach the simulated inspection stop before stale remote injection: " +
+    JSON.stringify({ run: inspectorStop?.run, status: inspectorStop?.status }));
   const beforeFirstReload = await page.evaluate(async waitTrace => {
     const snapshot = await readJaiRecoveryRaw(JAI_AUTOSAVE_KEY);
     const checkpoint = await readJaiRecoveryRaw("latest-production-run");
@@ -1099,45 +1121,6 @@ try {
   assert.equal(startupReconciliation?.remoteRejected, true,
     "Startup reconciliation must explicitly reject a remote checkpoint from another run.");
   assert.ok(restoredFirstCheckpoint.snapshot?.data?.story?.length > 0, "The recovered snapshot must retain the storyboard.");
-  await page.locator("#runProduction").click();
-  try {
-    let inspectorStop = null;
-    const inspectorStopDeadline = Date.now() + 60000;
-    while (Date.now() < inspectorStopDeadline) {
-      inspectorStop = await page.evaluate(async () => {
-        const saved = await readJaiRecovery("latest");
-        const run = saved?.productionRun || null;
-        const status = document.querySelector("#status")?.textContent || "";
-        return {
-          matched: run?.status === "failed" && run?.currentStage === "inspection" &&
-            run?.error?.code === "SIMULATED_INSPECTION" &&
-            status.toLowerCase().includes("inspección simulada"),
-          run, status
-        };
-      });
-      if (inspectorStop?.matched) break;
-      await new Promise(resolve => setTimeout(resolve, 150));
-    }
-    assert.ok(inspectorStop?.matched, "The durable run must reach the simulated inspection stop: " +
-      JSON.stringify({ run: inspectorStop?.run, status: inspectorStop?.status }));
-  } catch (error) {
-    const diagnostic = await page.evaluate(async () => {
-      const saved = await readJaiRecovery("latest");
-      return {
-        status: document.querySelector("#status")?.textContent || "",
-        visualStatus: document.querySelector("#visualStatus")?.textContent || "",
-        visualAuditStatus: document.querySelector("#visualAuditStatus")?.textContent || "",
-        pipeline: document.querySelector("#pipelineOverall")?.textContent || "",
-        pipelineStatus: document.querySelector("#pipelineStatus")?.textContent || "",
-        run: saved?.productionRun || null,
-        currentTopic: window.currentTopic || null
-      };
-    }).catch(() => ({}));
-    fs.mkdirSync(path.join(root, "artifacts"), { recursive: true });
-    fs.writeFileSync(path.join(root, "artifacts", "jai-orchestrator-timeout.json"), JSON.stringify({ diagnostic, errors: errors.slice(-30) }, null, 2));
-    await page.screenshot({ path: path.join(root, "artifacts", "jai-orchestrator-timeout.png"), fullPage: true }).catch(() => {});
-    throw new Error("Orchestrator did not persist the expected simulated-inspection stop. Browser diagnostics: " + JSON.stringify({ diagnostic, errors: errors.slice(-30) }) + ". Original: " + error.message);
-  }
   const recoveryPair = await page.evaluate(async () => {
     const pair = await readJaiRecoveryPair();
     const saved = pair?.snapshot;
