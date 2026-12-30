@@ -367,6 +367,7 @@ try {
   const remoteArtifactRecords = new Map();
   let remoteCheckpointWrites = 0, remoteArtifactWrites = 0;
   let holdFirstRemoteCheckpointRead = false, firstRemoteCheckpointReadSeen = false;
+  let firstRemoteCheckpointProductionId = null;
   let resolveFirstRemoteCheckpointRead;
   const firstRemoteCheckpointReadStarted = new Promise(resolve => { resolveFirstRemoteCheckpointRead = resolve; });
   let releaseFirstRemoteCheckpointRead;
@@ -411,6 +412,7 @@ try {
     }
     assert.equal(resource, "checkpoint");
     if (request.method() === "GET") {
+      firstRemoteCheckpointProductionId = productionId;
       if (holdFirstRemoteCheckpointRead && !firstRemoteCheckpointReadSeen) {
         firstRemoteCheckpointReadSeen = true;
         resolveFirstRemoteCheckpointRead();
@@ -966,11 +968,30 @@ try {
     assert.equal(firstLocalCommit.checkpoint?.currentStage, null);
     assert.equal(firstLocalCommit.snapshot.productionRun.runId, firstLocalCommit.checkpoint.runId);
     assert.deepEqual(firstLocalCommit.checkpoint.completed, []);
+    assert.ok(firstRemoteCheckpointProductionId, "The orchestrator remote checkpoint request must identify its production row.");
+    const staleRemoteCheckpoint = {
+      version: 1, runId: "stale-remote-run-regression", status: "completed", currentStage: null,
+      completed: ["plan", "director", "visuals", "inspection", "narration", "timeline", "render"],
+      outputs: Object.fromEntries(["plan", "director", "visuals", "inspection", "narration", "timeline", "render"].map(stage => [stage, "stale-remote-" + stage])),
+      attempts: {}, error: null,
+      context: { topic: firstLocalCommit.snapshot.topic },
+      updatedAt: "2035-12-30T10:00:00.000Z"
+    };
+    remoteCheckpointRecords.set(firstRemoteCheckpointProductionId, {
+      id: firstRemoteCheckpointProductionId, checkpoint: staleRemoteCheckpoint,
+      stages: ["plan", "director", "visuals", "inspection", "narration", "timeline", "render"].map(stage => ({ name: stage, status: "completed" }))
+    });
   } finally {
     releaseFirstRemoteCheckpointRead();
     holdFirstRemoteCheckpointRead = false;
   }
   await page.waitForFunction(() => (window.__jaiRecoveryTrace || []).some(event => event.event === "orchestrator-persist-done"), null, { timeout: 15000 });
+  const remoteReconciliation = await page.evaluate(() => (window.__jaiRecoveryTrace || []).find(event => event.event === "checkpoint-remote-reconcile") || null);
+  assert.equal(remoteReconciliation?.remoteRunId, "stale-remote-run-regression", "The test must reconcile against the deliberately stale remote run.");
+  assert.equal(remoteReconciliation?.canonicalRunId, firstLocalCommit.checkpoint.runId, "A stale remote execution must not replace the active local run.");
+  assert.deepEqual(remoteReconciliation?.canonicalCompleted, [], "A stale remote completion must not leak completed stages into a new local execution.");
+  assert.equal(remoteCheckpointRecords.get(firstRemoteCheckpointProductionId)?.checkpoint?.runId, firstLocalCommit.checkpoint.runId,
+    "The remote row must be overwritten with the selected local run after reconciliation.");
   /* Let the first stage commit, then reload at a real durable boundary. The
      next browser session must restore that checkpoint and resume without
      rerunning the completed plan stage. */
