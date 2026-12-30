@@ -2684,13 +2684,17 @@ async function getJaiProductionOrchestrator(){
    {name:"inspection",run:async()=>{
     const previousAudit=visualAuditResults.map(item=>item?{...item}:null);
     const hadSimulatedInspection=previousAudit.some(item=>item?.simulated===true);
+    window.__jaiRecoveryTrace=window.__jaiRecoveryTrace||[];
+    window.__jaiRecoveryTrace.push({event:"orchestrator-inspection-audit-start",hadSimulatedInspection,previousAudit:previousAudit.map(item=>item?{status:item.status,simulated:!!item.simulated,manual:!!item.manual,local_preflight:!!item.local_preflight}:null)});
     if(!visualAuditPassed()||visualAuditResults.some(item=>item?.simulated||item?.manual||item?.local_preflight)){
      visualAuditResults=Array.from({length:visualAuditUnitCount()},()=>null);
      try{await inspectVisuals(true);}catch(error){
+      window.__jaiRecoveryTrace.push({event:"orchestrator-inspection-audit-error",name:error?.name||"",code:error?.code||"",message:String(error?.message||error)});
       if(hadSimulatedInspection){visualAuditResults=previousAudit;renderVisualScenes();scheduleJaiAutosave();}
       throw error;
      }
      const realSemanticApproval=visualAuditResults.length===visualAuditUnitCount()&&visualAuditResults.every(item=>item&&item.status==="pass"&&!item.simulated&&!item.local_preflight);
+     window.__jaiRecoveryTrace.push({event:"orchestrator-inspection-audit-done",realSemanticApproval,results:visualAuditResults.map(item=>item?{status:item.status,simulated:!!item.simulated,manual:!!item.manual,local_preflight:!!item.local_preflight,reason:String(item.reason||"").slice(0,120)}:null)});
      if(!realSemanticApproval&&visualAuditResults.some(item=>item?.simulated||item?.local_preflight)){
       /* A deterministic local preflight proves raster/geometry integrity, not
          semantic correctness. It must never advance the production
