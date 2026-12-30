@@ -868,7 +868,31 @@ try {
 
   // Force a fresh inspection in the orchestrator scenario. The prior local
   // pass belongs to the completed export and must not mask the simulated QA stop.
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
+    // Isolate the orchestrator regression scenario from the MP4/export checkpoint
+    // produced earlier in this same browser session. Otherwise run({resume:true})
+    // can legitimately reuse a completed run and never exercise the simulated-QA stop.
+    if (jaiAutosaveTimer) { clearTimeout(jaiAutosaveTimer); jaiAutosaveTimer = null; }
+    const db = await openJaiRecoveryDB();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(JAI_AUTOSAVE_STORE, "readwrite");
+      const store = tx.objectStore(JAI_AUTOSAVE_STORE);
+      store.delete(JAI_AUTOSAVE_KEY);
+      store.delete("latest-production-run");
+      store.delete("latest-render");
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error || new Error("Could not isolate the orchestrator regression checkpoint"));
+    });
+    db.close();
+    jaiProductionRunState = null;
+    jaiRenderedVideoBlob = null;
+    const download = document.querySelector("#downloadVideo");
+    if (download) {
+      download.hidden = true;
+      download.removeAttribute("href");
+      download.removeAttribute("download");
+    }
     visualAuditResults = Array.from({ length: currentShotPlan.length }, () => null);
     renderVisualScenes();
     updateRenderGate();
@@ -883,9 +907,15 @@ try {
   });
   assert.match(immediateResetStatus, /Espera a que termine la tarea actual/i, "A project reset must be blocked while the orchestrator owns the active production");
   try {
-    await page.waitForFunction(() => {
+    await page.waitForFunction(async () => {
+      const saved = await readJaiRecovery("latest");
+      const run = saved?.productionRun || null;
       const status = document.querySelector("#status")?.textContent || "";
-      return status.includes("Producción detenida y guardada")
+      // The durable checkpoint is the source of truth; status text is presentation
+      // and can be updated by autosave/recovery UI independently.
+      return run?.status === "failed"
+        && run?.currentStage === "inspection"
+        && run?.error?.code === "SIMULATED_INSPECTION"
         && status.toLowerCase().includes("inspección simulada");
     }, null, { timeout: 60000 });
   } catch (error) {
