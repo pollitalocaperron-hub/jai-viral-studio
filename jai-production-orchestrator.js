@@ -27,8 +27,15 @@ export function createProductionOrchestrator({ stages, loadCheckpoint, saveCheck
       window.__jaiRecoveryTrace = window.__jaiRecoveryTrace || [];
       window.__jaiRecoveryTrace.push({ event: "orchestrator-persist-start", stage: state.currentStage, status: state.status, completed: [...state.completed] });
     }
-    await saveCheckpoint(structuredClone(state));
-    if (typeof window !== "undefined") window.__jaiRecoveryTrace.push({ event: "orchestrator-persist-done", stage: state.currentStage, status: state.status, completed: [...state.completed] });
+    const canonical = await saveCheckpoint(structuredClone(state));
+    /* A durable adapter may reconcile a newer remote checkpoint after the
+       local seed has been committed. Adopt that canonical state before any
+       provider stage runs, so local-first persistence does not sacrifice resume. */
+    if (canonical && canonical !== state && canonical.version === 1 && Array.isArray(canonical.completed)) {
+      for (const key of Object.keys(state)) delete state[key];
+      Object.assign(state, structuredClone(canonical));
+    }
+    if (typeof window !== "undefined") window.__jaiRecoveryTrace.push({ event: "orchestrator-persist-done", stage: state.currentStage, status: state.status, completed: [...state.completed], runId: state.runId });
   }
 
   async function run({ context = {}, resume = true } = {}) {
