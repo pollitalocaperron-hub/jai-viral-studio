@@ -54,6 +54,19 @@ assert.equal(simpleLeafLayer.stroke, "#174d2e");
 assert.ok(simpleLeafLayer.stroke_width >= 3.2);
 assert.equal(isDetailedVectorPath(simpleLeafLayer.path_d, "subject", "", simpleLeafLayer), true,
   "The enhanced leaf must satisfy the primary-object geometry contract.");
+const sparseProviderLeaf = {
+  id: "main_leaf", description: "Hoja principal", role: "detail",
+  /* Four subpaths fooled the former count-only early exit, despite having no
+     curves or functional internal veins and therefore failing the real path validator. */
+  path_d: "M 260 300 Z M 460 300 Z M 460 800 Z M 260 800 Z",
+  pivot_x: 360, pivot_y: 550
+};
+assert.equal(isDetailedVectorPath(sparseProviderLeaf.path_d, "detail", "", sparseProviderLeaf), false);
+const sparseLeafRepair = normalizePrimaryObjectIllustrationDetail([{ layers: [sparseProviderLeaf] }]);
+assert.equal(sparseLeafRepair.corrected, 1, "Semantic leaf details must be repaired even when the provider supplied enough empty subpaths.");
+assert.equal(sparseProviderLeaf.geometry_semantic_detail, true);
+assert.equal(isDetailedVectorPath(sparseProviderLeaf.path_d, "detail", "", sparseProviderLeaf), true,
+  "The repaired secondary leaf must satisfy the same detailed vector validator without changing its semantic role.");
 const unknownSimpleSubject = { id: "unknown_subject", description: "Unrecognized object", role: "subject", path_d: simplePrimarySubject };
 const unknownDetailResult = normalizePrimaryObjectIllustrationDetail([{ layers: [unknownSimpleSubject] }]);
 assert.equal(unknownDetailResult.corrected, 0, "Unknown subjects must not receive invented semantic geometry.");
