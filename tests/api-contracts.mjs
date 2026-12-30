@@ -409,7 +409,7 @@ try {
       if(target.includes("api.groq.com")){
         assert.match(payload.messages?.[1]?.content||"",/exactamente una toma visual por escena/);
         assert.match(payload.messages?.[1]?.content||"",/exactamente seis capas independientes/);
-        assert.match(payload.messages?.[1]?.content||"",/Incluye un personaje solo si la acción necesita mostrar una interacción humana/);
+        assert.match(payload.messages?.[1]?.content||"",/Incluye personas solo cuando la acción necesita mostrar una interacción humana/);
         assert.match(payload.messages?.[1]?.content||"",/Las seis capas representan componentes visuales distintos/);
         return response({choices:[{message:{content:JSON.stringify({shots:providerShots})}}]});
       }
