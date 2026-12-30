@@ -9,6 +9,7 @@ import { resolveVisualStyleProfile } from "../api/visual-style-profiles.js";
 assert.equal(isFineLineDetailLayer({ id: "front_glow", description: "Resplandor sobre la membrana vascular", role: "detail" }), false, "Transient glow layers are effects, not open scientific strokes.");
 assert.equal(isFineLineDetailLayer({ id: "photon_beam", description: "Haz de fotones sobre la membrana", role: "detail" }), false, "Photon beams are transient effects, not open scientific strokes.");
 assert.equal(isFineLineDetailLayer({ id: "energy_pulse", description: "Pulso energético sobre la membrana", role: "detail" }), false, "Energy pulses are transient effects, not open scientific strokes.");
+assert.equal(isFineLineDetailLayer({ id: "main_leaf", description: "Hoja principal con nervaduras vasculares visibles", role: "detail" }), false, "A complete main leaf remains an object silhouette even when its description mentions veins.");
 const oxygenBubble = { id: "oxygen_bubble_2", description: "Burbuja de oxígeno que asciende desde el estoma", role: "effect" };
 const oxygenBubblePath = "M 320 500 A 12 12 0 1 1 344 500 A 12 12 0 1 1 320 500 Z";
 assert.equal(isDetailedVectorPath(oxygenBubblePath, "effect", "", oxygenBubble), false, "A primitive two-arc circle must not pass the scientific bubble silhouette contract.");
