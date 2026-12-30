@@ -1012,12 +1012,11 @@ try {
   }
   assert.ok(durableBoundary?.matched, "Both raw IndexedDB records must durably commit the completed plan before reload: " +
     JSON.stringify({ durableBoundary, trace: (await page.evaluate(() => window.__jaiRecoveryTrace || [])).slice(-48) }));
-  const beforeFirstReload = await page.evaluate(async () => {
+  const beforeFirstReload = await page.evaluate(async waitTrace => {
     const snapshot = await readJaiRecoveryRaw(JAI_AUTOSAVE_KEY);
     const checkpoint = await readJaiRecoveryRaw("latest-production-run");
-    return { snapshotCheckpoint: snapshot?.productionRun || null, checkpoint,
-      waitTrace: durableBoundary };
-  });
+    return { snapshotCheckpoint: snapshot?.productionRun || null, checkpoint, waitTrace };
+  }, durableBoundary);
   assert.equal(beforeFirstReload.checkpoint?.runId, firstLocalCommit.checkpoint.runId,
     "The pre-reload durable checkpoint must belong to the newly initialized orchestration run: " +
     JSON.stringify({ checkpoint: beforeFirstReload.checkpoint, snapshotCheckpoint: beforeFirstReload.snapshotCheckpoint,
