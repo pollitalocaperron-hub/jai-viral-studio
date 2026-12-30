@@ -1198,7 +1198,13 @@ try {
     if (!(saved?.blob instanceof Blob)) throw new Error("The real MP4 export is missing from local recovery.");
     const client = await getJaiRemoteRecoveryClient();
     const manifest = await client.saveMedia(currentTopic, "render-mp4", saved.blob);
-    const checkpoint = await client.load(currentTopic);
+    // The reload regression deliberately leaves a stale remote checkpoint in
+    // place. Seed the artifact round-trip from the recovered local checkpoint,
+    // not by loading that intentionally stale remote record.
+    const checkpoint = (await readJaiRecoveryPair())?.checkpoint;
+    if (!checkpoint || checkpoint.runId !== firstCheckpoint.runId) {
+      throw new Error("The recovered local checkpoint is unavailable for the remote MP4 round-trip.");
+    }
     await client.save({ ...checkpoint, remoteRender: manifest });
     const roundTrip = await client.loadMedia(currentTopic, manifest);
     if (roundTrip.size !== saved.blob.size || roundTrip.type !== saved.blob.type) {
