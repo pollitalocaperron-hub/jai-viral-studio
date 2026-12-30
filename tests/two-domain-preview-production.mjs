@@ -4,6 +4,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { chromium } from "playwright";
 import ffprobeStatic from "ffprobe-static";
+import ffmpegStatic from "ffmpeg-static";
 
 const preview = String(process.env.JAI_PREVIEW_URL || "").replace(/\/+$/, "");
 const bypass = String(process.env.VERCEL_AUTOMATION_BYPASS_SECRET || "");
@@ -86,6 +87,12 @@ try {
     assert.equal(audio.codec_name, "aac");
     assert.ok(Number(media.format?.duration) >= 8, "Rendered production is too short to be a complete explainer.");
     fs.writeFileSync(path.join(dir, "ffprobe.json"), JSON.stringify(media, null, 2));
+    const duration = Number(media.format?.duration);
+    for (const [label, fraction] of [["opening", 0.12], ["middle", 0.5], ["closing", 0.88]]) {
+      const frame = spawnSync(ffmpegStatic, ["-y", "-ss", String(Math.max(0, duration * fraction)), "-i", mp4Path, "-frames:v", "1", "-q:v", "2", path.join(dir, label + "-frame.jpg")], { encoding: "utf8" });
+      assert.equal(frame.status, 0, "FFmpeg could not extract " + label + " inspection frame: " + frame.stderr);
+      assert.ok(fs.statSync(path.join(dir, label + "-frame.jpg")).size > 1000, "Extracted " + label + " frame is empty.");
+    }
     fs.writeFileSync(path.join(dir, "production.json"), JSON.stringify({ scenario, status, report, media }, null, 2));
     fs.writeFileSync(path.join(dir, "browser-diagnostics.json"), JSON.stringify({ pageErrors, consoleErrors }, null, 2));
     assert.deepEqual(pageErrors, [], "Uncaught browser errors: " + pageErrors.join(" | "));
