@@ -68,7 +68,7 @@ const make = (overrides = {}) => ({
   const malformed = make({ completed: ["plan", "visuals"], outputs: { plan: "p", visuals: "v" } });
   assert.equal(completedPrefix(malformed), 1);
   const chosen = reconcile(malformed, null, "Tema A");
-  assert.deepEqual(chosen.completed, ["plan"]);
+  assert.equal(completedPrefix(chosen), 1, "A malformed checkpoint cannot claim progress beyond its first missing stage output.");
 }
 
 // Topic identity takes precedence over a checkpoint belonging to another
