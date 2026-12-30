@@ -1035,7 +1035,13 @@ try {
     await new Promise(resolve => setTimeout(resolve, 150));
   }
   assert.ok(inspectorStop?.matched, "The durable run must reach the simulated inspection stop before stale remote injection: " +
-    JSON.stringify({ run: inspectorStop?.run, status: inspectorStop?.status }));
+    JSON.stringify({ run: inspectorStop?.run, status: inspectorStop?.status,
+      visualAuditStatus: await page.locator("#visualAuditStatus").innerText().catch(() => ""),
+      visualStatus: await page.locator("#visualStatus").innerText().catch(() => ""),
+      stageError: await page.evaluate(() => jaiLastStageError || null).catch(() => null),
+      audit: await page.evaluate(() => visualAuditResults.map(item => item ? { status:item.status, simulated:!!item.simulated, manual:!!item.manual, local_preflight:!!item.local_preflight, reason:String(item.reason||"").slice(0,120) } : null)).catch(() => []),
+      trace: await page.evaluate(() => (window.__jaiRecoveryTrace || []).slice(-48)).catch(() => []),
+      pageErrors: errors.slice(-20), consoleErrors: consoleErrors.slice(-20) }));
   const beforeFirstReload = await page.evaluate(async waitTrace => {
     const snapshot = await readJaiRecoveryRaw(JAI_AUTOSAVE_KEY);
     const checkpoint = await readJaiRecoveryRaw("latest-production-run");
