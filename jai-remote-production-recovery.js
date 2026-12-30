@@ -36,9 +36,11 @@ export function createRemoteProductionRecovery({
   baseUrl,
   storage = globalThis.localStorage,
   fetchImpl = globalThis.fetch,
-  cryptoImpl = globalThis.crypto
+  cryptoImpl = globalThis.crypto,
+  requestTimeoutMs = 15000
 } = {}) {
   const endpoint = String(baseUrl || "").replace(/\/+$/, "");
+  const timeoutMs = Math.max(1000, Math.min(60000, Number(requestTimeoutMs) || 15000));
   if (!endpoint || !/^https:\/\//i.test(endpoint)) throw new TypeError("Se requiere una URL HTTPS del Worker.");
   if (!storage || typeof storage.getItem !== "function" || typeof storage.setItem !== "function") {
     throw new TypeError("El almacenamiento local de credenciales no está disponible.");
@@ -61,11 +63,27 @@ export function createRemoteProductionRecovery({
 
   async function request(topic, path, method, payload) {
     const identity = await credentials(topic);
-    const response = await fetchImpl(endpoint + "/api/productions/" + identity.id + "/" + path, {
-      method,
-      headers: { Authorization: "Bearer " + identity.token, ...(payload ? { "Content-Type": "application/json" } : {}) },
-      ...(payload ? { body: JSON.stringify(payload) } : {})
-    });
+    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    let timeout = null;
+    let response;
+    try {
+      if (controller) timeout = setTimeout(() => controller.abort(), timeoutMs);
+      response = await fetchImpl(endpoint + "/api/productions/" + identity.id + "/" + path, {
+        method,
+        headers: { Authorization: "Bearer " + identity.token, ...(payload ? { "Content-Type": "application/json" } : {}) },
+        ...(payload ? { body: JSON.stringify(payload) } : {}),
+        ...(controller ? { signal: controller.signal } : {})
+      });
+    } catch (cause) {
+      if (controller?.signal.aborted) {
+        throw Object.assign(new Error("La sincronización remota excedió el límite de " + timeoutMs + " ms."), {
+          name: "TimeoutError", code: "REMOTE_REQUEST_TIMEOUT", cause
+        });
+      }
+      throw cause;
+    } finally {
+      if (timeout !== null) clearTimeout(timeout);
+    }
     if (response.status === 404 && method === "GET" && path === "checkpoint") return null;
     if (!response.ok) {
       const detail = await response.json().catch(() => ({}));
