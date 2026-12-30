@@ -998,14 +998,18 @@ try {
   await page.waitForFunction(async (expectedRunId) => {
     const snapshot = await readJaiRecoveryRaw(JAI_AUTOSAVE_KEY);
     const checkpoint = await readJaiRecoveryRaw("latest-production-run");
+    const compact = value => value ? { runId: value.runId, currentStage: value.currentStage, completed: value.completed } : null;
     const matches = value => value?.runId === expectedRunId &&
       value.completed?.includes("plan") && value.currentStage === "director";
-    return matches(checkpoint) && matches(snapshot?.productionRun);
+    window.__jaiCheckpointWaitTrace = { checkpoint: compact(checkpoint), snapshot: compact(snapshot?.productionRun),
+      matched: matches(checkpoint) && matches(snapshot?.productionRun) };
+    return window.__jaiCheckpointWaitTrace.matched;
   }, firstLocalCommit.checkpoint.runId, { timeout: 20000 });
   const beforeFirstReload = await page.evaluate(async () => {
     const snapshot = await readJaiRecoveryRaw(JAI_AUTOSAVE_KEY);
     const checkpoint = await readJaiRecoveryRaw("latest-production-run");
-    return { snapshotCheckpoint: snapshot?.productionRun || null, checkpoint };
+    return { snapshotCheckpoint: snapshot?.productionRun || null, checkpoint,
+      waitTrace: window.__jaiCheckpointWaitTrace || null };
   });
   assert.equal(beforeFirstReload.checkpoint?.runId, firstLocalCommit.checkpoint.runId,
     "The pre-reload durable checkpoint must belong to the newly initialized orchestration run: " +
@@ -1025,6 +1029,7 @@ try {
         trace: (window.__jaiRecoveryTrace || []).filter(event =>
           ["checkpoint-save-enter", "checkpoint-reconcile", "checkpoint-save-commit",
            "checkpoint-remote-reconcile", "checkpoint-key-write-start", "checkpoint-key-write-commit",
+           "restore-local-reconcile-write", "restore-local-reconcile-commit",
            "autosave-choose", "autosave-commit", "orchestrator-persist-done"].includes(event.event)).slice(-40)
       };
     })));  assert.equal(beforeFirstReload.checkpoint?.currentStage, "director");
