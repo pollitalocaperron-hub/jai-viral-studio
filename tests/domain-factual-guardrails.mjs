@@ -18,4 +18,5 @@ assert.match(director, /software|tutoriales digitales/i);
 assert.match(style, /heat damage, spoilage and microbial cross-contamination/i);
 assert.match(style, /resulting screen state/i);
 
+// Runs in the branch validation workflow; it does not invoke providers or deployments.
 console.log("Domain factual guardrails: microwave overcooking vs microbial contamination and truthful novice app tutorials: PASS");
