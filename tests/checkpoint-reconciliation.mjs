@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import "../jai-checkpoint-reconciliation.js";
 
-const { reconcile, completedPrefix, stages } = globalThis.JAIRecoveryReconciliation;
+const { reconcile, reconcileLocalFirst, completedPrefix, stages } = globalThis.JAIRecoveryReconciliation;
 const make = (overrides = {}) => ({
   version: 1,
   runId: "run-local",
@@ -47,6 +47,20 @@ const make = (overrides = {}) => ({
   assert.equal(chosen.outputs.visuals, "v");
 }
 
+// The local-save adapter must pass IndexedDB first and the remote candidate second.
+// A stale remote run with a newer wall clock and more stages cannot replace the local run.
+{
+  const local = make({ runId: "active-local-run", completed: ["plan", "director"],
+    outputs: { plan: "local-plan", director: "local-director" }, updatedAt: "2026-12-30T10:00:00.000Z" });
+  const staleRemote = make({ runId: "previous-remote-run", status: "completed", completed: [...stages],
+    outputs: Object.fromEntries(stages.map(stage => [stage, "stale-" + stage])),
+    updatedAt: "2035-12-30T10:00:00.000Z" });
+  const chosen = reconcileLocalFirst(local, staleRemote, "Tema A");
+  assert.equal(chosen.runId, "active-local-run");
+  assert.deepEqual(chosen.completed, ["plan", "director"]);
+  assert.equal(chosen.outputs.director, "local-director");
+}
+
 // A remote same-run checkpoint may contribute a genuinely committed later
 // stage and its output without discarding the local checkpoint's earlier data.
 {
@@ -77,7 +91,7 @@ const make = (overrides = {}) => ({
   const localOtherTopic = make({ context: { topic: "Tema anterior" } });
   const remoteExpectedTopic = make({ runId: "remote-topic-run", context: { topic: "Tema nuevo" } });
   assert.equal(reconcile(localOtherTopic, remoteExpectedTopic, "Tema nuevo").runId, "remote-topic-run");
-  assert.equal(reconcile(localOtherTopic, remoteExpectedTopic, "Tema desconocido").runId, "local-run");
+  assert.equal(reconcile(localOtherTopic, remoteExpectedTopic, "Tema desconocido").runId, "run-local");
 }
 
 // No local state allows a valid remote checkpoint to bootstrap recovery.
@@ -86,4 +100,4 @@ const make = (overrides = {}) => ({
   assert.equal(reconcile(null, remote, "Tema A"), remote);
 }
 
-console.log("Checkpoint reconciliation contract: 6 scenarios passed.");
+console.log("Checkpoint reconciliation contract: 7 scenarios passed.");
