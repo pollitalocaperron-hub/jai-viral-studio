@@ -651,7 +651,7 @@ export function normalizeOversizedSemanticEffects(shots) {
   return { corrected, correctedRoles, correctedLayers };
 }
 
-export export function normalizePrimaryObjectIllustrationDetail(shots) {
+export function normalizePrimaryObjectIllustrationDetail(shots) {
   let corrected = 0;
   const correctedLayers = [];
   const fmt = value => String(Number(value.toFixed(2)));
