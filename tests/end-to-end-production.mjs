@@ -1038,7 +1038,7 @@ try {
           ["checkpoint-save-enter", "checkpoint-reconcile", "checkpoint-save-commit",
            "checkpoint-remote-reconcile", "checkpoint-key-write-start", "checkpoint-key-write-commit",
            "checkpoint-remote-save-start", "checkpoint-remote-save-done", "checkpoint-remote-project-start",
-           "checkpoint-remote-project-done", "checkpoint-remote-final-save-start", "checkpoint-remote-final-save-done",
+           "checkpoint-remote-project-done", "checkpoint-remote-project-skip", "checkpoint-remote-final-save-start", "checkpoint-remote-final-save-done",
            "restore-local-reconcile-write", "restore-local-reconcile-commit",
            "autosave-choose", "autosave-commit", "orchestrator-persist-done",
            "orchestrator-stage-run-enter", "orchestrator-stage-run-done"].includes(event.event)).slice(-40)
@@ -1137,6 +1137,13 @@ try {
   const durableCheckpoint = recoveryPair?.checkpoint;
   assert.deepEqual(firstCheckpoint, durableCheckpoint, "The project snapshot and durable checkpoint must represent the same production run. Trace=" + JSON.stringify(await page.evaluate(() => window.__jaiRecoveryTrace || [])));
   assert.deepEqual(firstCheckpoint.completed, ["plan", "director", "visuals"], "Completed app stages must be checkpointed before the simulated inspector blocks the run; narration must not start before visual approval. Snapshot=" + JSON.stringify(firstCheckpoint) + " Durable=" + JSON.stringify(durableCheckpoint));
+  const remoteSyncTrace = await page.evaluate(() => window.__jaiRecoveryTrace || []);
+  const remoteProjectStarts = remoteSyncTrace.filter(event => event.event === "checkpoint-remote-project-start").length;
+  const remoteProjectSkips = remoteSyncTrace.filter(event => event.event === "checkpoint-remote-project-skip").length;
+  const checkpointSaves = remoteSyncTrace.filter(event => event.event === "checkpoint-save-enter").length;
+  assert.ok(remoteProjectSkips > 0 && remoteProjectStarts < checkpointSaves,
+    "Unchanged project media must be reused instead of uploaded again for every stage checkpoint: " +
+    JSON.stringify({ remoteProjectStarts, remoteProjectSkips, checkpointSaves }));
   assert.equal(firstCheckpoint.status, "failed");
   assert.equal(firstCheckpoint.error.code, "SIMULATED_INSPECTION");
   assert.equal(counters.narrate, providerCallsBeforeOrchestration.narrate, "Already generated narration must not be requested again by orchestration");
