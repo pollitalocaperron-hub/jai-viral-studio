@@ -1058,7 +1058,8 @@ try {
   const beforeFirstReload = await page.evaluate(async waitTrace => {
     const snapshot = await readJaiRecoveryRaw(JAI_AUTOSAVE_KEY);
     const checkpoint = await readJaiRecoveryRaw("latest-production-run");
-    return { snapshotCheckpoint: snapshot?.productionRun || null, checkpoint, waitTrace };
+    return { snapshotCheckpoint: snapshot?.productionRun || null, checkpoint, waitTrace,
+      trace: window.__jaiRecoveryTrace || [] };
   }, durableBoundary);
   assert.equal(beforeFirstReload.checkpoint?.runId, firstLocalCommit.checkpoint.runId,
     "The pre-reload durable checkpoint must belong to the newly initialized orchestration run: " +
@@ -1159,7 +1160,9 @@ try {
   const durableCheckpoint = recoveryPair?.checkpoint;
   assert.deepEqual(firstCheckpoint, durableCheckpoint, "The project snapshot and durable checkpoint must represent the same production run. Trace=" + JSON.stringify(await page.evaluate(() => window.__jaiRecoveryTrace || [])));
   assert.deepEqual(firstCheckpoint.completed, ["plan", "director", "visuals"], "Completed app stages must be checkpointed before the simulated inspector blocks the run; narration must not start before visual approval. Snapshot=" + JSON.stringify(firstCheckpoint) + " Durable=" + JSON.stringify(durableCheckpoint));
-  const remoteSyncTrace = await page.evaluate(() => window.__jaiRecoveryTrace || []);
+  // Reload resets the in-memory trace; use the captured pre-reload trace
+  // for remote project reuse metrics and the post-reload trace for recovery.
+  const remoteSyncTrace = beforeFirstReload.trace || [];
   const remoteProjectStarts = remoteSyncTrace.filter(event => event.event === "checkpoint-remote-project-start").length;
   const remoteProjectSkips = remoteSyncTrace.filter(event => event.event === "checkpoint-remote-project-skip").length;
   const checkpointSaves = remoteSyncTrace.filter(event => event.event === "checkpoint-save-enter").length;
