@@ -1037,8 +1037,11 @@ try {
         trace: (window.__jaiRecoveryTrace || []).filter(event =>
           ["checkpoint-save-enter", "checkpoint-reconcile", "checkpoint-save-commit",
            "checkpoint-remote-reconcile", "checkpoint-key-write-start", "checkpoint-key-write-commit",
+           "checkpoint-remote-save-start", "checkpoint-remote-save-done", "checkpoint-remote-project-start",
+           "checkpoint-remote-project-done", "checkpoint-remote-final-save-start", "checkpoint-remote-final-save-done",
            "restore-local-reconcile-write", "restore-local-reconcile-commit",
-           "autosave-choose", "autosave-commit", "orchestrator-persist-done"].includes(event.event)).slice(-40)
+           "autosave-choose", "autosave-commit", "orchestrator-persist-done",
+           "orchestrator-stage-run-enter", "orchestrator-stage-run-done"].includes(event.event)).slice(-40)
       };
     }, beforeFirstReload.waitTrace)));  assert.equal(beforeFirstReload.checkpoint?.currentStage, "director");
   assert.equal(beforeFirstReload.snapshotCheckpoint?.runId, beforeFirstReload.checkpoint.runId,
