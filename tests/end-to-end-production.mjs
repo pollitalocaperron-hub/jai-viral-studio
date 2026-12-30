@@ -366,6 +366,11 @@ try {
   const remoteCheckpointRecords = new Map();
   const remoteArtifactRecords = new Map();
   let remoteCheckpointWrites = 0, remoteArtifactWrites = 0;
+  let holdFirstRemoteCheckpointRead = false, firstRemoteCheckpointReadSeen = false;
+  let resolveFirstRemoteCheckpointRead;
+  const firstRemoteCheckpointReadStarted = new Promise(resolve => { resolveFirstRemoteCheckpointRead = resolve; });
+  let releaseFirstRemoteCheckpointRead;
+  const firstRemoteCheckpointReadGate = new Promise(resolve => { releaseFirstRemoteCheckpointRead = resolve; });
   await page.route("https://jai-viral-studio-api-dev.cesarjulio21hdz.workers.dev/api/productions/**", async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -406,6 +411,11 @@ try {
     }
     assert.equal(resource, "checkpoint");
     if (request.method() === "GET") {
+      if (holdFirstRemoteCheckpointRead && !firstRemoteCheckpointReadSeen) {
+        firstRemoteCheckpointReadSeen = true;
+        resolveFirstRemoteCheckpointRead();
+        await firstRemoteCheckpointReadGate;
+      }
       const record = remoteCheckpointRecords.get(productionId);
       await route.fulfill(record
         ? { status: 200, contentType: "application/json", headers: corsHeaders, body: JSON.stringify(record) }
@@ -900,6 +910,9 @@ try {
     updateRenderGate();
   });
   const providerCallsBeforeOrchestration = { ...counters };
+  /* Hold the first remote read open. The local checkpoint must already be
+     durable and recoverable before this network dependency is released. */
+  holdFirstRemoteCheckpointRead = true;
   const immediateResetStatus = await page.evaluate(() => {
     // Dispatch both clicks in one browser task so the reset check observes the
     // synchronous production lock, rather than racing a fast mocked provider.
@@ -908,6 +921,51 @@ try {
     return document.querySelector("#status")?.textContent || "";
   });
   assert.match(immediateResetStatus, /Espera a que termine la tarea actual/i, "A project reset must be blocked while the orchestrator owns the active production");
+  try {
+    await Promise.race([
+      firstRemoteCheckpointReadStarted,
+      new Promise((_, reject) => setTimeout(() => reject(new Error("The first remote checkpoint read did not start.")), 10000))
+    ]);
+    const firstLocalCommit = await page.evaluate(async () => {
+      const pair = await readJaiRecoveryPair();
+      const trace = window.__jaiRecoveryTrace || [];
+      return {
+        snapshot: pair?.snapshot || null,
+        checkpoint: pair?.checkpoint || null,
+        localCommitObserved: trace.some(event => event.event === "checkpoint-save-commit" && event.stage === null),
+        trace
+      };
+    });
+    assert.ok(firstLocalCommit.localCommitObserved, "The first local checkpoint transaction must commit before the remote read is allowed to finish.");
+    assert.ok(firstLocalCommit.snapshot?.topic, "The initial local write must include a recoverable project identity.");
+    assert.ok(firstLocalCommit.snapshot?.data?.story?.length > 0, "The initial local write must include the generated storyboard.");
+    assert.ok(firstLocalCommit.snapshot?.plan, "The initial local write must include the production plan.");
+    assert.equal(firstLocalCommit.checkpoint?.status, "running");
+    assert.equal(firstLocalCommit.checkpoint?.currentStage, null);
+    assert.equal(firstLocalCommit.snapshot.productionRun.runId, firstLocalCommit.checkpoint.runId);
+    assert.deepEqual(firstLocalCommit.checkpoint.completed, []);
+  } finally {
+    releaseFirstRemoteCheckpointRead();
+    holdFirstRemoteCheckpointRead = false;
+  }
+  /* Let the first stage commit, then reload at a real durable boundary. The
+     next browser session must restore that checkpoint and resume without
+     rerunning the completed plan stage. */
+  await page.waitForFunction(async () => {
+    const pair = await readJaiRecoveryPair();
+    return pair?.checkpoint?.completed?.includes("plan") && pair.checkpoint.currentStage === "director";
+  }, null, { timeout: 20000 });
+  const beforeFirstReload = await page.evaluate(async () => (await readJaiRecoveryPair())?.checkpoint || null);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => (document.querySelector("#status")?.textContent || "").includes("J.A.I. recuperó tu último proyecto"), null, { timeout: 15000 });
+  const restoredFirstCheckpoint = await page.evaluate(async () => {
+    const pair = await readJaiRecoveryPair();
+    return { snapshot: pair?.snapshot || null, checkpoint: pair?.checkpoint || null };
+  });
+  assert.equal(restoredFirstCheckpoint.checkpoint?.runId, beforeFirstReload.runId, "The first orchestration checkpoint must survive an actual browser reload.");
+  assert.deepEqual(restoredFirstCheckpoint.checkpoint?.completed, ["plan"], "The recovered checkpoint must retain the stage completed before reload.");
+  assert.ok(restoredFirstCheckpoint.snapshot?.data?.story?.length > 0, "The recovered snapshot must retain the storyboard.");
+  await page.locator("#runProduction").click();
   try {
     await page.waitForFunction(async () => {
       const saved = await readJaiRecovery("latest");
