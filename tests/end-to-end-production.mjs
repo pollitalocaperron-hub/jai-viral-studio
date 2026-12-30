@@ -1024,8 +1024,8 @@ try {
         memoryCheckpoint: compact(jaiProductionRunState),
         trace: (window.__jaiRecoveryTrace || []).filter(event =>
           ["checkpoint-save-enter", "checkpoint-reconcile", "checkpoint-save-commit",
-           "checkpoint-remote-reconcile", "autosave-choose", "autosave-commit",
-           "orchestrator-persist-done"].includes(event.event)).slice(-40)
+           "checkpoint-remote-reconcile", "checkpoint-key-write-start", "checkpoint-key-write-commit",
+           "autosave-choose", "autosave-commit", "orchestrator-persist-done"].includes(event.event)).slice(-40)
       };
     })));  assert.equal(beforeFirstReload.checkpoint?.currentStage, "director");
   assert.equal(beforeFirstReload.snapshotCheckpoint?.runId, beforeFirstReload.checkpoint.runId,
