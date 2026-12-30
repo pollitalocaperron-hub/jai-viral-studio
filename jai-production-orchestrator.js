@@ -35,7 +35,9 @@ export function createProductionOrchestrator({ stages, loadCheckpoint, saveCheck
     if (running) throw new Error("Ya existe una producción en ejecución.");
     running = true;
     try {
+      if (typeof window !== "undefined") { window.__jaiRecoveryTrace = window.__jaiRecoveryTrace || []; window.__jaiRecoveryTrace.push({ event: "orchestrator-core-enter", resume, contextTopic: context?.topic || "" }); }
       let state = resume ? await loadCheckpoint() : null;
+      if (typeof window !== "undefined") window.__jaiRecoveryTrace.push({ event: "orchestrator-core-loaded", hasState: !!state, status: state?.status || "", currentStage: state?.currentStage || null, completed: [...(state?.completed || [])], retryAtMs: state?.error?.retryAtMs || null, errorCode: state?.error?.code || "" });
       const topicChanged = state?.context?.topic && context?.topic && state.context.topic !== context.topic;
       const wasWaitingRetry = state?.status === "waiting_retry";
       const previousError = state?.error;
@@ -62,6 +64,7 @@ export function createProductionOrchestrator({ stages, loadCheckpoint, saveCheck
         state.error = null;
       }
       if (!topicChanged && wasWaitingRetry && Number(previousError?.retryAtMs) > nowMs()) {
+        if (typeof window !== "undefined") window.__jaiRecoveryTrace.push({ event: "orchestrator-core-retry-gated", retryAtMs: previousError.retryAtMs, nowMs: nowMs() });
         const remaining = Math.ceil((Number(previousError.retryAtMs) - nowMs()) / 1000);
         const status = Number(previousError.status) || 429;
         const error = Object.assign(new Error("El proveedor pidió esperar "+remaining+" segundos antes de reintentar. No se realizó ninguna llamada."), { status, retryAfterSeconds: remaining });
@@ -69,6 +72,7 @@ export function createProductionOrchestrator({ stages, loadCheckpoint, saveCheck
       }
       state.status = "running";
       state.error = null;
+      if (typeof window !== "undefined") window.__jaiRecoveryTrace.push({ event: "orchestrator-core-first-persist", currentStage: state.currentStage, completed: [...state.completed] });
       await persist(state);
 
       for (const stage of stages) {
