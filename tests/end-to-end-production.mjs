@@ -483,6 +483,11 @@ try {
     errors.push("requestfailed: " + request.url() + " :: " + failure);
   });
   await page.goto("http://127.0.0.1:4174/?jaiRemoteRecovery=1", { waitUntil: "domcontentloaded" });
+  /* Do not let the startup recovery reader race a user-created project. The first
+     remote checkpoint read below must belong to the orchestrator after its local
+     seed checkpoint has committed, not to startup recovery using a newly typed topic. */
+  await page.waitForFunction(() => typeof projectRecoveryInProgress !== "undefined" && !projectRecoveryInProgress, null, { timeout: 15000 });
+  assert.equal(firstRemoteCheckpointReadSeen, false, "Startup recovery must settle before the orchestrator checkpoint test begins.");
   assert.equal(await page.locator("#pipelineProgress [data-pipeline]").count(), 7, "The production UI must expose all seven orchestrated stages");
   assert.equal(await page.locator("#pipelineOverall").innerText(), "0 de 7 etapas", "The initial progress counter must match the seven-stage pipeline");
   await page.locator("#topic").fill(realScenePlan ? "Cómo funciona la fotosíntesis: de la luz solar a la energía química" : "Cómo se transforma el chocolate al calentarse");
