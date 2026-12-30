@@ -1024,14 +1024,14 @@ try {
       trace: (await page.evaluate(() => window.__jaiRecoveryTrace || [])).slice(-36) }));
   assert.deepEqual(beforeFirstReload.checkpoint?.completed, ["plan"],
     "The raw IndexedDB checkpoint must durably contain the completed plan before reload: " +
-    JSON.stringify(await page.evaluate(async () => {
+    JSON.stringify(await page.evaluate(async waitTrace => {
       const pair = await readJaiRecoveryPair();
       const compact = value => value ? { runId: value.runId, currentStage: value.currentStage,
         completed: value.completed, attempts: value.attempts, context: value.context } : null;
       return {
         rawCheckpoint: compact(await readJaiRecoveryRaw("latest-production-run")),
         rawSnapshotCheckpoint: compact((await readJaiRecoveryRaw(JAI_AUTOSAVE_KEY))?.productionRun),
-        waitTrace: window.__jaiCheckpointWaitTrace || [],
+        waitTrace,
         reconciledCheckpoint: compact(pair?.checkpoint),
         memoryCheckpoint: compact(jaiProductionRunState),
         trace: (window.__jaiRecoveryTrace || []).filter(event =>
@@ -1040,7 +1040,7 @@ try {
            "restore-local-reconcile-write", "restore-local-reconcile-commit",
            "autosave-choose", "autosave-commit", "orchestrator-persist-done"].includes(event.event)).slice(-40)
       };
-    })));  assert.equal(beforeFirstReload.checkpoint?.currentStage, "director");
+    }, beforeFirstReload.waitTrace)));  assert.equal(beforeFirstReload.checkpoint?.currentStage, "director");
   assert.equal(beforeFirstReload.snapshotCheckpoint?.runId, beforeFirstReload.checkpoint.runId,
     "The project snapshot and standalone checkpoint must refer to the same run.");
   assert.deepEqual(beforeFirstReload.snapshotCheckpoint?.completed, ["plan"],
