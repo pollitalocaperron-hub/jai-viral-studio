@@ -145,4 +145,55 @@ const make = (overrides = {}) => ({
     "A remote bootstrap without the requested project identity must be rejected.");
 }
 
-console.log("Checkpoint reconciliation contract: 10 scenarios passed.");
+// Completed stages must be an ordered contiguous prefix, not a set.
+{
+  const outOfOrder = make({ completed: ["plan", "visuals", "director"],
+    outputs: { plan: "p", visuals: "v", director: "d" } });
+  assert.equal(completedPrefix(outOfOrder), 1,
+    "Out-of-order completed stages must not be normalized into skipped work.");
+  const nullOutput = make({ completed: ["plan"], outputs: { plan: null } });
+  assert.equal(completedPrefix(nullOutput), 0,
+    "A null stage output is not durable completion.");
+}
+
+// An attempt counter can advance state only for the active next stage.
+{
+  const local = make({ completed: ["plan"], currentStage: "director",
+    outputs: { plan: "local-plan" }, attempts: { plan: 1, director: 1, visuals: 0 } });
+  const wrongStageRemote = make({ completed: ["plan"], currentStage: "visuals",
+    status: "waiting_retry", outputs: { plan: "remote-plan" },
+    attempts: { plan: 1, director: 9, visuals: 1 },
+    error: { stage: "visuals", code: "UNRELATED_RETRY" } });
+  const chosen = reconcile(local, wrongStageRemote, "Tema A");
+  assert.equal(chosen.currentStage, "director");
+  assert.equal(chosen.status, "running");
+  assert.equal(chosen.outputs.plan, "local-plan");
+  assert.equal(chosen.attempts.director, 9, "Attempt telemetry is merged monotonically without allowing an unrelated stage to win.");
+}
+
+// Once every stage is complete, a stray retry counter cannot regress completion.
+{
+  const local = make({ status: "completed", currentStage: null, completed: [...stages],
+    outputs: Object.fromEntries(stages.map(stage => [stage, "local-" + stage])),
+    attempts: { render: 1 } });
+  const remote = make({ status: "waiting_retry", currentStage: "render", completed: [...stages],
+    outputs: Object.fromEntries(stages.map(stage => [stage, "remote-" + stage])),
+    attempts: { render: 2 }, error: { stage: "render", code: "STALE_RETRY" } });
+  const chosen = reconcile(local, remote, "Tema A");
+  assert.equal(chosen.status, "completed");
+  assert.equal(chosen.currentStage, null);
+  assert.equal(chosen.outputs.render, "local-render");
+}
+
+// Invalid numeric attempt counters are ignored rather than propagated.
+{
+  const local = make({ completed: ["plan"], currentStage: "director",
+    outputs: { plan: "local-plan" }, attempts: { director: 1 } });
+  const remote = make({ completed: ["plan"], currentStage: "director",
+    outputs: { plan: "remote-plan" }, attempts: { director: Number.POSITIVE_INFINITY } });
+  const chosen = reconcile(local, remote, "Tema A");
+  assert.equal(chosen.attempts.director, 1);
+  assert.equal(chosen.outputs.plan, "local-plan");
+}
+
+console.log("Checkpoint reconciliation contract: 14 scenarios passed.");
