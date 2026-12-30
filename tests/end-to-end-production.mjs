@@ -917,7 +917,8 @@ try {
       const store = tx.objectStore(JAI_AUTOSAVE_STORE);
       store.delete(JAI_AUTOSAVE_KEY);
       store.delete("latest-production-run");
-      store.delete("latest-render");
+      // Keep the independently exported MP4 fixture; this regression isolates
+      // project/run checkpoint recovery, not the separate render artifact.
       tx.oncomplete = resolve;
       tx.onerror = () => reject(tx.error);
       tx.onabort = () => reject(tx.error || new Error("Could not isolate the orchestrator regression checkpoint"));
