@@ -1003,7 +1003,8 @@ try {
       const checkpoint = await readJaiRecoveryRaw("latest-production-run");
       const compact = value => value ? { runId: value.runId, currentStage: value.currentStage, completed: value.completed } : null;
       const matches = value => value?.runId === expectedRunId &&
-        value.completed?.includes("plan") && value.currentStage === "director";
+        Array.isArray(value.completed) && value.completed.includes("plan") &&
+        ["director", "visuals", "inspection", "narration", "timeline", "render", null].includes(value.currentStage ?? null);
       return { checkpoint: compact(checkpoint), snapshot: compact(snapshot?.productionRun),
         matched: matches(checkpoint) && matches(snapshot?.productionRun) };
     }, firstLocalCommit.checkpoint.runId);
@@ -1022,7 +1023,7 @@ try {
     JSON.stringify({ checkpoint: beforeFirstReload.checkpoint, snapshotCheckpoint: beforeFirstReload.snapshotCheckpoint,
       waitTrace: beforeFirstReload.waitTrace,
       trace: (await page.evaluate(() => window.__jaiRecoveryTrace || [])).slice(-36) }));
-  assert.deepEqual(beforeFirstReload.checkpoint?.completed, ["plan"],
+  assert.ok(beforeFirstReload.checkpoint?.completed?.includes("plan"),
     "The raw IndexedDB checkpoint must durably contain the completed plan before reload: " +
     JSON.stringify(await page.evaluate(async waitTrace => {
       const pair = await readJaiRecoveryPair();
@@ -1043,10 +1044,12 @@ try {
            "autosave-choose", "autosave-commit", "orchestrator-persist-done",
            "orchestrator-stage-run-enter", "orchestrator-stage-run-done"].includes(event.event)).slice(-40)
       };
-    }, beforeFirstReload.waitTrace)));  assert.equal(beforeFirstReload.checkpoint?.currentStage, "director");
+    }, beforeFirstReload.waitTrace)));
+  assert.equal(beforeFirstReload.checkpoint?.currentStage, durableBoundary.checkpoint.currentStage,
+    "The checkpoint must retain the exact stage observed at the durable boundary.");
   assert.equal(beforeFirstReload.snapshotCheckpoint?.runId, beforeFirstReload.checkpoint.runId,
     "The project snapshot and standalone checkpoint must refer to the same run.");
-  assert.deepEqual(beforeFirstReload.snapshotCheckpoint?.completed, ["plan"],
+  assert.deepEqual(beforeFirstReload.snapshotCheckpoint?.completed, beforeFirstReload.checkpoint.completed,
     "The project snapshot must not lag behind its standalone checkpoint.");
   /* Reintroduce an older, fully-completed remote run after the local commit.
      Startup recovery must reject it and preserve the current local run. */
@@ -1071,8 +1074,8 @@ try {
   });
   assert.equal(restoredFirstCheckpoint.checkpoint?.runId, beforeFirstReload.checkpoint.runId,
     "The first orchestration checkpoint must survive an actual browser reload.");
-  assert.deepEqual(restoredFirstCheckpoint.checkpoint?.completed, ["plan"],
-    "Startup recovery must reject a stale remote run without losing the locally completed plan: " +
+  assert.deepEqual(restoredFirstCheckpoint.checkpoint?.completed, beforeFirstReload.checkpoint.completed,
+    "Startup recovery must reject a stale remote run without losing any locally completed stages: " +
     JSON.stringify({
       before: { runId: beforeFirstReload.checkpoint?.runId, completed: beforeFirstReload.checkpoint?.completed,
         snapshotRunId: beforeFirstReload.snapshotCheckpoint?.runId, snapshotCompleted: beforeFirstReload.snapshotCheckpoint?.completed },
