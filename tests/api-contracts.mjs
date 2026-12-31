@@ -100,11 +100,11 @@ assert.match(frontendSource, /decodeAudioData\(await blob\.arrayBuffer\(\)\)/, "
 assert.match(frontendSource, /No se llamó a Gemini ni se subió el audio/, "The local narration fallback must clearly state that the recording stays on-device.");
 assert.match(frontendSource, /async function inspectRenderedBlob/, "A browser export must be decoded and checked before a download is exposed.");
 assert.match(frontendSource, /fingerprints/, "The export QC must reject a frozen video.");
-assert.match(generationSource, /generationDeadline = Date\\.now\\(\\) \\+ 52000/, "Editorial generation must use one wall-clock budget below the 60s platform limit.");
-assert.match(generationSource, /boundedGenerationTimeout\\(6000\\)/, "Research must be bounded by the shared generation deadline.");
-assert.match(generationSource, /boundedGenerationTimeout\\(12000\\)/, "Primary provider calls must be bounded by the shared deadline.");
-assert.match(generationSource, /budgetMs: geminiBudget/, "Gemini retries must share the remaining global generation budget.");
-assert.match(generationSource, /boundedGenerationTimeout\\(8000, 900\\)/, "Storyboard repair must respect the remaining global deadline.");
+assert.ok(generationSource.includes("const generationDeadline = Date.now() + 52000"), "Editorial generation must use one wall-clock budget below the 60s platform limit.");
+assert.ok(generationSource.includes("boundedGenerationTimeout(6000)"), "Research must be bounded by the shared generation deadline.");
+assert.ok(generationSource.includes("boundedGenerationTimeout(12000)"), "Primary provider calls must be bounded by the shared deadline.");
+assert.ok(generationSource.includes("budgetMs: geminiBudget"), "Gemini retries must share the remaining global generation budget.");
+assert.ok(generationSource.includes("boundedGenerationTimeout(8000, 900)"), "Storyboard repair must respect the remaining global deadline.");
 assert.match(generationSource, /fetchGeminiWithRetry/, "Editorial Gemini calls must use the shared bounded retry policy.");
 assert.match(frontendSource, /reintento automático en esta pestaña/, "Transient 5xx recovery must be visible and bounded in the active tab.");
 assert.ok(52000 < 60000, "The global generation budget must leave response and quality-gate headroom inside Vercel's 60s limit.");
