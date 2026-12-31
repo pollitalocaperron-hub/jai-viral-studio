@@ -451,7 +451,7 @@ Return no other keys and no markdown.`;
             const repairRaw = await repairResponse.text();
             let repairBody = {};
             try { repairBody = JSON.parse(repairRaw); } catch {}
-            if (!repairResponse.ok) throw new Error("Groq HTTP " + repairResponse.status + ": " + String(repairBody?.error?.message || "").replaceAll("\\r", " ").replaceAll("\\n", " ").replaceAll("\\t", " ").slice(0, 160));
+            if (!repairResponse.ok) throw new Error("Groq HTTP " + repairResponse.status + ": " + String(repairBody?.error?.message || "").replaceAll("\r", " ").replaceAll("\n", " ").replaceAll("\t", " ").slice(0, 160));
             repairedText = repairBody.choices?.[0]?.message?.content || "";
           } else if (repairProvider === "Gemini" && process.env.GEMINI_API_KEY) {
             const repairResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent", {
@@ -463,7 +463,7 @@ Return no other keys and no markdown.`;
             const repairRaw = await repairResponse.text();
             let repairBody = {};
             try { repairBody = JSON.parse(repairRaw); } catch {}
-            if (!repairResponse.ok) throw new Error("Gemini HTTP " + repairResponse.status + ": " + String(repairBody?.error?.message || "").replaceAll("\\r", " ").replaceAll("\\n", " ").replaceAll("\\t", " ").slice(0, 160));
+            if (!repairResponse.ok) throw new Error("Gemini HTTP " + repairResponse.status + ": " + String(repairBody?.error?.message || "").replaceAll("\r", " ").replaceAll("\n", " ").replaceAll("\t", " ").slice(0, 160));
             repairedText = repairBody.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "";
           }
           if (!repairedText) throw new Error("El proveedor no devolvió el storyboard reparado.");
