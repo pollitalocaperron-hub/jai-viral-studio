@@ -1391,8 +1391,9 @@ try {
   assert.ok(remoteRebuild.audioSize > 0, "Narration must be rebuilt from remote artifacts without local project storage.");
   assert.equal(remoteRebuild.runStatus, "failed", "The remote checkpoint must restore the incomplete run state.");
   assert.equal(remoteRebuild.recoveredMp4, true, "The completed MP4 must also be restored from remote artifacts without local render storage.");
-  const inspectionAttemptsBeforeResume = Number(await page.evaluate(async () =>
-    (await readJaiRecovery("latest"))?.productionRun?.attempts?.inspection || 0));
+  // Use the pre-reload durable snapshot as the baseline. Remote bootstrap may
+  // expose a project snapshot before its standalone checkpoint read is hydrated.
+  const inspectionAttemptsBeforeResume = Number(firstCheckpoint?.attempts?.inspection || 0);
   const inspectionCallsBeforeResume = counters.inspect;
   await page.locator("#runProduction").click();
   await page.waitForFunction(async ({ previousAttempts }) => {
