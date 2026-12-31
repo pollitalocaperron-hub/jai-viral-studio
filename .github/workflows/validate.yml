@@ -158,6 +158,8 @@ jobs:
       - name: Verify deployed Vercel preview in Chromium
         env:
           JAI_PREVIEW_URL: https://jai-viral-studio-git-jai-build-production-check-744557-jai-cc19.vercel.app
+          JAI_EXPECTED_VERCEL_COMMIT: 72d7f35a74914aac7e90ee51633783b8490217ee
+          JAI_EXPECTED_VERCEL_BRANCH: jai/build-production-checkpoint-recovery
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
         run: npm run test:preview
       - name: Upload mobile preview screenshot
