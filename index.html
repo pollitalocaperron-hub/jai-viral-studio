@@ -867,8 +867,12 @@ async function inspectVisuals(internal=false){
    for(let offset=0;offset<total;offset+=4){
     const batch=auditUnits.slice(offset,offset+4);
     const images=batch.map((unit,localIndex)=>{
-     const scene=currentScenes[unit.sceneIndex],shot=unit.shot,source=vectorShotCanvas(shot,.5);
-     if(!source)throw new Error("No se pudo rasterizar la toma "+(offset+localIndex+1)+" para inspección.");
+     const scene=currentScenes[unit.sceneIndex],shot=unit.shot,assignment=window.jaiVisualAssignments?.[String(shot?.shot_id||"")],sourceImage=assignment?.prepared?.image;
+     if(!sourceImage||assignment.prepared.source_type!=="image")throw new Error("La toma "+(offset+localIndex+1)+" no tiene un recurso visual original decodificado para inspección semántica.");
+     const source=document.createElement("canvas");source.width=720;source.height=1280;
+     const sourceContext=source.getContext("2d");
+     if(!sourceContext)throw new Error("No se pudo crear el lienzo de inspección de la toma "+(offset+localIndex+1)+".");
+     const portrait=getPortraitFrame(sourceImage);sourceContext.drawImage(portrait,0,0,720,1280);
      const canvas=document.createElement("canvas");canvas.width=448;canvas.height=796;
      const ctx=canvas.getContext("2d");const scale=Math.min(canvas.width/source.width,canvas.height/source.height);
      ctx.drawImage(source,(canvas.width-source.width*scale)/2,(canvas.height-source.height*scale)/2,source.width*scale,source.height*scale);
@@ -1740,6 +1744,16 @@ function vectorShotPreview(shot,progress=.5){
 }
 function animationRendererReady(){
  if(!Array.isArray(currentShotPlan)||!currentShotPlan.length)return currentScenes.length===0;
+ // A valid vector storyboard is only a design preview. Final production requires
+ // a decoded, traceable real image/video asset assigned to every directed shot.
+ const hasVerifiedRealAsset=shot=>{
+  const assigned=window.jaiVisualAssignments?.[String(shot?.shot_id||"")];
+  const prepared=assigned?.prepared,asset=assigned?.asset;
+  return !!(prepared?.image&&prepared.source_type==="image"&&asset?.asset_id&&
+   (asset.provider||asset.source_url||asset.mime_type)&&
+   String(shot.visual_asset_id||"")===String(asset.asset_id)&&shot.visual_source_type==="image");
+ };
+ if(!currentShotPlan.every(hasVerifiedRealAsset))return false;
  const sceneSpecificRoles=new Set(["detail","prop","object","tool","ingredient","appliance","appliance_component","effect","evidence"]);
  const hasDirectedVector=shot=>{
   const layers=Array.isArray(shot?.layers)?shot.layers:[];
@@ -1903,7 +1917,7 @@ function drawVideoScene(item,index,progress,audioElapsed=0){
  const imageIndex=Number.isInteger(item?.visualIndex)?item.visualIndex:index,generated=jaiSceneImages[imageIndex];
  const generatedIsOriginal=!!(generated?.image&&generated.provider&&generated.sourceUrl&&["cc0","pdm","by"].includes(String(generated.license||"").toLowerCase()));
  const sourceImage=prepared?.source_type==="image"&&prepared.image?prepared.image:generatedIsOriginal?generated.image:null;
- if(hasRenderableVectorShot){
+ if(hasRenderableVectorShot&&!sourceImage){
   if(!paintVectorShot(ctx,w,h,vectorShot,p)){ctx.fillStyle="#071326";ctx.fillRect(0,0,w,h);ctx.fillStyle="#F4F8FF";ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="700 24px Arial";ctx.fillText("CAPAS VECTORIALES NO DISPONIBLES",w/2,h/2);return;}
  }else if(!sourceImage&&(!prepared||prepared.source_type==="image")){
   ctx.fillStyle="#071326";ctx.fillRect(0,0,w,h);
@@ -2680,21 +2694,27 @@ async function getJaiProductionOrchestrator(){
     return {ok:true,output:{shotCount:currentShotPlan.length,style:currentVisualStyleProfileId}};
    }},
    {name:"visuals",run:async()=>{
-    let ready=jaiSceneImages.length===currentScenes.length&&currentScenes.every((scene,index)=>jaiSceneImages[index]?.image);
-    let baseVisualError=null;
-    if(!ready){try{await generateAIVisuals(true);}catch(error){baseVisualError=String(error?.message||error);}}
-    ready=jaiSceneImages.length===currentScenes.length&&currentScenes.every((scene,index)=>jaiSceneImages[index]?.image);
-    let assetReport={attempted:0,assigned:0,proceduralAssigned:0,skipped:currentShotPlan.length,errors:[]};
-    for(let wait=0;wait<40&&!window.JAIAutoVisualAssets;wait++)await new Promise(resolve=>setTimeout(resolve,100));
-    /* A complete vector storyboard already renders directly from its validated
-       shot geometry. Procedural asset imports are only the fallback when base
-       scene previews could not be produced. */
-    if(!ready&&window.JAIAutoVisualAssets?.assignShotAssets)assetReport=await window.JAIAutoVisualAssets.assignShotAssets(currentShotPlan);
-    const assignedCount=currentShotPlan.filter(shot=>{const assigned=window.jaiVisualAssignments?.[shot.shot_id];return !!(assigned?.prepared||(Array.isArray(assigned?.preparedLayers)&&assigned.preparedLayers.length>=3));}).length;
-    if(!ready&&assignedCount<currentShotPlan.length)throw new Error(baseVisualError||$("visualStatus").textContent||"No se generaron ilustraciones base ni se pudieron asignar recursos alternativos a todas las tomas.");
-    if(assetReport.assigned||assetReport.proceduralAssigned)$("visualStatus").textContent="Recursos visuales asignados automáticamente: "+assetReport.assigned+" originales Openverse verificados y "+assetReport.proceduralAssigned+" ilustraciones 2D procedurales locales.";
-    else $("visualStatus").textContent="Las escenas visuales usan imágenes originales con licencia y fuente verificables.";
-    return {ok:true,output:{sceneImages:jaiSceneImages.length,assignedShots:assignedCount,renderer:ready?"vector-2d":"procedural-2d-fallback",openverse:assetReport}};
+    if(!jaiSceneImages.length||!currentScenes.every((scene,index)=>jaiSceneImages[index]?.image))await generateAIVisuals(true);
+    for(let wait=0;wait<80&&!window.JAIAutoVisualAssets?.assignShotAssets;wait++)await new Promise(resolve=>setTimeout(resolve,100));
+    if(!window.JAIAutoVisualAssets?.assignShotAssets)throw Object.assign(new Error("El puente de recursos visuales reales no está disponible; las capas vectoriales se conservan solo como previsualización."),{code:"REAL_VISUAL_ASSET_BRIDGE_UNAVAILABLE"});
+    const assetReport=await window.JAIAutoVisualAssets.assignShotAssets(currentShotPlan);
+    const assignedCount=currentShotPlan.filter(shot=>{
+     const assigned=window.jaiVisualAssignments?.[String(shot.shot_id||"")];
+     return !!(assigned?.prepared?.image&&assigned.prepared.source_type==="image"&&assigned.asset?.asset_id&&shot.visual_source_type==="image");
+    }).length;
+    if(assignedCount!==currentShotPlan.length){
+     const details=(assetReport.errors||[]).slice(0,4).map(item=>item.shot_id+": "+item.message).join(" | ");
+     throw Object.assign(new Error("Solo "+assignedCount+" de "+currentShotPlan.length+" tomas tienen recursos reales decodificados y trazables. No se exportará una secuencia de tarjetas vectoriales. "+details),{code:"REAL_VISUAL_ASSETS_INCOMPLETE"});
+    }
+    jaiSceneImages=currentScenes.map((scene,index)=>{
+     const shot=currentShotPlan.find(item=>Number(item.scene_index)===index);
+     const assigned=window.jaiVisualAssignments?.[String(shot?.shot_id||"")];
+     if(!assigned?.prepared?.image)throw new Error("Falta el recurso visual decodificado de la escena "+(index+1)+".");
+     return {image:assigned.prepared.image,shot:shot.subject,time:scene.time,sceneIndex:index,prompt:shot.visual_prompt_en,provider:assigned.asset.provider||"Recurso visual original",assetTitle:assigned.asset.title||shot.subject,sourceUrl:assigned.asset.source_url||"",license:assigned.asset.license||"local"};
+    });
+    renderVisualScenes();renderTimeline();updateRenderGate();scheduleJaiAutosave();
+    $("visualStatus").textContent="Recursos reales decodificados y asignados: "+assignedCount+"/"+currentShotPlan.length+". La exportación usará estos originales; la geometría vectorial queda como dirección/previsualización, no como metraje.";
+    return {ok:true,output:{sceneImages:jaiSceneImages.length,assignedShots:assignedCount,renderer:"licensed-real-image-motion",openverse:assetReport}};
    }},
    {name:"inspection",run:async()=>{
     const previousAudit=visualAuditResults.map(item=>item?{...item}:null);
