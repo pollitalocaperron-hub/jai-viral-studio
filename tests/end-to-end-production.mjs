@@ -411,7 +411,27 @@ try {
   // Deterministic image bytes for the asset-import contract; the semantic
   // inspector remains mocked separately and never treats this pixel fixture
   // as evidence of production visual quality.
-  const fixturePng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jkWQAAAAASUVORK5CYII=", "base64");
+  // Generate a standards-compliant raster with Chromium's own PNG encoder.
+  // The former hand-copied 1x1 fixture was accepted by some decoders but rejected
+  // by Chromium createImageBitmap, causing every otherwise valid asset import to fail.
+  const fixturePngBase64 = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 64; canvas.height = 64;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Could not create the deterministic visual-asset fixture canvas.");
+    for (let y = 0; y < 64; y += 1) {
+      for (let x = 0; x < 64; x += 1) {
+        const band = Math.floor(x / 8) + Math.floor(y / 8);
+        context.fillStyle = "rgb(" + (32 + (band * 17) % 190) + "," + (48 + (x * 3) % 170) + "," + (64 + (y * 2) % 160) + ")";
+        context.fillRect(x, y, 1, 1);
+      }
+    }
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  const fixturePng = Buffer.from(fixturePngBase64, "base64");
+  assert.ok(fixturePng.length > 100, "The visual-asset fixture must contain a nontrivial PNG raster.");
+  assert.equal(fixturePng.readUInt32BE(16), 64, "The visual-asset fixture must have a decodable 64px width.");
+  assert.equal(fixturePng.readUInt32BE(20), 64, "The visual-asset fixture must have a decodable 64px height.");
   await page.route("https://thumb.wikimedia.org/**", route => route.fulfill({
     status: 200, contentType: "image/png",
     headers: { "Access-Control-Allow-Origin": "*" }, body: fixturePng
