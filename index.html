@@ -1726,6 +1726,31 @@ function createJaiSoundCue(context,destination,cue,when){
  gain.gain.setValueAtTime(.0001,when);gain.gain.exponentialRampToValueAtTime(kind==="impact"?.16:.075,when+.018);gain.gain.exponentialRampToValueAtTime(.0001,when+duration);
  osc.connect(filter);filter.connect(gain);gain.connect(destination);osc.start(when);osc.stop(when+duration+.025);
 }
+function createJaiMusicBed(context,destination,when,duration){
+ const total=Math.max(1,Number(duration)||1),end=when+total;
+ const chords=[
+  [261.63,329.63,392.00,130.81],
+  [220.00,261.63,329.63,110.00],
+  [174.61,220.00,261.63,87.31],
+  [196.00,246.94,293.66,98.00]
+ ];
+ const filter=context.createBiquadFilter();filter.type="lowpass";filter.frequency.setValueAtTime(1150,when);
+ const master=context.createGain();master.gain.setValueAtTime(.0001,when);
+ master.gain.linearRampToValueAtTime(.034,when+Math.min(1.6,total*.12));
+ if(total>2.2)master.gain.setValueAtTime(.034,end-1);
+ master.gain.linearRampToValueAtTime(.0001,end);
+ filter.connect(master);master.connect(destination);
+ for(let voice=0;voice<4;voice++){
+  const oscillator=context.createOscillator(),voiceGain=context.createGain();
+  oscillator.type=voice===3?"sine":"triangle";
+  voiceGain.gain.value=voice===3?.28:.19;
+  for(let bar=0;bar*4<total;bar++){
+   oscillator.frequency.setValueAtTime(chords[bar%chords.length][voice],when+bar*4);
+  }
+  oscillator.connect(voiceGain);voiceGain.connect(filter);
+  oscillator.start(when);oscillator.stop(end+.04);
+ }
+}
 function collectJaiSoundEvents(items,trackOffset=0){
  const events=[];let cursor=0;const offset=Math.max(0,Number(trackOffset)||0);
  for(const item of items){
@@ -2166,6 +2191,10 @@ async function renderVideo(){
    const effectsBus=kokoroAudioContext.createGain();effectsBus.gain.value=.82;effectsBus.connect(destination);
    const timing=getAudioTrackTiming(timelineState.items.reduce((sum,item)=>sum+Math.max(.1,Number(item.seconds)||0),0));audioStartOffset=timing.offset;
    const soundEvents=collectJaiSoundEvents(timelineState.items,timing.offset),cueStart=kokoroAudioContext.currentTime+.12;
+   // A quiet original ambient bed is synthesized locally with Web Audio; no
+   // external music service, paid asset, or unlicensed recording is required.
+   const musicBus=kokoroAudioContext.createGain();musicBus.gain.value=.72;musicBus.connect(destination);
+   createJaiMusicBed(kokoroAudioContext,musicBus,cueStart,timelineState.items.reduce((sum,item)=>sum+Math.max(.1,Number(item.seconds)||.1),0));
    soundEvents.forEach(event=>createJaiSoundCue(kokoroAudioContext,effectsBus,event.cue,cueStart+event.at));
    audioSource=kokoroAudioContext.createBufferSource();audioSource.buffer=audioBuffer;
    const edit=getAudioEdit(),gainNode=kokoroAudioContext.createGain();
