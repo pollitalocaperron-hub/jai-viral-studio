@@ -186,7 +186,8 @@ function updateRenderGate(){
  const audioTiming=voiceReady&&timelineDuration?getAudioTrackTiming(timelineDuration):null;
  const audioFits=!audioTiming||audioTiming.withinRateRange;
  const animationReady=animationRendererReady();
- const ready=!!(currentDurationValidation?.within_tolerance&&timelineState.items.length&&voiceReady&&audioFits&&visualAuditPassed()&&jaiSceneImages.length===currentScenes.length&&currentScenes.every((scene,index)=>jaiSceneImages[index]?.image)&&animationReady);
+ const editorialReady=currentPlanData?.fallback_mode!==true&&currentPlanData?.production_readiness?.ready!==false;
+ const ready=!!(editorialReady&&currentDurationValidation?.within_tolerance&&timelineState.items.length&&voiceReady&&audioFits&&visualAuditPassed()&&jaiSceneImages.length===currentScenes.length&&currentScenes.every((scene,index)=>jaiSceneImages[index]?.image)&&animationReady);
  $("renderVideo").disabled=!ready||renderRecording;
  if(timelineState.items.length){const imagesReady=jaiSceneImages.length===currentScenes.length&&currentScenes.length>0&&currentScenes.every((scene,index)=>jaiSceneImages[index]?.image);const voiceReady=!!(kokoroAudioBlob&&kokoroAudioDuration>0);const montageReady=imagesReady&&voiceReady&&visualAuditPassed()&&animationReady;setPipelineStage("timeline",montageReady?100:0,montageReady?"Montaje audiovisual con imágenes originales validado": "Montaje · faltan imágenes originales, narración o aprobación visual",montageReady?"done":"idle");}
  if(!ready&&!renderRecording){
@@ -731,6 +732,7 @@ async function designAnimationShots(internal=false){
  }finally{shotPlanningInProgress=false;button.disabled=false;$("makeVisuals").disabled=false;}
 }
 async function generateAIVisuals(internal=false){
+ if(currentPlanData?.fallback_mode===true||currentPlanData?.production_readiness?.ready===false){$("visualStatus").textContent="Producción bloqueada por calidad editorial: "+(currentPlanData?.production_readiness?.issues||["El plan no acredita contenido temático y narrativo suficiente."]).join(" ");return;}
  if(currentPlanData?.clarification_required){$("visualStatus").textContent="Producción visual detenida: "+(currentPlanData.clarification_question||"primero aclara el enfoque del tema.");return;}
  const productionCheck=validateStoryboardForProduction();if(!productionCheck.ok){$("visualStatus").textContent="Producción visual bloqueada: "+productionCheck.reason;return;}
  if((jaiProductionRunning&&!internal)||projectRecoveryInProgress||planningInProgress||shotPlanningInProgress||visualGenerationRunning||narrationGenerating||renderRecording){$("visualStatus").textContent="Espera a que termine la tarea actual antes de generar escenas.";return;}
@@ -2895,6 +2897,7 @@ async function getJaiProductionOrchestrator(){
  return jaiProductionOrchestrator;
 }
 async function runJaiProduction(){
+ if(currentPlanData?.fallback_mode===true||currentPlanData?.production_readiness?.ready===false){$("status").textContent="No se iniciará la producción: el plan editorial es un borrador de contingencia o no supera la validación de pertinencia temática y narrativa. Recupera la generación con IA y prepara un guion específico antes de exportar.";return;}
  const runFlags={jaiProductionRunning,projectRecoveryInProgress,planningInProgress,shotPlanningInProgress,visualGenerationRunning,narrationGenerating,renderRecording};
  window.__jaiRecoveryTrace=window.__jaiRecoveryTrace||[];
  if(Object.values(runFlags).some(Boolean)){window.__jaiRecoveryTrace.push({event:"orchestrator-run-skipped",flags:runFlags});return;}
