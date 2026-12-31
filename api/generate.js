@@ -39,7 +39,9 @@ async function generatePlanHandler(req, res) {
   async function fetchResearchSources(query) {
     try {
       const url = "https://api.openalex.org/works?search=" + encodeURIComponent(query) + "&sort=relevance_score:desc&per-page=16&select=id,doi,title,type,publication_year,authorships,primary_location,abstract_inverted_index,cited_by_count";
-      const researchTimeout = boundedGenerationTimeout(6000);\n      if (!researchTimeout) return [];\n      const response = await fetch(url, { signal: AbortSignal.timeout(researchTimeout), headers: { "Accept": "application/json", "User-Agent": "JAI-Viral-Studio/1.0 (open educational production)" } });
+      const researchTimeout = boundedGenerationTimeout(6000);
+      if (!researchTimeout) return [];
+      const response = await fetch(url, { signal: AbortSignal.timeout(researchTimeout), headers: { "Accept": "application/json", "User-Agent": "JAI-Viral-Studio/1.0 (open educational production)" } });
       if (!response.ok) throw new Error("OpenAlex HTTP " + response.status);
       const body = await response.json();
       return (body.results || []).slice(0, 6).map((work, index) => {
@@ -56,7 +58,8 @@ async function generatePlanHandler(req, res) {
   }
   const researchQuery = topic.trim();
   const researchSources = await fetchResearchSources(researchQuery);
-  const researchContext = researchSources.length ? researchSources.map(s => "[" + s.id + "] " + s.title + " (" + (s.year || "año no indicado") + "; tipo: " + (s.type || "no indicado") + "; publicación: " + (s.source_name || "no indicada") + "). Autores: " + (s.authors || "no disponibles") + ". DOI/URL: " + (s.url || "no disponible") + ". Resumen: " + (s.abstract || "sin resumen recuperado")).join("\n") : "No se recuperaron fuentes académicas. No afirmes que la investigación fue verificada."
+  const researchContext = researchSources.length ? researchSources.map(s => "[" + s.id + "] " + s.title + " (" + (s.year || "año no indicado") + "; tipo: " + (s.type || "no indicado") + "; publicación: " + (s.source_name || "no indicada") + "). Autores: " + (s.authors || "no disponibles") + ". DOI/URL: " + (s.url || "no disponible") + ". Resumen: " + (s.abstract || "sin resumen recuperado")).join("
+") : "No se recuperaron fuentes académicas. No afirmes que la investigación fue verificada."
   const prompt = [
     "Eres el equipo editorial y director de producción de J.A.I. Crea un video vertical 9:16. Devuelve SOLO JSON válido.",
     "BIBLIA DE TEMPORADA (continuidad obligatoria; no reinicies personajes, relaciones, hechos ni misterios): " + (safeSeriesBible || "Temporada nueva; crea episodio 1 y establece canon inicial.") + ". Selecciona el episodio siguiente indicado por la biblia y respeta su arco. Devuelve episode_number, episode_summary, episode_events (array), character_updates (array), relationship_updates (array), world_state y open_threads.",
@@ -108,7 +111,8 @@ async function generatePlanHandler(req, res) {
     "OBJETIVO DE INTERACCIÓN: " + ctaInstruction,
     "NOTAS DEL USUARIO: " + safeNotes,
     "MEMORIA EDITORIAL (solo diversidad creativa; nunca evidencia): " + (safeLearningMemory || "Sin historial")
-  ].join("\n");
+  ].join("
+");
 
   try {
     // Proveedor principal: Groq GPT-OSS 120B. Gemini queda como respaldo.
@@ -120,7 +124,9 @@ async function generatePlanHandler(req, res) {
     const groqKey = process.env.GROQ_API_KEY;
     if (groqKey) {
       try {
-        const groqTimeout = boundedGenerationTimeout(12000);\n        if (!groqTimeout) throw new Error("Se agotó el presupuesto global antes de llamar a Groq.");\n        const groqResponse = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        const groqTimeout = boundedGenerationTimeout(12000);
+        if (!groqTimeout) throw new Error("Se agotó el presupuesto global antes de llamar a Groq.");
+        const groqResponse = await fetch("https://api.groq.com/openai/v1/chat/completions", {
           method: "POST",
           headers: {
             "Authorization": `Bearer ${groqKey}`,
@@ -199,7 +205,9 @@ async function generatePlanHandler(req, res) {
             signal: AbortSignal.timeout(timeoutMs)
           }
         );
-        const geminiBudget = Math.min(15000, Math.max(0, remainingGenerationMs() - 1200));\n        if (geminiBudget < 2000) throw Object.assign(new Error("Se agotó el presupuesto global antes del respaldo Gemini."), { name: "TimeoutError" });\n        const geminiAttempt = await fetchGeminiWithRetry(geminiRequest, { timeoutMs: Math.min(12000, geminiBudget - 1000), budgetMs: geminiBudget, maxAttempts: 2 });
+        const geminiBudget = Math.min(15000, Math.max(0, remainingGenerationMs() - 1200));
+        if (geminiBudget < 2000) throw Object.assign(new Error("Se agotó el presupuesto global antes del respaldo Gemini."), { name: "TimeoutError" });
+        const geminiAttempt = await fetchGeminiWithRetry(geminiRequest, { timeoutMs: Math.min(12000, geminiBudget - 1000), budgetMs: geminiBudget, maxAttempts: 2 });
         geminiResponse = geminiAttempt.response;
         var geminiDeferredRetryAfterSeconds = geminiAttempt.deferredRetryAfterSeconds;
       } catch (error) {
@@ -220,8 +228,10 @@ async function generatePlanHandler(req, res) {
       }
 
       if (!geminiResponse.ok) {
-        const detail = String(geminiData?.error?.message || "Sin detalle").replace(/[\r\n\t]+/g, " ").slice(0, 240);
-        const groqDetail = String(groqFailure || "Groq no disponible").replace(/[\r\n\t]+/g, " ").slice(0, 180);
+        const detail = String(geminiData?.error?.message || "Sin detalle").replace(/[\r
+\t]+/g, " ").slice(0, 240);
+        const groqDetail = String(groqFailure || "Groq no disponible").replace(/[\r
+\t]+/g, " ").slice(0, 180);
         console.error("[JAI][Gemini] HTTP", geminiResponse.status, detail.slice(0, 500), "| Groq:", groqDetail);
         if (geminiResponse.status === 429) {
           console.warn("[JAI] Gemini agotó cuota; editor local.");
@@ -446,7 +456,8 @@ Return no other keys and no markdown.`;
             const repairRaw = await repairResponse.text();
             let repairBody = {};
             try { repairBody = JSON.parse(repairRaw); } catch {}
-            if (!repairResponse.ok) throw new Error("Groq HTTP " + repairResponse.status + ": " + String(repairBody?.error?.message || "").replace(/[\\r\\n\\t]+/g, " ").slice(0, 160));
+            if (!repairResponse.ok) throw new Error("Groq HTTP " + repairResponse.status + ": " + String(repairBody?.error?.message || "").replace(/[\\r\
+\\t]+/g, " ").slice(0, 160));
             repairedText = repairBody.choices?.[0]?.message?.content || "";
           } else if (repairProvider === "Gemini" && process.env.GEMINI_API_KEY) {
             const repairResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent", {
@@ -458,7 +469,8 @@ Return no other keys and no markdown.`;
             const repairRaw = await repairResponse.text();
             let repairBody = {};
             try { repairBody = JSON.parse(repairRaw); } catch {}
-            if (!repairResponse.ok) throw new Error("Gemini HTTP " + repairResponse.status + ": " + String(repairBody?.error?.message || "").replace(/[\\r\\n\\t]+/g, " ").slice(0, 160));
+            if (!repairResponse.ok) throw new Error("Gemini HTTP " + repairResponse.status + ": " + String(repairBody?.error?.message || "").replace(/[\\r\
+\\t]+/g, " ").slice(0, 160));
             repairedText = repairBody.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "";
           }
           if (!repairedText) throw new Error("El proveedor no devolvió el storyboard reparado.");
