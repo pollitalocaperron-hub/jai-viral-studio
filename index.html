@@ -2849,12 +2849,24 @@ async function getJaiProductionOrchestrator(){
   loadCheckpoint:async()=>{
    window.__jaiRecoveryTrace=window.__jaiRecoveryTrace||[];
    window.__jaiRecoveryTrace.push({event:"checkpoint-load-local-start"});
-   /* The first checkpoint must never wait for a network round-trip. Restore
-      local IndexedDB first; remote reconciliation happens only after the
-      initial local checkpoint and project snapshot have committed. */
+   /* restoreJaiRecovery has already reconciled local/remote state and hydrated
+      this in-memory checkpoint before the user can resume. Reuse that exact
+      canonical object instead of opening a second IndexedDB read transaction
+      during the same recovery turn; this avoids a redundant reader contending
+      with the just-completed recovery transaction. */
+   const hydratedCheckpoint=jaiProductionRunState?.version===1&&
+    (!context?.topic||jaiProductionRunState.context?.topic===context.topic)
+     ?jaiProductionRunState:null;
+   if(hydratedCheckpoint){
+    jaiLoadedLocalCheckpoint=hydratedCheckpoint;
+    window.__jaiRecoveryTrace.push({event:"checkpoint-load-hydrated-memory",runId:hydratedCheckpoint.runId,topic:hydratedCheckpoint.context?.topic||""});
+    return structuredClone(hydratedCheckpoint);
+   }
+   /* A cold start without a hydrated checkpoint still restores local IndexedDB
+      first; remote reconciliation is never awaited by the orchestration core. */
    const pair=await readJaiRecoveryPair();
    const snapshot=pair?.snapshot||null;
-   const localCheckpoint=pair?.checkpoint||snapshot?.productionRun||jaiProductionRunState||null;
+   const localCheckpoint=pair?.checkpoint||snapshot?.productionRun||null;
    jaiLoadedLocalCheckpoint=localCheckpoint;
    if(localCheckpoint)jaiProductionRunState=localCheckpoint;
    window.__jaiRecoveryTrace.push({event:"checkpoint-load-local-done",hasState:!!localCheckpoint,runId:localCheckpoint?.runId||null});
