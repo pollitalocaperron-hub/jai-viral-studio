@@ -39,7 +39,9 @@ async function generatePlanHandler(req, res) {
   async function fetchResearchSources(query) {
     try {
       const url = "https://api.openalex.org/works?search=" + encodeURIComponent(query) + "&sort=relevance_score:desc&per-page=16&select=id,doi,title,type,publication_year,authorships,primary_location,abstract_inverted_index,cited_by_count";
-      const researchTimeout = boundedGenerationTimeout(6000);\n      if (!researchTimeout) return [];\n      const response = await fetch(url, { signal: AbortSignal.timeout(researchTimeout), headers: { "Accept": "application/json", "User-Agent": "JAI-Viral-Studio/1.0 (open educational production)" } });
+      const researchTimeout = boundedGenerationTimeout(6000);
+      if (!researchTimeout) return [];
+      const response = await fetch(url, { signal: AbortSignal.timeout(researchTimeout), headers: { "Accept": "application/json", "User-Agent": "JAI-Viral-Studio/1.0 (open educational production)" } });
       if (!response.ok) throw new Error("OpenAlex HTTP " + response.status);
       const body = await response.json();
       return (body.results || []).slice(0, 6).map((work, index) => {
@@ -120,7 +122,9 @@ async function generatePlanHandler(req, res) {
     const groqKey = process.env.GROQ_API_KEY;
     if (groqKey) {
       try {
-        const groqTimeout = boundedGenerationTimeout(12000);\n        if (!groqTimeout) throw new Error("Se agotó el presupuesto global antes de llamar a Groq.");\n        const groqResponse = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        const groqTimeout = boundedGenerationTimeout(12000);
+        if (!groqTimeout) throw new Error("Se agotó el presupuesto global antes de llamar a Groq.");
+        const groqResponse = await fetch("https://api.groq.com/openai/v1/chat/completions", {
           method: "POST",
           headers: {
             "Authorization": `Bearer ${groqKey}`,
@@ -199,7 +203,9 @@ async function generatePlanHandler(req, res) {
             signal: AbortSignal.timeout(timeoutMs)
           }
         );
-        const geminiBudget = Math.min(15000, Math.max(0, remainingGenerationMs() - 1200));\n        if (geminiBudget < 2000) throw Object.assign(new Error("Se agotó el presupuesto global antes del respaldo Gemini."), { name: "TimeoutError" });\n        const geminiAttempt = await fetchGeminiWithRetry(geminiRequest, { timeoutMs: Math.min(12000, geminiBudget - 1000), budgetMs: geminiBudget, maxAttempts: 2 });
+        const geminiBudget = Math.min(15000, Math.max(0, remainingGenerationMs() - 1200));
+        if (geminiBudget < 2000) throw Object.assign(new Error("Se agotó el presupuesto global antes del respaldo Gemini."), { name: "TimeoutError" });
+        const geminiAttempt = await fetchGeminiWithRetry(geminiRequest, { timeoutMs: Math.min(12000, geminiBudget - 1000), budgetMs: geminiBudget, maxAttempts: 2 });
         geminiResponse = geminiAttempt.response;
         var geminiDeferredRetryAfterSeconds = geminiAttempt.deferredRetryAfterSeconds;
       } catch (error) {
