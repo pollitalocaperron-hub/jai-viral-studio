@@ -65,6 +65,7 @@ export function buildLocalEditorialPlan({ topic, duration = "45–60 segundos", 
       warning: "El borrador local no ha sido validado por un modelo de IA ni por fuentes temáticas."
     },
     provider: "Editor local determinista (sin IA)", fallback_mode: true,
+    production_readiness: { ready: false, issues: ["El editor local no investiga ni redacta contenido temático; este borrador no puede convertirse en vídeo publicable."] },
     fallback_notice: "Borrador neutral de continuidad; no es contenido factual investigado ni sustituye la generación con IA."
   };
 }
