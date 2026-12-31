@@ -1302,10 +1302,13 @@ try {
   assert.equal(counters.generate, providerCallsBeforeOrchestration.generate, "Reload resume must not repeat completed plan generation");
   assert.equal(counters.directScenes, providerCallsBeforeOrchestration.directScenes, "Reload resume must not repeat completed direction generation");
   assert.equal(counters.narrate, providerCallsBeforeOrchestration.narrate, "Reload resume must not repeat completed narration generation");
-  const resumedInspectionBatches = Math.ceil((realScenePlan?.shots.length ?? 8) / 4);
-  const resumedInspectionImages = realScenePlan?.shots.length ?? 8;
-  assert.equal(counters.inspect, providerCallsBeforeOrchestration.inspect + resumedInspectionBatches * 2, "Each explicit resume retries only the incomplete simulated inspection, using the actual directed-shot count.");
-  assert.equal(counters.inspectedImages, providerCallsBeforeOrchestration.inspectedImages + resumedInspectionImages * 2);
+  const resumedInspectionAttempts = Number(resumedCheckpoint?.attempts?.inspection || 0);
+  const inspectionBatchSize = Math.min(4, realScenePlan?.shots.length ?? 8);
+  assert.ok(resumedInspectionAttempts >= 2, "The failed inspection must be retried after durable recovery.");
+  assert.equal(counters.inspect, providerCallsBeforeOrchestration.inspect + resumedInspectionAttempts,
+    "Each inspection attempt must stop after its first simulated batch; later batches cannot run once semantic approval is unavailable.");
+  assert.equal(counters.inspectedImages, providerCallsBeforeOrchestration.inspectedImages + inspectionBatchSize * resumedInspectionAttempts,
+    "Only the first bounded batch of each inspection attempt may reach the provider before simulated output blocks the stage.");
   const resumedCheckpoint = await page.evaluate(async () => (await readJaiRecovery("latest"))?.productionRun || null);
   assert.deepEqual(resumedCheckpoint.completed, firstCheckpoint.completed, "The resumed app must preserve all prior completed stages");
   assert.equal(resumedCheckpoint.error.code, "SIMULATED_INSPECTION");
