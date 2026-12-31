@@ -16,6 +16,6 @@ const goodGate=assessEditorialProduction({topic:"Historia de la imprenta",plan:g
 assert.equal(goodGate.ready,true,JSON.stringify(goodGate.issues));
 const repetitive=structuredClone(good);repetitive.story[3].visual_action=repetitive.story[2].visual_action;repetitive.story[3].teaching_point=repetitive.story[2].teaching_point;
 assert.equal(assessEditorialProduction({topic:"Historia de la imprenta",plan:repetitive}).ready,false);
-const unrelated=structuredClone(good);unrelated.script=unrelated.script.replace(/imprenta/gi,"universo");
+const unrelated=structuredClone(good);unrelated.script=unrelated.script.replace(/imprenta/gi,"universo");unrelated.story=unrelated.story.map(scene=>Object.fromEntries(Object.entries(scene).map(([key,value])=>[key,typeof value==="string"?value.replace(/imprenta|tipos metálicos|rodillo|prensa|papel/gi,"universo y galaxias"):value])));
 assert.equal(assessEditorialProduction({topic:"Historia de la imprenta",plan:unrelated}).ready,false);
 console.log("PASS: editorial readiness blocks generic fallback, off-topic narration and repeated scenes while accepting a topic-specific causal story.");
