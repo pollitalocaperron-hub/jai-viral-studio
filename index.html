@@ -430,9 +430,12 @@ async function restoreJaiRecovery(){
      fetched and verified before the normal project restoration path runs. */
   if(!snapshot?.data||!snapshot.topic){
    const topic=$("topic").value.trim()||currentTopic||"";
+   window.__jaiRecoveryTrace=window.__jaiRecoveryTrace||[];
+   window.__jaiRecoveryTrace.push({event:"restore-remote-bootstrap-start",topic,hasLocalSnapshot:!!snapshot?.data});
    const remoteClient=topic?await getJaiRemoteRecoveryClient():null;
    if(remoteClient){
     const remoteRun=await remoteClient.load(topic);
+    window.__jaiRecoveryTrace.push({event:"restore-remote-bootstrap-loaded",topic,found:!!remoteRun,hasProjectSnapshot:!!remoteRun?.projectSnapshot?.data,runId:remoteRun?.runId||null});
     if(remoteRun?.projectSnapshot?.data){
      const recovered=await remoteClient.loadProject(topic,remoteRun.projectSnapshot);
      const recoveredRun=chooseJaiRecoveryCheckpoint(snapshot.productionRun,remoteRun,topic);
@@ -442,7 +445,12 @@ async function restoreJaiRecovery(){
       store.put(snapshot,JAI_AUTOSAVE_KEY);store.put(recoveredRun,"latest-production-run");
       tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("No se pudo reconstruir la sesión desde el Worker."));
      });
+     window.__jaiRecoveryTrace.push({event:"restore-remote-bootstrap-committed",topic,runId:recoveredRun?.runId||null,imageCount:snapshot.images?.length||0,hasAudio:!!snapshot.audio});
+    }else{
+     window.__jaiRecoveryTrace.push({event:"restore-remote-bootstrap-empty",topic,found:!!remoteRun});
     }
+   }else{
+    window.__jaiRecoveryTrace.push({event:"restore-remote-bootstrap-unavailable",topic,enabled:!!JAI_REMOTE_RECOVERY_BASE});
    }
   }
   if(!snapshot?.data||!snapshot.topic){const status=$("autosaveStatus");if(status)status.textContent="No hay una sesión anterior local ni remota que recuperar.";return;}
@@ -520,8 +528,12 @@ async function restoreJaiRecovery(){
   $("status").textContent="J.A.I. recuperó tu último proyecto y los recursos guardados en este dispositivo. "+(missingImages?"Faltan "+missingImages+" imágenes originales; vuelve a generar los recursos antes de exportar.":"Revisa el montaje antes de exportar.");
   recoveryReadyToAutosave=true;
  }catch(error){
+  window.__jaiRecoveryTrace=window.__jaiRecoveryTrace||[];
+  window.__jaiRecoveryTrace.push({event:"restore-failed",name:error?.name||"Error",message:String(error?.message||error),stack:String(error?.stack||"").slice(0,2000)});
+  const message=String(error?.message||"error de almacenamiento");
   const status=$("autosaveStatus");
-  if(status)status.textContent="La recuperación automática no está disponible en este navegador.";
+  if(status)status.textContent="No se pudo recuperar la sesión: "+message;
+  if($("status"))$("status").textContent="La recuperación del proyecto falló: "+message;
   console.error("[JAI] Falló la recuperación automática:",error);
  }finally{
   if(db)db.close();
