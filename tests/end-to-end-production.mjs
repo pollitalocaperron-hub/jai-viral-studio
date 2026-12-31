@@ -663,6 +663,7 @@ try {
     return {
       assignedCount: result.assignedCount,
       sceneImages: result.sceneImages,
+      sceneCount: currentScenes.length,
       assignments: currentShotPlan.map(shot => {
         const assigned = window.jaiVisualAssignments?.[String(shot.shot_id || "")];
         return { shotId: shot.shot_id, assetId: assigned?.asset?.asset_id || null, provider: assigned?.asset?.provider || null, sourceType: assigned?.prepared?.source_type || null, hasDecodedImage: !!assigned?.prepared?.image, sourceLinked: shot.visual_asset_id === assigned?.asset?.asset_id };
@@ -671,7 +672,8 @@ try {
   });
   const expectedAssetShotCount = realScenePlan ? realScenePlan.shots.length : 8;
   assert.equal(assetIntegration.assignedCount, expectedAssetShotCount, "Every directed shot must receive one unique, decoded, traceable real visual asset.");
-  assert.equal(assetIntegration.sceneImages, currentScenes.length, "Every conceptual scene must receive a recoverable image sourced from its first assigned shot.");
+  assert.equal(assetIntegration.sceneCount, realScenePlan ? realScenePlan.shots.length : 4, "The browser fixture must expose the expected conceptual scene count.");
+  assert.equal(assetIntegration.sceneImages, assetIntegration.sceneCount, "Every conceptual scene must receive a recoverable image sourced from its first assigned shot.");
   assert.equal(counters.assetSearch, expectedAssetShotCount, "The production visual stage must search one relevant licensed asset per directed shot.");
   assert.ok(assetIntegration.assignments.every(item => item.assetId && item.provider === "Wikimedia Commons" && item.sourceType === "image" && item.hasDecodedImage && item.sourceLinked), "Shot IDs, stored asset IDs, decoded image bitmaps and renderer assignments must remain linked.");
   assert.equal(new Set(assetIntegration.assignments.map(item => item.assetId)).size, expectedAssetShotCount, "Different directed shots must not silently reuse one source asset.");
