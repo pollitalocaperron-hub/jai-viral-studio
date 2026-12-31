@@ -1835,15 +1835,18 @@ function getPortraitFrame(source){
 }
 function drawReferenceAttribution(ctx,asset,w,h){
  if(!asset)return;
- const creator=String(asset.creator||"Autor no indicado").replace(/\s+/g," ").trim().slice(0,72);
- const license=String(asset.license||"").toUpperCase().replace(/-/g,"-");
+ const creator=String(asset.creator||"Autor no indicado").replace(/\s+/g," ").trim().slice(0,42);
+ const title=String(asset.title||asset.assetTitle||"Recurso visual").replace(/\s+/g," ").trim().slice(0,58);
+ const rawLicense=String(asset.license||"").toLowerCase();
+ const version=String(asset.license_version||asset.licenseVersion||"").slice(0,12);
+ const license=rawLicense==="by"?"CC BY"+(version?" "+version:""):rawLicense==="cc0"?"CC0":rawLicense==="pdm"?"Dominio público":rawLicense.toUpperCase();
  if(!creator||!license)return;
- const line="Fuente: "+creator+" · "+license+(asset.license_version?" "+String(asset.license_version).slice(0,12):"");
- ctx.save();ctx.font="500 13px Arial";
- const maxWidth=Math.min(w-36,ctx.measureText(line).width+24),x=(w-maxWidth)/2,y=h-42;
- ctx.fillStyle="rgba(3,9,18,.76)";ctx.fillRect(x,y,maxWidth,26);
+ const line="“"+title+"” · "+creator+" · "+license;
+ ctx.save();ctx.font="500 12px Arial";
+ const maxWidth=Math.min(w-28,ctx.measureText(line).width+22),x=(w-maxWidth)/2,y=h-42;
+ ctx.fillStyle="rgba(3,9,18,.82)";ctx.fillRect(x,y,maxWidth,26);
  ctx.fillStyle="#E7EEF7";ctx.textAlign="center";ctx.textBaseline="middle";
- ctx.fillText(line,w/2,y+13,maxWidth-14);ctx.restore();
+ ctx.fillText(line,w/2,y+13,maxWidth-12);ctx.restore();
 }
 function drawReferenceTitle(ctx,title,w,h,profile){
  const cleaned=String(title||"").replace(/\bPALABRA\b/gi," ").replace(/\s+/g," ").trim();
