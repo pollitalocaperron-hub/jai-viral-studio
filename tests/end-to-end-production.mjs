@@ -1395,15 +1395,20 @@ try {
   // expose a project snapshot before its standalone checkpoint read is hydrated.
   const inspectionAttemptsBeforeResume = Number(firstCheckpoint?.attempts?.inspection || 0);
   const inspectionCallsBeforeResume = counters.inspect;
+  const failedInspectionPersistsBeforeResume = await page.evaluate(() =>
+    (window.__jaiRecoveryTrace || []).filter(event =>
+      event.event === "orchestrator-persist-done" &&
+      event.stage === "inspection" && event.status === "failed").length);
   await page.locator("#runProduction").click();
-  await page.waitForFunction(async ({ previousAttempts }) => {
-    if (jaiProductionRunning) return false;
-    const snapshot = await readJaiRecovery("latest");
-    const state = snapshot?.productionRun;
-    return Number(state?.attempts?.inspection || 0) > previousAttempts &&
-      state?.status === "failed" && state?.error?.stage === "inspection" &&
-      state?.error?.code === "SIMULATED_INSPECTION";
-  }, { previousAttempts: inspectionAttemptsBeforeResume }, { timeout: 30000 });
+  // Poll the in-memory orchestration trace, not IndexedDB. Repeated database
+  // reads here can contend with the very checkpoint write this test is proving.
+  await page.waitForFunction(({ previousCount }) => {
+    const trace = window.__jaiRecoveryTrace || [];
+    const failedInspectionPersists = trace.filter(event =>
+      event.event === "orchestrator-persist-done" &&
+      event.stage === "inspection" && event.status === "failed").length;
+    return failedInspectionPersists > previousCount && !jaiProductionRunning;
+  }, { previousCount: failedInspectionPersistsBeforeResume }, { timeout: 30000 });
   const resumedFailure = await page.evaluate(async () => {
     const state = (await readJaiRecovery("latest"))?.productionRun || null;
     return { status: state?.status || null, stage: state?.error?.stage || null, code: state?.error?.code || null, message: state?.error?.message || "", uiStatus: document.querySelector("#status")?.textContent || "", trace: (window.__jaiRecoveryTrace || []).slice(-20) };
