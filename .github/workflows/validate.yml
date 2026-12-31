@@ -6,7 +6,7 @@ concurrency:
 
 on:
   push:
-    branches: [main, 'jai/visual-assets-preview-20261123', 'jai/build-production-checkpoint-recovery', 'jai/fix-remote-recovery-bootstrap-20261230']
+    branches: [main, 'jai/visual-assets-preview-20261123', 'jai/build-production-checkpoint-recovery', 'jai/fix-remote-recovery-bootstrap-20261230', 'jai/rebuild-editorial-to-video-quality-gates-20261230']
   pull_request:
     branches: [main]
 
@@ -31,9 +31,12 @@ jobs:
           node-version: 20
       - name: Guard Worker-mutating workflow triggers
         run: node tests/workflow-trigger-safety.mjs
+      - name: Check editorial production quality gate
+        run: npm run test:editorial-quality
       - name: Check API modules
         run: |
           node --check --input-type=module < api/generate.js
+          node --check --input-type=module < api/editorial-quality-gate.js
           node --check --input-type=module < api/narrate.js
           node --check --input-type=module < api/inspect-visual.js
           node --check --input-type=module < api/direct-scenes.js
