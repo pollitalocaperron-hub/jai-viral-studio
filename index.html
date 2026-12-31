@@ -1821,6 +1821,18 @@ function getPortraitFrame(source){
  ctx.save();ctx.filter="saturate(1.04) contrast(1.025)";ctx.drawImage(source,(720-dw)/2,(1280-dh)/2,dw,dh);ctx.restore();
  portraitFrameCache.set(source,canvas);return canvas;
 }
+function drawReferenceAttribution(ctx,asset,w,h){
+ if(!asset)return;
+ const creator=String(asset.creator||"Autor no indicado").replace(/\s+/g," ").trim().slice(0,72);
+ const license=String(asset.license||"").toUpperCase().replace(/-/g,"-");
+ if(!creator||!license)return;
+ const line="Fuente: "+creator+" · "+license+(asset.license_version?" "+String(asset.license_version).slice(0,12):"");
+ ctx.save();ctx.font="500 13px Arial";
+ const maxWidth=Math.min(w-36,ctx.measureText(line).width+24),x=(w-maxWidth)/2,y=h-42;
+ ctx.fillStyle="rgba(3,9,18,.76)";ctx.fillRect(x,y,maxWidth,26);
+ ctx.fillStyle="#E7EEF7";ctx.textAlign="center";ctx.textBaseline="middle";
+ ctx.fillText(line,w/2,y+13,maxWidth-14);ctx.restore();
+}
 function drawReferenceTitle(ctx,title,w,h,profile){
  const cleaned=String(title||"").replace(/\bPALABRA\b/gi," ").replace(/\s+/g," ").trim();
  const words=cleaned.split(/\s+/).filter(Boolean);if(!words.length)return;
@@ -1980,6 +1992,7 @@ function drawVideoScene(item,index,progress,audioElapsed=0){
   const cue=captionCues.slice().sort((a,b)=>a.start-b.start).find(entry=>subtitleTime>=entry.start&&subtitleTime<entry.end);
   if(cue&&String(cue.text||"").trim())drawReferenceSubtitle(ctx,cue.text,w,h,profileId);
  }
+ drawReferenceAttribution( ctx, assigned?.asset, w, h );
  // El progreso de render es exclusivo de la interfaz; nunca se dibuja dentro del vídeo exportado.
 }
 let jaiFfmpegInstance=null,jaiFfmpegLoadPromise=null,jaiFfmpegWorkerURL=null;
