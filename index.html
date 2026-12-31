@@ -2733,6 +2733,33 @@ $("topic").addEventListener("input",()=>{if($("topic").value.trim())$("status").
 $("create").addEventListener("click",makePlan);
 $("runProduction").addEventListener("click",runJaiProduction);
 
+async function assignJaiProductionVisualAssets(){
+ if(!Array.isArray(currentShotPlan)||!currentShotPlan.length)throw new Error("No hay tomas dirigidas para asignar recursos visuales.");
+ for(let wait=0;wait<80&&!window.JAIAutoVisualAssets?.assignShotAssets;wait++)await new Promise(resolve=>setTimeout(resolve,100));
+ if(!window.JAIAutoVisualAssets?.assignShotAssets)throw Object.assign(new Error("El puente de recursos visuales reales no está disponible; las capas vectoriales se conservan solo como previsualización."),{code:"REAL_VISUAL_ASSET_BRIDGE_UNAVAILABLE"});
+ const assetReport=await window.JAIAutoVisualAssets.assignShotAssets(currentShotPlan);
+ const assignedCount=currentShotPlan.filter(shot=>{
+  const assigned=window.jaiVisualAssignments?.[String(shot.shot_id||"")];
+  return !!(assigned?.prepared?.image&&assigned.prepared.source_type==="image"&&assigned.asset?.asset_id&&shot.visual_source_type==="image");
+ }).length;
+ if(assignedCount!==currentShotPlan.length){
+  const details=(assetReport.errors||[]).slice(0,4).map(item=>item.shot_id+": "+item.message).join(" | ");
+  throw Object.assign(new Error("Solo "+assignedCount+" de "+currentShotPlan.length+" tomas tienen recursos reales decodificados y trazables. No se exportará una secuencia de tarjetas vectoriales. "+details),{code:"REAL_VISUAL_ASSETS_INCOMPLETE"});
+ }
+ jaiSceneImages=await Promise.all(currentScenes.map(async(scene,index)=>{
+  const shot=currentShotPlan.find(item=>Number(item.scene_index)===index);
+  const assigned=window.jaiVisualAssignments?.[String(shot?.shot_id||"")];
+  if(!assigned?.prepared?.image||!assigned?.asset?.blob)throw new Error("Falta el recurso visual original decodificado o su archivo persistible en la escena "+(index+1)+".");
+  const portrait=getPortraitFrame(assigned.prepared.image);
+  const recoveryImage=portrait.toDataURL("image/jpeg",.86);
+  if(!recoveryImage.startsWith("data:image/jpeg;base64,")||recoveryImage.length<500)throw new Error("No se pudo serializar la imagen real de la escena "+(index+1)+" para recuperación.");
+  return {src:recoveryImage,image:assigned.prepared.image,shot:shot.subject,time:scene.time,sceneIndex:index,prompt:shot.visual_prompt_en,provider:assigned.asset.provider||"Recurso visual original",assetTitle:assigned.asset.title||shot.subject,sourceUrl:assigned.asset.source_url||"",license:assigned.asset.license||"local",creator:assigned.asset.creator||"Autor no indicado",licenseVersion:assigned.asset.license_version||""};
+ }));
+ renderVisualScenes();renderTimeline();updateRenderGate();scheduleJaiAutosave();
+ $("visualStatus").textContent="Recursos reales decodificados y asignados: "+assignedCount+"/"+currentShotPlan.length+". La exportación usará estos originales; la geometría vectorial queda como dirección/previsualización, no como metraje.";
+ return {assetReport,assignedCount,sceneImages:jaiSceneImages.length};
+}
+
 async function getJaiProductionOrchestrator(){
  if(jaiProductionOrchestrator)return jaiProductionOrchestrator;
  const module=await import("./jai-production-orchestrator.js");
@@ -2756,29 +2783,8 @@ async function getJaiProductionOrchestrator(){
    }},
    {name:"visuals",run:async()=>{
     if(!jaiSceneImages.length||!currentScenes.every((scene,index)=>jaiSceneImages[index]?.image))await generateAIVisuals(true);
-    for(let wait=0;wait<80&&!window.JAIAutoVisualAssets?.assignShotAssets;wait++)await new Promise(resolve=>setTimeout(resolve,100));
-    if(!window.JAIAutoVisualAssets?.assignShotAssets)throw Object.assign(new Error("El puente de recursos visuales reales no está disponible; las capas vectoriales se conservan solo como previsualización."),{code:"REAL_VISUAL_ASSET_BRIDGE_UNAVAILABLE"});
-    const assetReport=await window.JAIAutoVisualAssets.assignShotAssets(currentShotPlan);
-    const assignedCount=currentShotPlan.filter(shot=>{
-     const assigned=window.jaiVisualAssignments?.[String(shot.shot_id||"")];
-     return !!(assigned?.prepared?.image&&assigned.prepared.source_type==="image"&&assigned.asset?.asset_id&&shot.visual_source_type==="image");
-    }).length;
-    if(assignedCount!==currentShotPlan.length){
-     const details=(assetReport.errors||[]).slice(0,4).map(item=>item.shot_id+": "+item.message).join(" | ");
-     throw Object.assign(new Error("Solo "+assignedCount+" de "+currentShotPlan.length+" tomas tienen recursos reales decodificados y trazables. No se exportará una secuencia de tarjetas vectoriales. "+details),{code:"REAL_VISUAL_ASSETS_INCOMPLETE"});
-    }
-    jaiSceneImages=await Promise.all(currentScenes.map(async(scene,index)=>{
-     const shot=currentShotPlan.find(item=>Number(item.scene_index)===index);
-     const assigned=window.jaiVisualAssignments?.[String(shot?.shot_id||"")];
-     if(!assigned?.prepared?.image||!assigned?.asset?.blob)throw new Error("Falta el recurso visual original decodificado o su archivo persistible en la escena "+(index+1)+".");
-     const portrait=getPortraitFrame(assigned.prepared.image);
-     const recoveryImage=portrait.toDataURL("image/jpeg",.86);
-     if(!recoveryImage.startsWith("data:image/jpeg;base64,")||recoveryImage.length<500)throw new Error("No se pudo serializar la imagen real de la escena "+(index+1)+" para recuperación.");
-     return {src:recoveryImage,image:assigned.prepared.image,shot:shot.subject,time:scene.time,sceneIndex:index,prompt:shot.visual_prompt_en,provider:assigned.asset.provider||"Recurso visual original",assetTitle:assigned.asset.title||shot.subject,sourceUrl:assigned.asset.source_url||"",license:assigned.asset.license||"local",creator:assigned.asset.creator||"Autor no indicado",licenseVersion:assigned.asset.license_version||""};
-    }));
-    renderVisualScenes();renderTimeline();updateRenderGate();scheduleJaiAutosave();
-    $("visualStatus").textContent="Recursos reales decodificados y asignados: "+assignedCount+"/"+currentShotPlan.length+". La exportación usará estos originales; la geometría vectorial queda como dirección/previsualización, no como metraje.";
-    return {ok:true,output:{sceneImages:jaiSceneImages.length,assignedShots:assignedCount,renderer:"licensed-real-image-motion",openverse:assetReport}};
+    const visualAssets=await assignJaiProductionVisualAssets();
+    return {ok:true,output:{sceneImages:visualAssets.sceneImages,assignedShots:visualAssets.assignedCount,renderer:"licensed-real-image-motion",openverse:visualAssets.assetReport}};
    }},
    {name:"inspection",run:async()=>{
     const previousAudit=visualAuditResults.map(item=>item?{...item}:null);
