@@ -30,11 +30,11 @@ async function generatePlanHandler(req, res) {
   // Investigación académica abierta mediante OpenAlex; no requiere clave ni tarjeta.
   async function fetchResearchSources(query) {
     try {
-      const url = "https://api.openalex.org/works?search=" + encodeURIComponent(query) + "&sort=relevance_score:desc&per-page=8&select=id,doi,title,type,publication_year,authorships,primary_location,abstract_inverted_index,cited_by_count";
-      const response = await fetch(url, { signal: AbortSignal.timeout(2500), headers: { "Accept": "application/json" } });
+      const url = "https://api.openalex.org/works?search=" + encodeURIComponent(query) + "&sort=relevance_score:desc&per-page=16&select=id,doi,title,type,publication_year,authorships,primary_location,abstract_inverted_index,cited_by_count";
+      const response = await fetch(url, { signal: AbortSignal.timeout(8000), headers: { "Accept": "application/json", "User-Agent": "JAI-Viral-Studio/1.0 (open educational production)" } });
       if (!response.ok) throw new Error("OpenAlex HTTP " + response.status);
       const body = await response.json();
-      return (body.results || []).slice(0, 3).map((work, index) => {
+      return (body.results || []).slice(0, 6).map((work, index) => {
         let abstract = "";
         if (work.abstract_inverted_index && typeof work.abstract_inverted_index === "object") {
           const words = [];
