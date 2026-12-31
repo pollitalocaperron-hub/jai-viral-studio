@@ -40,7 +40,7 @@ const TEST_VISUAL_ASSETS = [
   },
   {
     id: "commons-cheeseburger-finish", title: "WEST Handmade Burgers cheeseburger with melted cheddar",
-    description: "A finished cheeseburger with melted cheddar cheese, grilled onion, tomato, lettuce and a toasted bun.",
+    description: "A finished burger with melted cheddar cheese, grilled onion, tomato, lettuce and a toasted bun.",
     creator: "Missvain", attribution: "Sarah Stierch (Missvain) / Wikimedia Commons",
     source_url: "https://commons.wikimedia.org/wiki/File:WEST_-_Handmade_Burgers_-_Stierch_2019_08.jpg",
     original_url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/92/WEST_-_Handmade_Burgers_-_Stierch_2019_08.jpg/1280px-WEST_-_Handmade_Burgers_-_Stierch_2019_08.jpg",
@@ -76,7 +76,7 @@ const TEST_VISUAL_ASSETS = [
   },
   {
     id: "commons-cheeseburger-pasta", title: "Cheeseburger with pasta salad",
-    description: "A finished cheeseburger with several kinds of melted cheese, a top bun, lettuce, tomato and pickle.",
+    description: "A finished burger cheeseburger with several kinds of melted cheese, a top bun, lettuce, tomato and pickle.",
     creator: "Douglas Perkins", attribution: "Douglas Perkins / Wikimedia Commons",
     source_url: "https://commons.wikimedia.org/wiki/File:Cheeseburger_and_pasta_salad.jpg",
     original_url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e1/Cheeseburger_and_pasta_salad.jpg/1280px-Cheeseburger_and_pasta_salad.jpg",
