@@ -29,4 +29,7 @@ const app = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 assert.match(app, /let renderActiveVideo=null,renderActiveVideoKey=null/);
 assert.match(app, /startPreparedVisualPlayback\(renderActiveVideo,sceneProgress,Number\(activeItem\?\.seconds\)\|\|0\)/);
 assert.doesNotMatch(app, /await window\.JAIMediaRenderer\.awaitPreparedVisualFrame/, "master render loop must not await per-frame video seeks");
+assert.match(app, /function createJaiMusicBed\(context,destination,when,duration\)/, "The final mix must contain an original local music bed.");
+assert.match(app, /createJaiMusicBed\(kokoroAudioContext,musicBus,cueStart/, "The music bed must be mixed into the exported media stream.");
+assert.match(app, /createJaiSoundCue\(kokoroAudioContext,effectsBus/, "Narrative sound cues must remain in the final audio mix.");
 console.log("Openverse media import, IndexedDB, non-blocking video clock and renderer contracts: PASS");
