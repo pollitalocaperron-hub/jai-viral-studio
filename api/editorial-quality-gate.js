@@ -19,5 +19,12 @@ export function assessEditorialProduction({topic,plan}={}) {
   if(overlap(descriptors[i],descriptors[j])>=0.88)issues.push("Las escenas "+(i+1)+" y "+(j+1)+" repiten prácticamente la misma enseñanza o acción.");
  }
  if(scenes.length>=4 && new Set(descriptors.map(normalize)).size<4)issues.push("Las escenas no aportan cuatro avances narrativos distintos.");
- return Object.freeze({ready:issues.length===0,issues,script_word_count:scriptWords,topic_terms_matched:topicMatches});
+ const brief=Array.isArray(plan?.research_brief)?plan.research_brief.filter(item=>String(item||"").trim()):[];
+ const audit=Array.isArray(plan?.fact_audit)?plan.fact_audit:[];
+ const sources=Array.isArray(plan?.research_sources)?plan.research_sources:[];
+ const citedIds=audit.flatMap(item=>Array.isArray(item?.source_ids)?item.source_ids:[]);
+ if(brief.length<4)issues.push("La investigación temática no contiene al menos cuatro hallazgos o puntos de contexto diferenciados.");
+ if(!audit.length)issues.push("No existe una auditoría de afirmaciones que distinga hechos, conocimiento general e incertidumbre.");
+ if(!sources.length&&!citedIds.length)issues.push("No se recuperó ni seleccionó ninguna fuente verificable para respaldar la investigación.");
+ return Object.freeze({ready:issues.length===0,issues,script_word_count:scriptWords,topic_terms_matched:topicMatches,research_brief_count:brief.length,fact_audit_count:audit.length,source_count:sources.length,cited_source_count:new Set(citedIds).size});
 }
