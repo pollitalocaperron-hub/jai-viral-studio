@@ -438,7 +438,7 @@ async function restoreJaiRecovery(){
     window.__jaiRecoveryTrace.push({event:"restore-remote-bootstrap-loaded",topic,found:!!remoteRun,hasProjectSnapshot:!!remoteRun?.projectSnapshot?.data,runId:remoteRun?.runId||null});
     if(remoteRun?.projectSnapshot?.data){
      const recovered=await remoteClient.loadProject(topic,remoteRun.projectSnapshot);
-     const recoveredRun=chooseJaiRecoveryCheckpoint(snapshot.productionRun,remoteRun,topic);
+     const recoveredRun=chooseJaiRecoveryCheckpoint(snapshot?.productionRun||null,remoteRun,topic);
      snapshot={...recovered,productionRun:recoveredRun,savedAt:Date.now()};
      await new Promise((resolve,reject)=>{
       const tx=db.transaction(JAI_AUTOSAVE_STORE,"readwrite"),store=tx.objectStore(JAI_AUTOSAVE_STORE);
