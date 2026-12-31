@@ -519,6 +519,24 @@ Return no other keys and no markdown.`;
     for (const match of researchBriefText.matchAll(/\[S[1-6]\]/g)) modelSelectedSourceIds.add(match[0].slice(1, -1));
     for (const id of factAuditSourceIds) modelSelectedSourceIds.add(id);
     plan.research_sources = researchSources.filter(source => modelSelectedSourceIds.has(source.id));
+    // Re-evaluate after source IDs have been resolved against actual OpenAlex
+    // results. Model-invented IDs and unselected search results cannot satisfy
+    // the production research gate.
+    const verifiedEditorialGate = assessEditorialProduction({ topic, plan });
+    plan.production_readiness = {
+      ready: verifiedEditorialGate.ready,
+      issues: verifiedEditorialGate.issues,
+      script_word_count: verifiedEditorialGate.script_word_count,
+      topic_terms_matched: verifiedEditorialGate.topic_terms_matched,
+      research_brief_count: verifiedEditorialGate.research_brief_count,
+      fact_audit_count: verifiedEditorialGate.fact_audit_count,
+      source_count: verifiedEditorialGate.source_count,
+      cited_source_count: verifiedEditorialGate.cited_source_count
+    };
+    if (!verifiedEditorialGate.ready) {
+      const prior = Array.isArray(plan.editorial_warnings) ? plan.editorial_warnings : [];
+      plan.editorial_warnings = [...prior, ...verifiedEditorialGate.issues.map(reason => ({ claim: "Preparación editorial y de investigación insuficiente", reason }))];
+    }
     const unverifiedClaimWarnings = (Array.isArray(plan.fact_audit) ? plan.fact_audit : [])
       .filter(item => item.status === "no verificada")
       .map(item => ({ claim: item.claim, reason: "No se vinculó una fuente académica recuperada; requiere revisión antes de publicar como dato especializado." }));
