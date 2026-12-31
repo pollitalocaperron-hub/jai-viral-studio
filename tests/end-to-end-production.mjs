@@ -1285,7 +1285,20 @@ try {
   assert.equal(remoteRebuild.runStatus, "failed", "The remote checkpoint must restore the incomplete run state.");
   assert.equal(remoteRebuild.recoveredMp4, true, "The completed MP4 must also be restored from remote artifacts without local render storage.");
   await page.locator("#runProduction").click();
-  await page.waitForFunction(() => (document.querySelector("#status")?.textContent || "").includes("inspección simulada"), null, { timeout: 20000 });
+  await page.waitForFunction(async () => {
+    if (jaiProductionRunning) return false;
+    const snapshot = await readJaiRecovery("latest");
+    const state = snapshot?.productionRun;
+    return state?.status === "failed" && state?.error?.stage === "inspection" && state?.error?.code === "SIMULATED_INSPECTION";
+  }, null, { timeout: 30000 });
+  const resumedFailure = await page.evaluate(async () => {
+    const state = (await readJaiRecovery("latest"))?.productionRun || null;
+    return { status: state?.status || null, stage: state?.error?.stage || null, code: state?.error?.code || null, message: state?.error?.message || "", uiStatus: document.querySelector("#status")?.textContent || "", trace: (window.__jaiRecoveryTrace || []).slice(-20) };
+  });
+  assert.equal(resumedFailure.status, "failed");
+  assert.equal(resumedFailure.stage, "inspection");
+  assert.equal(resumedFailure.code, "SIMULATED_INSPECTION");
+  assert.match(resumedFailure.message, /simulad|auditoría local/i, "The resumed run must preserve the explicit non-approval reason: " + JSON.stringify(resumedFailure));
   assert.equal(counters.generate, providerCallsBeforeOrchestration.generate, "Reload resume must not repeat completed plan generation");
   assert.equal(counters.directScenes, providerCallsBeforeOrchestration.directScenes, "Reload resume must not repeat completed direction generation");
   assert.equal(counters.narrate, providerCallsBeforeOrchestration.narrate, "Reload resume must not repeat completed narration generation");
