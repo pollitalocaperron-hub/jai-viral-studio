@@ -2880,14 +2880,18 @@ async function getJaiProductionOrchestrator(){
       starts a second IndexedDB writer during a checkpoint can leave the
       browser waiting on database connections instead of advancing stages. */
    if(jaiAutosaveTimer){clearTimeout(jaiAutosaveTimer);jaiAutosaveTimer=null;}
+   window.__jaiRecoveryTrace.push({event:"checkpoint-save-autosave-wait",busy:jaiAutosaveBusy,timer:!!jaiAutosaveTimer});
    while(jaiAutosaveBusy)await new Promise(resolve=>setTimeout(resolve,20));
+   window.__jaiRecoveryTrace.push({event:"checkpoint-save-autosave-idle"});
    const freshSnapshot=jaiRecoverySnapshot(state.context?.topic);
    let localCanonicalState=state;
    let db=null;
    try{
     db=await openJaiRecoveryDB();
+    window.__jaiRecoveryTrace.push({event:"checkpoint-save-db-opened"});
     await new Promise((resolve,reject)=>{
      const tx=db.transaction(JAI_AUTOSAVE_STORE,"readwrite"),store=tx.objectStore(JAI_AUTOSAVE_STORE);
+     window.__jaiRecoveryTrace.push({event:"checkpoint-save-transaction-started"});
      const durableRequest=store.get("latest-production-run");
      const snapshotRequest=store.get(JAI_AUTOSAVE_KEY);
      let durable=null,persistedSnapshot=null,durableReady=false,snapshotReady=false,nextSnapshotSignature=null;
