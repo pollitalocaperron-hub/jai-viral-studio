@@ -127,7 +127,7 @@ assert.match(renderer, /if\(detail\.autoAssignShotId\)/);
 assert.match(renderer, /scheduleJaiAutosave\(\)/);
 assert.match(renderer, /const hasDirectedVector=shot=>/);
 assert.match(renderer, /Sin sustitución fotográfica de Openverse/);
-assert.match(renderer, /if\(hasRenderableVectorShot\)/, "Only complete six-layer directed vectors may replace imported photos.");
+assert.match(renderer, /if\(!currentShotPlan\.every\(hasVerifiedRealAsset\)\)return false/, "Final rendering must require a verified real visual asset for every directed shot; vector layers alone remain preview-only.");
 assert.match(endpoint, /searchWikimediaCommons/);
 assert.match(endpoint, /normalizeWikimediaAsset/);
 assert.match(endpoint, /commons\.wikimedia\.org/);
