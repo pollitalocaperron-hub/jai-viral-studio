@@ -86,6 +86,50 @@ const TEST_VISUAL_ASSETS = [
 ];
 
 
+const TEST_SCIENCE_ASSETS = [
+  {
+    id: "commons-photosynthesis-leaf-light",
+    title: "Green leaf illuminated by sunlight during photosynthesis",
+    description: "A green leaf (hoja verde) with visible plant cells and chloroplasts illuminated by sunlight (luz solar); photosynthesis and chlorophyll.",
+    creator: "JAI test fixture", attribution: "JAI integration fixture / Wikimedia Commons",
+    source_url: "https://commons.wikimedia.org/wiki/File:Green_leaf_sunlight_photosynthesis.jpg",
+    original_url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/Green_leaf_sunlight_photosynthesis.jpg/1280px-Green_leaf_sunlight_photosynthesis.jpg",
+    thumbnail: "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/Green_leaf_sunlight_photosynthesis.jpg/1280px-Green_leaf_sunlight_photosynthesis.jpg",
+    license: "by", license_version: "4.0", provider: "Wikimedia Commons"
+  },
+  {
+    id: "commons-leaf-roots-water-stomata",
+    title: "Leaf roots water vessels and stomata in a plant",
+    description: "A leaf (hoja) and roots (raíces) with conducting vessels, water (agua), carbon dioxide (CO2) molecules and stomata (estomas) entering plant tissue.",
+    creator: "JAI test fixture", attribution: "JAI integration fixture / Wikimedia Commons",
+    source_url: "https://commons.wikimedia.org/wiki/File:Leaf_roots_water_stomata.jpg",
+    original_url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/22/Leaf_roots_water_stomata.jpg/1280px-Leaf_roots_water_stomata.jpg",
+    thumbnail: "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/22/Leaf_roots_water_stomata.jpg/1280px-Leaf_roots_water_stomata.jpg",
+    license: "by", license_version: "4.0", provider: "Wikimedia Commons"
+  },
+  {
+    id: "commons-chloroplast-thylakoids",
+    title: "Chloroplast thylakoid membranes and chlorophyll",
+    description: "A chloroplast (cloroplasto) with recognizable internal thylakoid membranes, chlorophyll, light energy and glucose formation.",
+    creator: "JAI test fixture", attribution: "JAI integration fixture / Wikimedia Commons",
+    source_url: "https://commons.wikimedia.org/wiki/File:Chloroplast_thylakoids_chlorophyll.jpg",
+    original_url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/33/Chloroplast_thylakoids_chlorophyll.jpg/1280px-Chloroplast_thylakoids_chlorophyll.jpg",
+    thumbnail: "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/33/Chloroplast_thylakoids_chlorophyll.jpg/1280px-Chloroplast_thylakoids_chlorophyll.jpg",
+    license: "by", license_version: "4.0", provider: "Wikimedia Commons"
+  },
+  {
+    id: "commons-leaf-glucose-oxygen",
+    title: "Leaf storing glucose and releasing oxygen",
+    description: "A leaf (hoja) with glucose (glucosa) stored in plant tissue and oxygen (oxígeno) molecules released through stomata (estomas).",
+    creator: "JAI test fixture", attribution: "JAI integration fixture / Wikimedia Commons",
+    source_url: "https://commons.wikimedia.org/wiki/File:Leaf_glucose_oxygen_photosynthesis.jpg",
+    original_url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/44/Leaf_glucose_oxygen_photosynthesis.jpg/1280px-Leaf_glucose_oxygen_photosynthesis.jpg",
+    thumbnail: "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/44/Leaf_glucose_oxygen_photosynthesis.jpg/1280px-Leaf_glucose_oxygen_photosynthesis.jpg",
+    license: "by", license_version: "4.0", provider: "Wikimedia Commons"
+  }
+];
+
+
 function apiResponse() {
   return {
     statusCode: 200, body: null, headers: {},
@@ -226,7 +270,7 @@ const server = http.createServer((req, res) => {
     res.setHeader("content-type", "application/json");
     if (req.url === "/api/search-visual-assets") {
       counters.assetSearch++;
-      res.end(JSON.stringify({ provider: "Wikimedia Commons verified-image fixtures", query: String(body.query || ""), assets: realScenePlan ? TEST_VISUAL_ASSETS.slice(0, 4) : TEST_VISUAL_ASSETS, total_available: realScenePlan ? 4 : TEST_VISUAL_ASSETS.length, storage: "metadata_only" }));
+      res.end(JSON.stringify({ provider: "Wikimedia Commons verified-image fixtures", query: String(body.query || ""), assets: realScenePlan ? TEST_SCIENCE_ASSETS : TEST_VISUAL_ASSETS, total_available: realScenePlan ? TEST_SCIENCE_ASSETS.length : TEST_VISUAL_ASSETS.length, storage: "metadata_only" }));
       return;
     }
     if (req.url === "/api/generate") {
