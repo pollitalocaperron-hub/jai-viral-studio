@@ -1261,15 +1261,22 @@ try {
   await page.locator("#topic").fill(expectedRecoveryTopic);
   await page.waitForFunction(() => typeof projectRecoveryInProgress !== "undefined" && !projectRecoveryInProgress, null, { timeout: 15000 });
   await page.evaluate(async () => { await restoreJaiRecovery(); });
-  await page.waitForFunction(() => (document.querySelector("#status")?.textContent || "").includes("recuperó tu último proyecto"), null, { timeout: 20000 });
-  const remoteRebuild = await page.evaluate(() => ({
+  await page.waitForFunction(() => typeof projectRecoveryInProgress !== "undefined" && !projectRecoveryInProgress, null, { timeout: 20000 });
+  const remoteRebuild = await page.evaluate(expectedTopic => ({
     topic: currentTopic,
+    topicInput: document.querySelector("#topic")?.value || "",
+    hasPlan: !!currentPlanData,
     imageCount: jaiSceneImages.filter(item => item?.image).length,
     expectedImages: currentScenes.length,
     audioSize: kokoroAudioBlob?.size || 0,
     runStatus: jaiProductionRunState?.status || null,
-    recoveredMp4: !document.querySelector("#downloadVideo")?.hidden
-  }));
+    recoveredMp4: !document.querySelector("#downloadVideo")?.hidden,
+    status: document.querySelector("#status")?.textContent || "",
+    autosaveStatus: document.querySelector("#autosaveStatus")?.textContent || "",
+    hasRemoteCredential: !!localStorage.getItem("jai.remote-production.v1:" + expectedTopic),
+    recoveryTrace: (window.__jaiRecoveryTrace || []).slice(-24)
+  }), expectedRecoveryTopic);
+  assert.ok(remoteRebuild.hasPlan, "Remote recovery must rebuild the project after local metadata is removed: " + JSON.stringify(remoteRebuild));
   assert.equal(remoteRebuild.topic, expectedRecoveryTopic);
   assert.equal(remoteRebuild.imageCount, remoteRebuild.expectedImages, "All images must be rebuilt from remote artifacts without local project storage.");
   assert.ok(remoteRebuild.audioSize > 0, "Narration must be rebuilt from remote artifacts without local project storage.");
