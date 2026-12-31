@@ -2764,12 +2764,15 @@ async function getJaiProductionOrchestrator(){
      const details=(assetReport.errors||[]).slice(0,4).map(item=>item.shot_id+": "+item.message).join(" | ");
      throw Object.assign(new Error("Solo "+assignedCount+" de "+currentShotPlan.length+" tomas tienen recursos reales decodificados y trazables. No se exportará una secuencia de tarjetas vectoriales. "+details),{code:"REAL_VISUAL_ASSETS_INCOMPLETE"});
     }
-    jaiSceneImages=currentScenes.map((scene,index)=>{
+    jaiSceneImages=await Promise.all(currentScenes.map(async(scene,index)=>{
      const shot=currentShotPlan.find(item=>Number(item.scene_index)===index);
      const assigned=window.jaiVisualAssignments?.[String(shot?.shot_id||"")];
-     if(!assigned?.prepared?.image)throw new Error("Falta el recurso visual decodificado de la escena "+(index+1)+".");
-     return {image:assigned.prepared.image,shot:shot.subject,time:scene.time,sceneIndex:index,prompt:shot.visual_prompt_en,provider:assigned.asset.provider||"Recurso visual original",assetTitle:assigned.asset.title||shot.subject,sourceUrl:assigned.asset.source_url||"",license:assigned.asset.license||"local"};
-    });
+     if(!assigned?.prepared?.image||!assigned?.asset?.blob)throw new Error("Falta el recurso visual original decodificado o su archivo persistible en la escena "+(index+1)+".");
+     const portrait=getPortraitFrame(assigned.prepared.image);
+     const recoveryImage=portrait.toDataURL("image/jpeg",.86);
+     if(!recoveryImage.startsWith("data:image/jpeg;base64,")||recoveryImage.length<500)throw new Error("No se pudo serializar la imagen real de la escena "+(index+1)+" para recuperación.");
+     return {src:recoveryImage,image:assigned.prepared.image,shot:shot.subject,time:scene.time,sceneIndex:index,prompt:shot.visual_prompt_en,provider:assigned.asset.provider||"Recurso visual original",assetTitle:assigned.asset.title||shot.subject,sourceUrl:assigned.asset.source_url||"",license:assigned.asset.license||"local",creator:assigned.asset.creator||"Autor no indicado",licenseVersion:assigned.asset.license_version||""};
+    }));
     renderVisualScenes();renderTimeline();updateRenderGate();scheduleJaiAutosave();
     $("visualStatus").textContent="Recursos reales decodificados y asignados: "+assignedCount+"/"+currentShotPlan.length+". La exportación usará estos originales; la geometría vectorial queda como dirección/previsualización, no como metraje.";
     return {ok:true,output:{sceneImages:jaiSceneImages.length,assignedShots:assignedCount,renderer:"licensed-real-image-motion",openverse:assetReport}};
