@@ -78,7 +78,7 @@ async function generatePlanHandler(req, res) {
     "",
     "FUENTES RECUPERADAS (OpenAlex):",
     researchContext,
-    "Solo usa IDs [S1]...[S3] existentes. No atribuyas respaldo directo por coincidencia de palabras. Copia las fuentes usadas en research_sources; descarta las irrelevantes.",
+    "Solo usa IDs [S1]...[S6] existentes. No atribuyas respaldo directo por coincidencia de palabras. Copia únicamente las fuentes realmente usadas en research_sources; descarta las irrelevantes.",
     "",
     "ENTREGABLE:",
     "- clarification_required (boolean), clarification_question (string o null) y clarification_options (array de 3–5 opciones breves en español, strings). Si se requiere aclaración, formula una sola pregunta y ofrece opciones concretas, mutuamente distinguibles y pertinentes al tema; incluye una opción amplia tipo Otro solo si hace falta. Si se requiere aclaración, no generes guion ni storyboard: story=[], retention_map=[] y script vacío.",
@@ -493,7 +493,9 @@ Return no other keys and no markdown.`;
     }
 
     const validSourceIds = new Set(researchSources.map(source => source.id));
-    plan.research_sources = researchSources;
+    const modelSelectedSourceIds = new Set((Array.isArray(plan.research_sources) ? plan.research_sources : [])
+      .map(source => typeof source === "string" ? source : source?.id)
+      .filter(id => typeof id === "string" && validSourceIds.has(id)));
     const auditStopWords = new Set(["cuando","porque","sobre","durante","entre","despues","proceso","afirmacion","conocimiento","general","temperatura","molecular","cambio","forma"]);
     if (Array.isArray(plan.fact_audit)) plan.fact_audit = plan.fact_audit.map(item => {
       const claimTokens = String(item.claim || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").match(/[a-z]{5,}/g) || [];
@@ -512,6 +514,11 @@ Return no other keys and no markdown.`;
     });
     // Las afirmaciones sin cita específica no son automáticamente falsas.
     // Se muestran como pendientes de documentación, pero no se bloquea el plan por coincidencias léxicas.
+    const factAuditSourceIds = new Set((Array.isArray(plan.fact_audit) ? plan.fact_audit : []).flatMap(item => Array.isArray(item.source_ids) ? item.source_ids : []));
+    const researchBriefText = JSON.stringify(plan.research_brief || "");
+    for (const match of researchBriefText.matchAll(/\[S[1-6]\]/g)) modelSelectedSourceIds.add(match[0].slice(1, -1));
+    for (const id of factAuditSourceIds) modelSelectedSourceIds.add(id);
+    plan.research_sources = researchSources.filter(source => modelSelectedSourceIds.has(source.id));
     const unverifiedClaimWarnings = (Array.isArray(plan.fact_audit) ? plan.fact_audit : [])
       .filter(item => item.status === "no verificada")
       .map(item => ({ claim: item.claim, reason: "No se vinculó una fuente académica recuperada; requiere revisión antes de publicar como dato especializado." }));
