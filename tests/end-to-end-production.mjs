@@ -1391,13 +1391,18 @@ try {
   assert.ok(remoteRebuild.audioSize > 0, "Narration must be rebuilt from remote artifacts without local project storage.");
   assert.equal(remoteRebuild.runStatus, "failed", "The remote checkpoint must restore the incomplete run state.");
   assert.equal(remoteRebuild.recoveredMp4, true, "The completed MP4 must also be restored from remote artifacts without local render storage.");
+  const inspectionAttemptsBeforeResume = Number(await page.evaluate(async () =>
+    (await readJaiRecovery("latest"))?.productionRun?.attempts?.inspection || 0));
+  const inspectionCallsBeforeResume = counters.inspect;
   await page.locator("#runProduction").click();
-  await page.waitForFunction(async () => {
+  await page.waitForFunction(async ({ previousAttempts }) => {
     if (jaiProductionRunning) return false;
     const snapshot = await readJaiRecovery("latest");
     const state = snapshot?.productionRun;
-    return state?.status === "failed" && state?.error?.stage === "inspection" && state?.error?.code === "SIMULATED_INSPECTION";
-  }, null, { timeout: 30000 });
+    return Number(state?.attempts?.inspection || 0) > previousAttempts &&
+      state?.status === "failed" && state?.error?.stage === "inspection" &&
+      state?.error?.code === "SIMULATED_INSPECTION";
+  }, { previousAttempts: inspectionAttemptsBeforeResume }, { timeout: 30000 });
   const resumedFailure = await page.evaluate(async () => {
     const state = (await readJaiRecovery("latest"))?.productionRun || null;
     return { status: state?.status || null, stage: state?.error?.stage || null, code: state?.error?.code || null, message: state?.error?.message || "", uiStatus: document.querySelector("#status")?.textContent || "", trace: (window.__jaiRecoveryTrace || []).slice(-20) };
@@ -1412,7 +1417,11 @@ try {
   const resumedCheckpoint = await page.evaluate(async () => (await readJaiRecovery("latest"))?.productionRun || null);
   const resumedInspectionAttempts = Number(resumedCheckpoint?.attempts?.inspection || 0);
   const inspectionBatchSize = Math.min(4, realScenePlan?.shots.length ?? 8);
-  assert.ok(resumedInspectionAttempts >= 2, "The failed inspection must be retried after durable recovery.");
+  assert.ok(resumedInspectionAttempts > inspectionAttemptsBeforeResume,
+    "The failed inspection must be retried after durable recovery; before=" + inspectionAttemptsBeforeResume +
+    " after=" + resumedInspectionAttempts + " trace=" + JSON.stringify(resumedFailure.trace));
+  assert.ok(counters.inspect > inspectionCallsBeforeResume,
+    "A resumed checkpoint must perform a new inspection provider call.");
   assert.equal(counters.inspect, providerCallsBeforeOrchestration.inspect + resumedInspectionAttempts,
     "Each inspection attempt must stop after its first simulated batch; later batches cannot run once semantic approval is unavailable.");
   assert.equal(counters.inspectedImages, providerCallsBeforeOrchestration.inspectedImages + inspectionBatchSize * resumedInspectionAttempts,
