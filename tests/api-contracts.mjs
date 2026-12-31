@@ -107,6 +107,7 @@ assert.ok(generationSource.includes("budgetMs: geminiBudget"), "Gemini retries m
 assert.ok(generationSource.includes("boundedGenerationTimeout(8000, 900)"), "Storyboard repair must respect the remaining global deadline.");
 assert.ok(generationSource.includes("const repairTimeout = boundedGenerationTimeout(8000, 900)"), "Each storyboard repair attempt must compute a live timeout from the remaining shared budget.");
 assert.equal(generationSource.split("AbortSignal.timeout(repairTimeout)").length - 1, 2, "Both Groq and Gemini storyboard repair calls must use the bounded timeout.");
+assert.doesNotMatch(generationSource, /;\\n\\s*(?:if|const|return|throw)/, "Provider budget guards must contain real JavaScript line breaks, not escaped newline text.");
 assert.match(generationSource, /fetchGeminiWithRetry/, "Editorial Gemini calls must use the shared bounded retry policy.");
 assert.match(frontendSource, /reintento automático en esta pestaña/, "Transient 5xx recovery must be visible and bounded in the active tab.");
 assert.ok(52000 < 60000, "The global generation budget must leave response and quality-gate headroom inside Vercel's 60s limit.");
