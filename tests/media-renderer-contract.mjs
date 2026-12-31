@@ -32,4 +32,7 @@ assert.doesNotMatch(app, /await window\.JAIMediaRenderer\.awaitPreparedVisualFra
 assert.match(app, /function createJaiMusicBed\(context,destination,when,duration\)/, "The final mix must contain an original local music bed.");
 assert.match(app, /createJaiMusicBed\(kokoroAudioContext,musicBus,cueStart/, "The music bed must be mixed into the exported media stream.");
 assert.match(app, /createJaiSoundCue\(kokoroAudioContext,effectsBus/, "Narrative sound cues must remain in the final audio mix.");
+assert.match(app, /function drawReferenceAttribution\(ctx,asset,w,h\)/, "CC BY media must carry creator and license attribution in the rendered frame.");
+assert.match(app, /drawReferenceAttribution\( ctx, assigned\?\.asset, w, h \)/);
+
 console.log("Openverse media import, IndexedDB, non-blocking video clock and renderer contracts: PASS");
