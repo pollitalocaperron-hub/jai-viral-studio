@@ -1,6 +1,7 @@
 import { applyApiCors } from "../cors.js";
 import { fetchGeminiWithRetry, parseGeminiRetryAfter } from "./gemini-request.js";
 import { buildLocalEditorialPlan } from "./local-editorial-fallback.js";
+import { assessEditorialProduction } from "./editorial-quality-gate.js";
 async function generatePlanHandler(req, res) {
   if (!applyApiCors(req, res)) {
     return res.status(403).json({ error: "Origen no autorizado." });
@@ -482,6 +483,13 @@ Return no other keys and no markdown.`;
       }
       plan.editorial_warnings = [...(Array.isArray(plan.editorial_warnings) ? plan.editorial_warnings : []), { claim: "Reparación automática del storyboard", reason: "El primer borrador visual estaba incompleto. J.A.I. reconstruyó y volvió a validar escenas y mapa antes de habilitar producción." }];
       console.info("[JAI][Storyboard] Reparación completada:", storyboardCheck.seconds, "s");
+    }
+
+    const editorialGate = assessEditorialProduction({ topic, plan });
+    plan.production_readiness = { ready: editorialGate.ready, issues: editorialGate.issues, script_word_count: editorialGate.script_word_count, topic_terms_matched: editorialGate.topic_terms_matched };
+    if (!editorialGate.ready) {
+      plan.editorial_warnings = [...(Array.isArray(plan.editorial_warnings) ? plan.editorial_warnings : []), ...editorialGate.issues.map(reason => ({ claim: "Calidad editorial insuficiente", reason }))];
+      console.warn("[JAI][EditorialGate] El plan no puede pasar a producción:", editorialGate.issues);
     }
 
     const validSourceIds = new Set(researchSources.map(source => source.id));
