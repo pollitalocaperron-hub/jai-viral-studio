@@ -49,7 +49,7 @@ const TEST_VISUAL_ASSETS = [
   },
   {
     id: "commons-five-raw-patties", title: "Five raw beef patties on a charcoal grill",
-    description: "Five raw beef hamburger patties rest on a grill above glowing charcoal, ready to be cooked.",
+    description: "Five raw beef hamburger patties rest on a grill above glowing charcoal, ready to be cooked as burger meat.",
     creator: "Shixart1985", attribution: "Nenad Stojković (Shixart1985) / Wikimedia Commons",
     source_url: "https://commons.wikimedia.org/wiki/File:Five_raw_beef_patties.jpg",
     original_url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/28/Five_raw_beef_patties.jpg/960px-Five_raw_beef_patties.jpg",
@@ -58,7 +58,7 @@ const TEST_VISUAL_ASSETS = [
   },
   {
     id: "commons-chef-seasoned-chops", title: "Chef holding a board with raw seasoned pork chops",
-    description: "A chef holds a wooden board with two raw seasoned chops, herbs and pepper visible on the meat.",
+    description: "A chef holds a wooden board with two raw seasoned pork chops, fresh meat for a burger, herbs and pepper visible.",
     creator: "Shixart1985", attribution: "Shixart1985 / Wikimedia Commons",
     source_url: "https://commons.wikimedia.org/wiki/File:Chef_holding_a_wooden_board_with_two_raw_seasoned_pork_chops.jpg",
     original_url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/Chef_holding_a_wooden_board_with_two_raw_seasoned_pork_chops.jpg/1280px-Chef_holding_a_wooden_board_with_two_raw_seasoned_pork_chops.jpg",
@@ -67,7 +67,7 @@ const TEST_VISUAL_ASSETS = [
   },
   {
     id: "commons-chopping-vegetables", title: "Chopping vegetables and preparing spices",
-    description: "Hands chop vegetables and prepare spices on a kitchen cutting board with herbs and seasonings.",
+    description: "Hands chop vegetables and prepare spices beside meat for a burger on a kitchen cutting board.",
     creator: "Shixart1985", attribution: "Shixart1985 / Wikimedia Commons",
     source_url: "https://commons.wikimedia.org/wiki/File:Chopping_vegetables_and_preparing_spices_for_a_traditional_meal.jpg",
     original_url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c6/Chopping_vegetables_and_preparing_spices_for_a_traditional_meal.jpg/1280px-Chopping_vegetables_and_preparing_spices_for_a_traditional_meal.jpg",
@@ -594,7 +594,23 @@ try {
     item.distinct_animation_targets >= 2 && item.described_actions === item.animation_steps
   ), "Every shot must contain six semantic layers, a dominant subject, detailed functional geometry and two described physical actions.");
   if (!realScenePlan) assert.ok(await page.evaluate(() => typeof paintChefSceneEnhancements === "function"), "Culinary fixture scenes must retain their detailed chef, kitchen, cookware, food and utensil illustration layers.");
-  assert.equal(counters.assetSearch, 0, "The directed-scene pipeline must not substitute Openverse photos for authored scene layers.");
+  const assetIntegration = await page.evaluate(async () => {
+    const result = await assignJaiProductionVisualAssets();
+    return {
+      assignedCount: result.assignedCount,
+      sceneImages: result.sceneImages,
+      assignments: currentShotPlan.map(shot => {
+        const assigned = window.jaiVisualAssignments?.[String(shot.shot_id || "")];
+        return { shotId: shot.shot_id, assetId: assigned?.asset?.asset_id || null, provider: assigned?.asset?.provider || null, sourceType: assigned?.prepared?.source_type || null, hasDecodedImage: !!assigned?.prepared?.image, sourceLinked: shot.visual_asset_id === assigned?.asset?.asset_id };
+      })
+    };
+  });
+  const expectedAssetShotCount = realScenePlan ? realScenePlan.shots.length : 8;
+  assert.equal(assetIntegration.assignedCount, expectedAssetShotCount, "Every directed shot must receive one unique, decoded, traceable real visual asset.");
+  assert.equal(assetIntegration.sceneImages, currentScenes.length, "Every conceptual scene must receive a recoverable image sourced from its first assigned shot.");
+  assert.equal(counters.assetSearch, expectedAssetShotCount, "The production visual stage must search one relevant licensed asset per directed shot.");
+  assert.ok(assetIntegration.assignments.every(item => item.assetId && item.provider === "Wikimedia Commons" && item.sourceType === "image" && item.hasDecodedImage && item.sourceLinked), "Shot IDs, stored asset IDs, decoded image bitmaps and renderer assignments must remain linked.");
+  assert.equal(new Set(assetIntegration.assignments.map(item => item.assetId)).size, expectedAssetShotCount, "Different directed shots must not silently reuse one source asset.");
   assert.equal(await page.locator("#timelineTracks .scene").count(), realScenePlan ? realScenePlan.shots.length : 8, "The editable timeline must contain one full-duration shot per real conceptual scene.");
   const timelineText = await page.locator("#timelineTracks").innerText();
   const expectedTimelineShotId = realScenePlan?.shots?.[0]?.shot_id ? String(realScenePlan.shots[0].shot_id).toUpperCase() : "SHOT-01";
