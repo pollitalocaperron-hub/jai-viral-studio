@@ -1755,7 +1755,7 @@ function createJaiMusicBed(context,destination,when,duration){
  for(let voice=0;voice<4;voice++){
   const oscillator=context.createOscillator(),voiceGain=context.createGain();
   oscillator.type=voice===3?"sine":"triangle";
-  voiceGain.gain.value=voice===3?.28:.19;
+  voiceGain.gain.value=voice===3 ? 0.28 : 0.19;
   for(let bar=0;bar*4<total;bar++){
    oscillator.frequency.setValueAtTime(chords[bar%chords.length][voice],when+bar*4);
   }
