@@ -37,6 +37,6 @@ assert.match(app, /narrationSignal\.clippedRatio>\.03/, "Severely clipped narrat
 
 assert.match(app, /createJaiSoundCue\(kokoroAudioContext,effectsBus/, "Narrative sound cues must remain in the final audio mix.");
 assert.match(app, /function drawReferenceAttribution\(ctx,asset,w,h\)/, "CC BY media must carry creator and license attribution in the rendered frame.");
-assert.match(app, /drawReferenceAttribution\( ctx, assigned\?\.asset, w, h \)/);
+assert.match(app, /drawReferenceAttribution\( ctx, assigned\?\.asset \|\| generated, w, h \)/);
 
 console.log("Openverse media import, IndexedDB, non-blocking video clock and renderer contracts: PASS");
