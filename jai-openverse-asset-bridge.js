@@ -47,9 +47,12 @@ async function autoAssignShotAssets(shots) {
   for(let index=0;index<list.length;index++){
     const shot=list[index],shotId=String(shot?.shot_id||"");
     if(!shotId||window.jaiVisualAssignments?.[shotId]?.prepared||window.jaiVisualAssignments?.[shotId]?.preparedLayers?.length===3){report.skipped++;continue;}
-    const subjectTerms=[...new Set(visualTerms([shot.visual_prompt_en,shot.visual_subject,shot.subject,shot.visual_state].filter(Boolean).join(" ")))];
-    const actionTerms=[...new Set(visualTerms([shot.visual_action,shot.setting,shot.environment].filter(Boolean).join(" ")))];
-    const terms=[...new Set([...subjectTerms.slice(0,5),...actionTerms.slice(0,1)])];
+    // Prefer explicit semantic fields over the long stylistic prompt. Otherwise
+    // generic words such as "editorial", "portrait" or "cinematic" dominate the
+    // query and return attractive but unrelated stock imagery.
+    const subjectTerms=[...new Set(visualTerms([shot.subject,shot.visual_subject,shot.visual_state,shot.visual_prompt_en].filter(Boolean).join(" ")))];
+    const actionTerms=[...new Set(visualTerms([shot.visual_action,shot.teaching_point,shot.setting,shot.environment].filter(Boolean).join(" ")))];
+    const terms=[...new Set([...subjectTerms.slice(0,5),...actionTerms.slice(0,2)])];
     const query=terms.slice(0,8).join(" ");
     if(subjectTerms.length<1||query.length<3){report.failed++;report.errors.push({shot_id:shotId,message:"La toma no contiene un sujeto concreto para buscar material visual real."});continue;}
     report.attempted++;
