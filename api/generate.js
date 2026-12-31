@@ -110,8 +110,7 @@ async function generatePlanHandler(req, res) {
     "OBJETIVO DE INTERACCIÓN: " + ctaInstruction,
     "NOTAS DEL USUARIO: " + safeNotes,
     "MEMORIA EDITORIAL (solo diversidad creativa; nunca evidencia): " + (safeLearningMemory || "Sin historial")
-  ].join("
-");
+  ].join("\n");
 
   try {
     // Proveedor principal: Groq GPT-OSS 120B. Gemini queda como respaldo.
