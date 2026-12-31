@@ -27,11 +27,19 @@ async function generatePlanHandler(req, res) {
   const safeCtaGoal = allowedCtas.has(cta_goal) ? cta_goal : "follow";
   const safeCtaCustom = typeof cta_custom === "string" ? cta_custom.trim().slice(0, 120) : "";
   const ctaInstruction = safeCtaGoal === "share" ? "Comparte este video" : safeCtaGoal === "comment" ? "Comenta tu opinión" : safeCtaGoal === "save" ? "Guarda este video" : safeCtaGoal === "custom" ? (safeCtaCustom || "Síguenos para la siguiente parte") : "Síguenos para la siguiente parte";
+  // One wall-clock budget covers research, providers and storyboard repair.
+  // Keep headroom for validation and the HTTP response inside the platform limit.
+  const generationDeadline = Date.now() + 52000;
+  const remainingGenerationMs = () => Math.max(0, generationDeadline - Date.now());
+  const boundedGenerationTimeout = (maximumMs, reserveMs = 1200) => {
+    const remaining = remainingGenerationMs() - reserveMs;
+    return remaining < 1000 ? 0 : Math.min(maximumMs, remaining);
+  };
   // Investigación académica abierta mediante OpenAlex; no requiere clave ni tarjeta.
   async function fetchResearchSources(query) {
     try {
       const url = "https://api.openalex.org/works?search=" + encodeURIComponent(query) + "&sort=relevance_score:desc&per-page=16&select=id,doi,title,type,publication_year,authorships,primary_location,abstract_inverted_index,cited_by_count";
-      const response = await fetch(url, { signal: AbortSignal.timeout(8000), headers: { "Accept": "application/json", "User-Agent": "JAI-Viral-Studio/1.0 (open educational production)" } });
+      const researchTimeout = boundedGenerationTimeout(6000);\n      if (!researchTimeout) return [];\n      const response = await fetch(url, { signal: AbortSignal.timeout(researchTimeout), headers: { "Accept": "application/json", "User-Agent": "JAI-Viral-Studio/1.0 (open educational production)" } });
       if (!response.ok) throw new Error("OpenAlex HTTP " + response.status);
       const body = await response.json();
       return (body.results || []).slice(0, 6).map((work, index) => {
@@ -112,7 +120,7 @@ async function generatePlanHandler(req, res) {
     const groqKey = process.env.GROQ_API_KEY;
     if (groqKey) {
       try {
-        const groqResponse = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        const groqTimeout = boundedGenerationTimeout(12000);\n        if (!groqTimeout) throw new Error("Se agotó el presupuesto global antes de llamar a Groq.");\n        const groqResponse = await fetch("https://api.groq.com/openai/v1/chat/completions", {
           method: "POST",
           headers: {
             "Authorization": `Bearer ${groqKey}`,
@@ -128,7 +136,7 @@ async function generatePlanHandler(req, res) {
             temperature: 0.55,
             max_completion_tokens: 7000
           }),
-          signal: AbortSignal.timeout(15000)
+          signal: AbortSignal.timeout(groqTimeout)
         });
         const groqBody = await groqResponse.text();
         let groqData;
@@ -191,7 +199,7 @@ async function generatePlanHandler(req, res) {
             signal: AbortSignal.timeout(timeoutMs)
           }
         );
-        const geminiAttempt = await fetchGeminiWithRetry(geminiRequest, { timeoutMs: 12000, budgetMs: 15000, maxAttempts: 2 });
+        const geminiBudget = Math.min(15000, Math.max(0, remainingGenerationMs() - 1200));\n        if (geminiBudget < 2000) throw Object.assign(new Error("Se agotó el presupuesto global antes del respaldo Gemini."), { name: "TimeoutError" });\n        const geminiAttempt = await fetchGeminiWithRetry(geminiRequest, { timeoutMs: Math.min(12000, geminiBudget - 1000), budgetMs: geminiBudget, maxAttempts: 2 });
         geminiResponse = geminiAttempt.response;
         var geminiDeferredRetryAfterSeconds = geminiAttempt.deferredRetryAfterSeconds;
       } catch (error) {
@@ -433,7 +441,7 @@ Return no other keys and no markdown.`;
                 temperature: 0.25,
                 max_completion_tokens: 7000
               }),
-              signal: AbortSignal.timeout(12000)
+              signal: AbortSignal.timeout(repairTimeout)
             });
             const repairRaw = await repairResponse.text();
             let repairBody = {};
