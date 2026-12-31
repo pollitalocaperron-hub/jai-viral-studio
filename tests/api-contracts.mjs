@@ -296,6 +296,7 @@ try {
   // A complete 36-second plan must pass chronology, scene and retention-map validation.
   {
     const plan = makeValidPlan();
+    plan.research_sources = ["S1"];
     globalThis.fetch = async url => {
       if (String(url).includes("api.openalex.org")) return response({ results: [{
         title: "Historical foundational work", type: "book", publication_year: 1890,
