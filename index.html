@@ -1925,11 +1925,11 @@ function drawVideoScene(item,index,progress,audioElapsed=0){
   ctx.fillText("IMAGEN ORIGINAL NO DISPONIBLE",w/2,h/2);
   return;
  }
- if(!hasRenderableVectorShot&&sourceImage){
+ if(sourceImage){
   const frame=getPortraitFrame(sourceImage),eased=p*p*(3-2*p),zoom=1.025+eased*.065,drawWidth=w*zoom,drawHeight=h*zoom;
   const direction=index%2===0?1:-1,driftX=direction*(eased-.5)*Math.min(34,w*.05),driftY=Math.sin(eased*Math.PI+index*.6)*Math.min(24,h*.02);
   ctx.drawImage(frame,(w-drawWidth)/2+driftX,(h-drawHeight)/2+driftY,drawWidth,drawHeight);
- }else if(!hasRenderableVectorShot&&prepared){
+ }else if(prepared){
   const rendered=window.JAIMediaRenderer.drawPreparedVisualNow(ctx,w,h,prepared,p,{fit:"cover",background:"#071326"});
   if(!rendered){
    ctx.fillStyle="#071326";ctx.fillRect(0,0,w,h);
