@@ -45,8 +45,13 @@ export function createRemoteProductionRecovery({
   if (!storage || typeof storage.getItem !== "function" || typeof storage.setItem !== "function") {
     throw new TypeError("El almacenamiento local de credenciales no está disponible.");
   }
-  if (typeof fetchImpl !== "function" || !cryptoImpl?.getRandomValues) {
-    throw new TypeError("El runtime no admite fetch o generación criptográfica segura.");
+  if (typeof fetchImpl !== "function" || !cryptoImpl?.getRandomValues || typeof cryptoImpl?.subtle?.digest !== "function") {
+    throw new TypeError("El runtime no admite fetch o verificación criptográfica SHA-256.");
+  }
+
+  async function sha256Hex(value) {
+    const digest = await cryptoImpl.subtle.digest("SHA-256", new TextEncoder().encode(String(value)));
+    return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
   }
 
   async function credentials(topic) {
@@ -124,7 +129,11 @@ export function createRemoteProductionRecovery({
     let total = 0;
     for (const chunk of manifest.chunks) {
       const row = await request(topic, "artifacts?artifactId=" + encodeURIComponent(chunk.artifactId), "GET");
-      const bytes = base64ToBytes(row.data_base64 || "");
+      const encoded = String(row.data_base64 || "");
+      if (!/^[a-f0-9]{64}$/i.test(String(row.sha256 || "")) || await sha256Hex(encoded) !== String(row.sha256).toLowerCase()) {
+        throw new Error("La suma de verificación SHA-256 del artefacto remoto no coincide.");
+      }
+      const bytes = base64ToBytes(encoded);
       if (bytes.byteLength !== chunk.byteLength || row.byte_length !== chunk.byteLength) {
         throw new Error("El tamaño del fragmento multimedia remoto no coincide.");
       }
