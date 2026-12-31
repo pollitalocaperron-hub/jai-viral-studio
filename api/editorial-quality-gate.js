@@ -1,6 +1,6 @@
 const STOP = new Set(["para","como","sobre","desde","hasta","donde","cuando","porque","este","esta","estos","estas","tema","video","vídeo","explica","explicar","hoy","cada","entre","despues","antes","tambien","puede","debe","ser","una","uno","por","con","sin","del","las","los","que","the","and","for","with","from","into","this","that"]);
-const normalize = value => String(value || "").toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
-const words = value => normalize(value).split(/\\s+/).filter(word => word.length >= 4 && !STOP.has(word));
+const normalize = value => String(value || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+const words = value => normalize(value).split(/\s+/).filter(word => word.length >= 4 && !STOP.has(word));
 const overlap = (a,b) => { const left=new Set(words(a)), right=new Set(words(b)); if(!left.size||!right.size)return 0; let common=0; for(const word of left)if(right.has(word))common++; return common/Math.min(left.size,right.size); };
 export function assessEditorialProduction({topic,plan}={}) {
  const issues=[]; const script=String(plan?.script||"").trim(); const scenes=Array.isArray(plan?.story)?plan.story:[];
@@ -11,7 +11,7 @@ export function assessEditorialProduction({topic,plan}={}) {
  const relevantText=[script,...scenes.flatMap(scene=>[scene?.objective,scene?.teaching_point,scene?.visual_subject,scene?.visual_action])].join(" ");
  const topicMatches=topicWords.filter(word=>normalize(relevantText).split(" ").includes(word));
  if(topicWords.length && topicMatches.length===0)issues.push("El guion y las escenas no desarrollan términos concretos del tema solicitado.");
- const generic=/clean editorial concept board|four separated visual stages|current concept card|neutral graphic space|bloque visual \\d+|marco editorial/i;
+ const generic=/clean editorial concept board|four separated visual stages|current concept card|neutral graphic space|bloque visual \d+|marco editorial/i;
  if(scenes.some(scene=>generic.test([scene?.visual_subject,scene?.visual_state,scene?.visual_action,scene?.visual_prompt_en].join(" "))))issues.push("El storyboard contiene una plantilla gráfica genérica en lugar de representar el fenómeno o la historia del tema.");
  if(scenes.length<4 || scenes.length>5)issues.push("El storyboard no contiene entre cuatro y cinco escenas conceptuales.");
  const descriptors=scenes.map(scene=>[scene?.teaching_point,scene?.visual_action].join(" "));
