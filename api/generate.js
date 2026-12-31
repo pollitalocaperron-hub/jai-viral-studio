@@ -226,10 +226,8 @@ async function generatePlanHandler(req, res) {
       }
 
       if (!geminiResponse.ok) {
-        const detail = String(geminiData?.error?.message || "Sin detalle").replace(/[\r
-\t]+/g, " ").slice(0, 240);
-        const groqDetail = String(groqFailure || "Groq no disponible").replace(/[\r
-\t]+/g, " ").slice(0, 180);
+        const detail = String(geminiData?.error?.message || "Sin detalle").replace(/[\\r\\n\\t]+/g, " ").slice(0, 240);
+        const groqDetail = String(groqFailure || "Groq no disponible").replace(/[\\r\\n\\t]+/g, " ").slice(0, 180);
         console.error("[JAI][Gemini] HTTP", geminiResponse.status, detail.slice(0, 500), "| Groq:", groqDetail);
         if (geminiResponse.status === 429) {
           console.warn("[JAI] Gemini agotó cuota; editor local.");
