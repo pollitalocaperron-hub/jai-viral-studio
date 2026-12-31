@@ -2854,8 +2854,9 @@ async function getJaiProductionOrchestrator(){
       canonical object instead of opening a second IndexedDB read transaction
       during the same recovery turn; this avoids a redundant reader contending
       with the just-completed recovery transaction. */
+   const activeTopic=currentTopic||$("topic")?.value?.trim()||"";
    const hydratedCheckpoint=jaiProductionRunState?.version===1&&
-    (!context?.topic||jaiProductionRunState.context?.topic===context.topic)
+    (!activeTopic||jaiProductionRunState.context?.topic===activeTopic)
      ?jaiProductionRunState:null;
    if(hydratedCheckpoint){
     jaiLoadedLocalCheckpoint=hydratedCheckpoint;
