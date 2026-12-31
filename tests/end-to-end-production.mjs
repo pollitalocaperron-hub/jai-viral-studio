@@ -130,7 +130,7 @@ const story = realScenePlan?.shots?.length
       time, objective: "Explicar la etapa " + (index + 1),
       teaching_point: "La etapa transforma una condición inicial en un resultado observable.",
       visual_proof: "La representación muestra el cambio específico de esta etapa.",
-      visual_subject: "El objeto principal del proceso",
+      visual_subject: "Chef preparing meat and burger",
       visual_state: "Estado inicial y resultado visibles",
       visual_action: "El objeto cambia de forma observable",
       visual_composition: "Sujeto central con encuadre vertical equilibrado",
@@ -263,7 +263,7 @@ const server = http.createServer((req, res) => {
             shot_id: "shot-" + String(shots.length + 1).padStart(2, "0"),
             style_profile_id: "cinematic-cartoon-story",
             narration_segment: "La explicación muestra esta etapa del proceso.",
-            subtitle: "Etapa " + (part + 1), subject: "El objeto principal del proceso",
+            subtitle: "Etapa " + (part + 1), subject: "Chef preparing meat and burger",
             visual_state: "Estado " + (part + 1) + " del objeto",
             visual_action: part === 0 ? "El objeto inicia su transformación" : "El resultado de la transformación queda visible",
             visual_prompt_en: "A polished educational 2D editorial illustration showing the exact subject, its physical state and one clear teaching action, portrait composition, coherent color palette, separated recognizable objects and clean outlines.",
@@ -364,6 +364,14 @@ let browser;
 try {
   browser = await chromium.launch({ headless: true, ...(process.env.JAI_BROWSER_CHANNEL ? { channel: process.env.JAI_BROWSER_CHANNEL } : {}) });
   const page = await browser.newPage();
+  // Deterministic image bytes for the asset-import contract; the semantic
+  // inspector remains mocked separately and never treats this pixel fixture
+  // as evidence of production visual quality.
+  const fixturePng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jkWQAAAAASUVORK5CYII=", "base64");
+  await page.route("https://thumb.wikimedia.org/**", route => route.fulfill({
+    status: 200, contentType: "image/png",
+    headers: { "Access-Control-Allow-Origin": "*" }, body: fixturePng
+  }));
   const remoteCheckpointRecords = new Map();
   const remoteArtifactRecords = new Map();
   let remoteCheckpointWrites = 0, remoteArtifactWrites = 0;
