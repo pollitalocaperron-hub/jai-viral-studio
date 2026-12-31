@@ -655,6 +655,23 @@ try {
   assert.equal(counters.assetSearch, expectedAssetShotCount, "The production visual stage must search one relevant licensed asset per directed shot.");
   assert.ok(assetIntegration.assignments.every(item => item.assetId && item.provider === "Wikimedia Commons" && item.sourceType === "image" && item.hasDecodedImage && item.sourceLinked), "Shot IDs, stored asset IDs, decoded image bitmaps and renderer assignments must remain linked.");
   assert.equal(new Set(assetIntegration.assignments.map(item => item.assetId)).size, expectedAssetShotCount, "Different directed shots must not silently reuse one source asset.");
+  const assetGateAudit = await page.evaluate(() => {
+    const assignment = window.jaiVisualAssignments?.[String(currentShotPlan[0]?.shot_id || "")];
+    if (!assignment?.asset) return { initialReady: false, restrictedLicenseBlocked: false, invalidHashBlocked: false, restoredReady: false };
+    const originalLicense = assignment.asset.license, originalHash = assignment.asset.sha256;
+    const initialReady = animationRendererReady();
+    assignment.asset.license = "by-nc";
+    const restrictedLicenseBlocked = !animationRendererReady();
+    assignment.asset.license = originalLicense;
+    assignment.asset.sha256 = "invalid-sha256";
+    const invalidHashBlocked = !animationRendererReady();
+    assignment.asset.sha256 = originalHash;
+    return { initialReady, restrictedLicenseBlocked, invalidHashBlocked, restoredReady: animationRendererReady() };
+  });
+  assert.equal(assetGateAudit.initialReady, true, "All assigned real images must satisfy the renderer's traceability gate before audit.");
+  assert.equal(assetGateAudit.restrictedLicenseBlocked, true, "Non-commercial Openverse/Wikimedia licenses must not pass the commercial export gate.");
+  assert.equal(assetGateAudit.invalidHashBlocked, true, "An image without a valid SHA-256 digest must not pass the renderer gate.");
+  assert.equal(assetGateAudit.restoredReady, true, "Restoring verified license and hash metadata must restore renderer readiness.");
   assert.equal(await page.locator("#timelineTracks .scene").count(), realScenePlan ? realScenePlan.shots.length : 8, "The editable timeline must contain one full-duration shot per real conceptual scene.");
   const timelineText = await page.locator("#timelineTracks").innerText();
   const expectedTimelineShotId = realScenePlan?.shots?.[0]?.shot_id ? String(realScenePlan.shots[0].shot_id).toUpperCase() : "SHOT-01";
