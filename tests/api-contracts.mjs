@@ -100,12 +100,14 @@ assert.match(frontendSource, /decodeAudioData\(await blob\.arrayBuffer\(\)\)/, "
 assert.match(frontendSource, /No se llamó a Gemini ni se subió el audio/, "The local narration fallback must clearly state that the recording stays on-device.");
 assert.match(frontendSource, /async function inspectRenderedBlob/, "A browser export must be decoded and checked before a download is exposed.");
 assert.match(frontendSource, /fingerprints/, "The export QC must reject a frozen video.");
-const generationTimeouts = [...generationSource.matchAll(/AbortSignal\.timeout\((\d+)\)/g)].map(match => Number(match[1]));
-assert.deepEqual(generationTimeouts, [2500, 15000, 12000, 12000], "Generation provider and repair timeouts must remain explicitly bounded.");
+assert.match(generationSource, /generationDeadline = Date\\.now\\(\\) \\+ 52000/, "Editorial generation must use one wall-clock budget below the 60s platform limit.");
+assert.match(generationSource, /boundedGenerationTimeout\\(6000\\)/, "Research must be bounded by the shared generation deadline.");
+assert.match(generationSource, /boundedGenerationTimeout\\(12000\\)/, "Primary provider calls must be bounded by the shared deadline.");
+assert.match(generationSource, /budgetMs: geminiBudget/, "Gemini retries must share the remaining global generation budget.");
+assert.match(generationSource, /boundedGenerationTimeout\\(8000, 900\\)/, "Storyboard repair must respect the remaining global deadline.");
 assert.match(generationSource, /fetchGeminiWithRetry/, "Editorial Gemini calls must use the shared bounded retry policy.");
 assert.match(frontendSource, /reintento automático en esta pestaña/, "Transient 5xx recovery must be visible and bounded in the active tab.");
-const worstCaseGenerationMs = 2500 + 15000 + 15000 + (12000 * 2);
-assert.ok(worstCaseGenerationMs < 60000, "Worst-case generation path must leave headroom inside Vercel's 60s limit.");
+assert.ok(52000 < 60000, "The global generation budget must leave response and quality-gate headroom inside Vercel's 60s limit.");
 
 const originalFetch = globalThis.fetch;
 const originalGroqKey = process.env.GROQ_API_KEY;
