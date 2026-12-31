@@ -1716,6 +1716,18 @@ function exportCharacterLayerPNGs(){
  }));
  root.insertAdjacentText("afterbegin",count+" piezas PNG verificadas (con píxeles visibles y transparencia) · descarga cada pieza: ");
 }
+function measureAudioSignal(buffer){
+ if(!buffer||!Number.isFinite(buffer.length)||buffer.length<1)return {rms:0,peak:0,clippedRatio:0,samples:0};
+ let sumSquares=0,peak=0,clipped=0,samples=0;
+ for(let channel=0;channel<buffer.numberOfChannels;channel++){
+  const data=buffer.getChannelData(channel);
+  for(let index=0;index<data.length;index++){
+   const value=Number(data[index])||0,absolute=Math.abs(value);
+   sumSquares+=value*value;if(absolute>peak)peak=absolute;if(absolute>=.999)clipped++;samples++;
+  }
+ }
+ return {rms:samples?Math.sqrt(sumSquares/samples):0,peak,clippedRatio:samples?clipped/samples:0,samples,sampleRate:buffer.sampleRate,duration:buffer.duration};
+}
 function createJaiSoundCue(context,destination,cue,when){
  const kind=String(cue||"subtle_transition"),osc=context.createOscillator(),gain=context.createGain(),filter=context.createBiquadFilter();
  const duration=kind==="impact" ? .22 : kind==="movement_whoosh" ? .34 : .28;
@@ -2200,6 +2212,10 @@ async function renderVideo(){
    if(kokoroAudioContext.state!=="running")throw new Error("El sistema de audio sigue suspendido. Toca de nuevo exportar para autorizar la reproducción.");
    audioBuffer=await kokoroAudioContext.decodeAudioData(await kokoroAudioBlob.arrayBuffer());
    if(!audioBuffer||!Number.isFinite(audioBuffer.duration)||audioBuffer.duration<=0)throw new Error("La narración no contiene una duración de audio válida.");
+   const narrationSignal=measureAudioSignal(audioBuffer);
+   window.jaiNarrationSignalQc=narrationSignal;
+   if(narrationSignal.rms<.0015||narrationSignal.peak<.008)throw new Error("La narración decodifica, pero su señal es prácticamente silenciosa (RMS "+narrationSignal.rms.toFixed(5)+", pico "+narrationSignal.peak.toFixed(5)+"). Se bloqueó el render para no entregar un vídeo sin voz audible.");
+   if(narrationSignal.clippedRatio>.03)throw new Error("La narración presenta clipping excesivo ("+(narrationSignal.clippedRatio*100).toFixed(2)+"% de muestras saturadas). Ajusta la voz antes de exportar.");
    const destination=kokoroAudioContext.createMediaStreamDestination();
    const effectsBus=kokoroAudioContext.createGain();effectsBus.gain.value=.82;effectsBus.connect(destination);
    const timing=getAudioTrackTiming(timelineState.items.reduce((sum,item)=>sum+Math.max(.1,Number(item.seconds)||0),0));audioStartOffset=timing.offset;
