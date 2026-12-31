@@ -29,6 +29,20 @@ try {
     return;
   }
   assert.ok(response && response.status() === 200, "Preview must return HTTP 200; got " + (response?.status() ?? "no response"));
+  const bypassHeaders = process.env.VERCEL_AUTOMATION_BYPASS_SECRET
+    ? { "x-vercel-protection-bypass": process.env.VERCEL_AUTOMATION_BYPASS_SECRET }
+    : {};
+  const buildResponse = await fetch(new URL("/api/build-info", url), { headers: bypassHeaders, signal: AbortSignal.timeout(15000) });
+  assert.equal(buildResponse.status, 200, "Preview must expose /api/build-info so the deployed Vercel commit can be identified; got HTTP " + buildResponse.status);
+  const buildInfo = await buildResponse.json();
+  assert.match(String(buildInfo.commit || ""), /^[a-f0-9]{40}$/i, "Vercel build info must report the exact deployed Git commit SHA");
+  if (process.env.JAI_EXPECTED_VERCEL_COMMIT) {
+    assert.equal(buildInfo.commit, process.env.JAI_EXPECTED_VERCEL_COMMIT, "Preview must serve the expected Git commit");
+  }
+  if (process.env.JAI_EXPECTED_VERCEL_BRANCH) {
+    assert.equal(buildInfo.branch, process.env.JAI_EXPECTED_VERCEL_BRANCH, "Preview must serve the expected Git branch");
+  }
+  console.log("VERCEL_DEPLOYED_BUILD=" + JSON.stringify(buildInfo));
   await page.locator("#topic").waitFor({ state: "visible", timeout: 20000 });
   const visualStudio = page.locator("#visualStudio");
   await visualStudio.waitFor({ state: "attached", timeout: 10000 });
