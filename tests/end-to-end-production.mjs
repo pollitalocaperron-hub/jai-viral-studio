@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import http from "node:http";
 import fs from "node:fs";
 import { spawnSync } from "node:child_process";
@@ -406,7 +407,8 @@ try {
       assert.ok(bytes.length <= 4 * 1024 * 1024);
       remoteArtifactRecords.set(productionId + ":" + payload.artifactId, {
         artifact_id: payload.artifactId, mime_type: payload.mimeType,
-        data_base64: payload.dataBase64, byte_length: bytes.length
+        data_base64: payload.dataBase64, byte_length: bytes.length,
+        sha256: createHash("sha256").update(payload.dataBase64).digest("hex")
       });
       remoteArtifactWrites++;
       await route.fulfill({ status: 200, contentType: "application/json", headers: corsHeaders, body: JSON.stringify({ id: productionId, artifactId: payload.artifactId, byteLength: bytes.length }) });
