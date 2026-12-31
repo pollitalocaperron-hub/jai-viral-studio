@@ -8,9 +8,9 @@ export function assessEditorialProduction({topic,plan}={}) {
  const scriptWords=words(script).length;
  if(scriptWords<55)issues.push("La narración es demasiado corta para sostener una pieza explicativa completa ("+scriptWords+" palabras significativas).");
  const topicWords=words(topic);
- const relevantText=[script,...scenes.flatMap(scene=>[scene?.objective,scene?.teaching_point,scene?.visual_subject,scene?.visual_action])].join(" ");
- const topicMatches=topicWords.filter(word=>normalize(relevantText).split(" ").includes(word));
- if(topicWords.length && topicMatches.length===0)issues.push("El guion y las escenas no desarrollan términos concretos del tema solicitado.");
+ const scriptTokens=new Set(words(script));
+ const topicMatches=topicWords.filter(word=>scriptTokens.has(word));
+ if(topicWords.length && topicMatches.length===0)issues.push("La narración no menciona ni desarrolla términos concretos del tema solicitado.");
  const generic=/clean editorial concept board|four separated visual stages|current concept card|neutral graphic space|bloque visual \d+|marco editorial/i;
  if(scenes.some(scene=>generic.test([scene?.visual_subject,scene?.visual_state,scene?.visual_action,scene?.visual_prompt_en].join(" "))))issues.push("El storyboard contiene una plantilla gráfica genérica en lugar de representar el fenómeno o la historia del tema.");
  if(scenes.length<4 || scenes.length>5)issues.push("El storyboard no contiene entre cuatro y cinco escenas conceptuales.");
