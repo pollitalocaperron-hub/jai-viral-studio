@@ -1786,8 +1786,13 @@ function animationRendererReady(){
  const hasVerifiedRealAsset=shot=>{
   const assigned=window.jaiVisualAssignments?.[String(shot?.shot_id||"")];
   const prepared=assigned?.prepared,asset=assigned?.asset;
-  return !!(prepared?.image&&prepared.source_type==="image"&&asset?.asset_id&&
-   (asset.provider||asset.source_url||asset.mime_type)&&
+  const provider=String(asset?.provider||"").trim().toLowerCase();
+  const license=String(asset?.license||"").trim().toLowerCase();
+  const licensedProvider=provider==="openverse"||provider==="wikimedia commons";
+  const licenseVerified=!licensedProvider||["cc0","pdm","by"].includes(license);
+  const hashVerified=/^[a-f0-9]{64}$/i.test(String(asset?.sha256||""));
+  const provenanceVerified=licensedProvider?!!asset?.source_url&&licenseVerified:!!asset?.mime_type;
+  return !!(prepared?.image&&prepared.source_type==="image"&&asset?.asset_id&&hashVerified&&provenanceVerified&&
    String(shot.visual_asset_id||"")===String(asset.asset_id)&&shot.visual_source_type==="image");
  };
  if(!currentShotPlan.every(hasVerifiedRealAsset))return false;
