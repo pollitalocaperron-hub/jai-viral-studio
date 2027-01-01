@@ -29,4 +29,14 @@ const app = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 assert.match(app, /let renderActiveVideo=null,renderActiveVideoKey=null/);
 assert.match(app, /startPreparedVisualPlayback\(renderActiveVideo,sceneProgress,Number\(activeItem\?\.seconds\)\|\|0\)/);
 assert.doesNotMatch(app, /await window\.JAIMediaRenderer\.awaitPreparedVisualFrame/, "master render loop must not await per-frame video seeks");
+assert.match(app, /function createJaiMusicBed\(context,destination,when,duration\)/, "The final mix must contain an original local music bed.");
+assert.match(app, /createJaiMusicBed\(kokoroAudioContext,musicBus,cueStart/, "The music bed must be mixed into the exported media stream.");
+assert.match(app, /function measureAudioSignal\(buffer\)/, "Narration signal must be measured, not merely checked for a non-empty Blob.");
+assert.match(app, /narrationSignal\.rms<\.0015\|\|narrationSignal\.peak<\.008/, "Silent narration must block export.");
+assert.match(app, /narrationSignal\.clippedRatio>\.03/, "Severely clipped narration must block export.");
+
+assert.match(app, /createJaiSoundCue\(kokoroAudioContext,effectsBus/, "Narrative sound cues must remain in the final audio mix.");
+assert.match(app, /function drawReferenceAttribution\(ctx,asset,w,h\)/, "CC BY media must carry creator and license attribution in the rendered frame.");
+assert.match(app, /drawReferenceAttribution\( ctx, assigned\?\.asset \|\| generated, w, h \)/);
+
 console.log("Openverse media import, IndexedDB, non-blocking video clock and renderer contracts: PASS");

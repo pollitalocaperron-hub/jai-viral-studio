@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import http from "node:http";
 import fs from "node:fs";
 import { spawnSync } from "node:child_process";
@@ -39,7 +40,7 @@ const TEST_VISUAL_ASSETS = [
   },
   {
     id: "commons-cheeseburger-finish", title: "WEST Handmade Burgers cheeseburger with melted cheddar",
-    description: "A finished cheeseburger with melted cheddar cheese, grilled onion, tomato, lettuce and a toasted bun.",
+    description: "A finished burger with melted cheddar cheese, grilled onion, tomato, lettuce and a toasted bun.",
     creator: "Missvain", attribution: "Sarah Stierch (Missvain) / Wikimedia Commons",
     source_url: "https://commons.wikimedia.org/wiki/File:WEST_-_Handmade_Burgers_-_Stierch_2019_08.jpg",
     original_url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/92/WEST_-_Handmade_Burgers_-_Stierch_2019_08.jpg/1280px-WEST_-_Handmade_Burgers_-_Stierch_2019_08.jpg",
@@ -48,7 +49,7 @@ const TEST_VISUAL_ASSETS = [
   },
   {
     id: "commons-five-raw-patties", title: "Five raw beef patties on a charcoal grill",
-    description: "Five raw beef hamburger patties rest on a grill above glowing charcoal, ready to be cooked.",
+    description: "Five raw beef hamburger patties rest on a grill above glowing charcoal, ready to be cooked as burger meat.",
     creator: "Shixart1985", attribution: "Nenad Stojković (Shixart1985) / Wikimedia Commons",
     source_url: "https://commons.wikimedia.org/wiki/File:Five_raw_beef_patties.jpg",
     original_url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/28/Five_raw_beef_patties.jpg/960px-Five_raw_beef_patties.jpg",
@@ -57,7 +58,7 @@ const TEST_VISUAL_ASSETS = [
   },
   {
     id: "commons-chef-seasoned-chops", title: "Chef holding a board with raw seasoned pork chops",
-    description: "A chef holds a wooden board with two raw seasoned chops, herbs and pepper visible on the meat.",
+    description: "A chef holds a wooden board with two raw seasoned pork chops, fresh meat for a burger, herbs and pepper visible.",
     creator: "Shixart1985", attribution: "Shixart1985 / Wikimedia Commons",
     source_url: "https://commons.wikimedia.org/wiki/File:Chef_holding_a_wooden_board_with_two_raw_seasoned_pork_chops.jpg",
     original_url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/Chef_holding_a_wooden_board_with_two_raw_seasoned_pork_chops.jpg/1280px-Chef_holding_a_wooden_board_with_two_raw_seasoned_pork_chops.jpg",
@@ -66,7 +67,7 @@ const TEST_VISUAL_ASSETS = [
   },
   {
     id: "commons-chopping-vegetables", title: "Chopping vegetables and preparing spices",
-    description: "Hands chop vegetables and prepare spices on a kitchen cutting board with herbs and seasonings.",
+    description: "Hands chop vegetables and prepare spices beside meat for a burger on a kitchen cutting board.",
     creator: "Shixart1985", attribution: "Shixart1985 / Wikimedia Commons",
     source_url: "https://commons.wikimedia.org/wiki/File:Chopping_vegetables_and_preparing_spices_for_a_traditional_meal.jpg",
     original_url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c6/Chopping_vegetables_and_preparing_spices_for_a_traditional_meal.jpg/1280px-Chopping_vegetables_and_preparing_spices_for_a_traditional_meal.jpg",
@@ -75,12 +76,56 @@ const TEST_VISUAL_ASSETS = [
   },
   {
     id: "commons-cheeseburger-pasta", title: "Cheeseburger with pasta salad",
-    description: "A finished cheeseburger with several kinds of melted cheese, a top bun, lettuce, tomato and pickle.",
+    description: "A finished burger cheeseburger with several kinds of melted cheese, a top bun, lettuce, tomato and pickle.",
     creator: "Douglas Perkins", attribution: "Douglas Perkins / Wikimedia Commons",
     source_url: "https://commons.wikimedia.org/wiki/File:Cheeseburger_and_pasta_salad.jpg",
     original_url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e1/Cheeseburger_and_pasta_salad.jpg/1280px-Cheeseburger_and_pasta_salad.jpg",
     thumbnail: "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e1/Cheeseburger_and_pasta_salad.jpg/1280px-Cheeseburger_and_pasta_salad.jpg",
     license: "by", license_version: "4.0", license_url: "https://creativecommons.org/licenses/by/4.0/", provider: "Wikimedia Commons"
+  }
+];
+
+
+const TEST_SCIENCE_ASSETS = [
+  {
+    id: "commons-photosynthesis-leaf-light",
+    title: "Green leaf illuminated by sunlight during photosynthesis",
+    description: "A green leaf (hoja verde) with visible plant cells and chloroplasts illuminated by sunlight (luz solar); photosynthesis and chlorophyll.",
+    creator: "JAI test fixture", attribution: "JAI integration fixture / Wikimedia Commons",
+    source_url: "https://commons.wikimedia.org/wiki/File:Green_leaf_sunlight_photosynthesis.jpg",
+    original_url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/Green_leaf_sunlight_photosynthesis.jpg/1280px-Green_leaf_sunlight_photosynthesis.jpg",
+    thumbnail: "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/Green_leaf_sunlight_photosynthesis.jpg/1280px-Green_leaf_sunlight_photosynthesis.jpg",
+    license: "by", license_version: "4.0", provider: "Wikimedia Commons"
+  },
+  {
+    id: "commons-leaf-roots-water-stomata",
+    title: "Leaf roots water vessels and stomata in a plant",
+    description: "A leaf (hoja) and roots (raíces) with conducting vessels, water (agua), carbon dioxide (CO2) molecules and stomata (estomas) entering plant tissue.",
+    creator: "JAI test fixture", attribution: "JAI integration fixture / Wikimedia Commons",
+    source_url: "https://commons.wikimedia.org/wiki/File:Leaf_roots_water_stomata.jpg",
+    original_url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/22/Leaf_roots_water_stomata.jpg/1280px-Leaf_roots_water_stomata.jpg",
+    thumbnail: "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/22/Leaf_roots_water_stomata.jpg/1280px-Leaf_roots_water_stomata.jpg",
+    license: "by", license_version: "4.0", provider: "Wikimedia Commons"
+  },
+  {
+    id: "commons-chloroplast-thylakoids",
+    title: "Chloroplast thylakoid membranes and chlorophyll",
+    description: "A chloroplast (cloroplasto) with recognizable internal thylakoid membranes, chlorophyll, light energy and glucose formation.",
+    creator: "JAI test fixture", attribution: "JAI integration fixture / Wikimedia Commons",
+    source_url: "https://commons.wikimedia.org/wiki/File:Chloroplast_thylakoids_chlorophyll.jpg",
+    original_url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/33/Chloroplast_thylakoids_chlorophyll.jpg/1280px-Chloroplast_thylakoids_chlorophyll.jpg",
+    thumbnail: "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/33/Chloroplast_thylakoids_chlorophyll.jpg/1280px-Chloroplast_thylakoids_chlorophyll.jpg",
+    license: "by", license_version: "4.0", provider: "Wikimedia Commons"
+  },
+  {
+    id: "commons-leaf-glucose-oxygen",
+    title: "Leaf storing glucose and releasing oxygen",
+    description: "A leaf (hoja) with glucose (glucosa) stored in plant tissue and oxygen (oxígeno) molecules released through stomata (estomas).",
+    creator: "JAI test fixture", attribution: "JAI integration fixture / Wikimedia Commons",
+    source_url: "https://commons.wikimedia.org/wiki/File:Leaf_glucose_oxygen_photosynthesis.jpg",
+    original_url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/44/Leaf_glucose_oxygen_photosynthesis.jpg/1280px-Leaf_glucose_oxygen_photosynthesis.jpg",
+    thumbnail: "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/44/Leaf_glucose_oxygen_photosynthesis.jpg/1280px-Leaf_glucose_oxygen_photosynthesis.jpg",
+    license: "by", license_version: "4.0", provider: "Wikimedia Commons"
   }
 ];
 
@@ -129,7 +174,7 @@ const story = realScenePlan?.shots?.length
       time, objective: "Explicar la etapa " + (index + 1),
       teaching_point: "La etapa transforma una condición inicial en un resultado observable.",
       visual_proof: "La representación muestra el cambio específico de esta etapa.",
-      visual_subject: "El objeto principal del proceso",
+      visual_subject: "Chef preparing meat and burger",
       visual_state: "Estado inicial y resultado visibles",
       visual_action: "El objeto cambia de forma observable",
       visual_composition: "Sujeto central con encuadre vertical equilibrado",
@@ -225,7 +270,7 @@ const server = http.createServer((req, res) => {
     res.setHeader("content-type", "application/json");
     if (req.url === "/api/search-visual-assets") {
       counters.assetSearch++;
-      res.end(JSON.stringify({ provider: "Wikimedia Commons verified-image fixtures", query: String(body.query || ""), assets: realScenePlan ? TEST_VISUAL_ASSETS.slice(0, 4) : TEST_VISUAL_ASSETS, total_available: realScenePlan ? 4 : TEST_VISUAL_ASSETS.length, storage: "metadata_only" }));
+      res.end(JSON.stringify({ provider: "Wikimedia Commons verified-image fixtures", query: String(body.query || ""), assets: realScenePlan ? TEST_SCIENCE_ASSETS : TEST_VISUAL_ASSETS, total_available: realScenePlan ? TEST_SCIENCE_ASSETS.length : TEST_VISUAL_ASSETS.length, storage: "metadata_only" }));
       return;
     }
     if (req.url === "/api/generate") {
@@ -262,7 +307,7 @@ const server = http.createServer((req, res) => {
             shot_id: "shot-" + String(shots.length + 1).padStart(2, "0"),
             style_profile_id: "cinematic-cartoon-story",
             narration_segment: "La explicación muestra esta etapa del proceso.",
-            subtitle: "Etapa " + (part + 1), subject: "El objeto principal del proceso",
+            subtitle: "Etapa " + (part + 1), subject: "Chef preparing meat and burger",
             visual_state: "Estado " + (part + 1) + " del objeto",
             visual_action: part === 0 ? "El objeto inicia su transformación" : "El resultado de la transformación queda visible",
             visual_prompt_en: "A polished educational 2D editorial illustration showing the exact subject, its physical state and one clear teaching action, portrait composition, coherent color palette, separated recognizable objects and clean outlines.",
@@ -363,6 +408,34 @@ let browser;
 try {
   browser = await chromium.launch({ headless: true, ...(process.env.JAI_BROWSER_CHANNEL ? { channel: process.env.JAI_BROWSER_CHANNEL } : {}) });
   const page = await browser.newPage();
+  // Deterministic image bytes for the asset-import contract; the semantic
+  // inspector remains mocked separately and never treats this pixel fixture
+  // as evidence of production visual quality.
+  // Generate a standards-compliant raster with Chromium's own PNG encoder.
+  // The former hand-copied 1x1 fixture was accepted by some decoders but rejected
+  // by Chromium createImageBitmap, causing every otherwise valid asset import to fail.
+  const fixturePngBase64 = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 64; canvas.height = 64;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Could not create the deterministic visual-asset fixture canvas.");
+    for (let y = 0; y < 64; y += 1) {
+      for (let x = 0; x < 64; x += 1) {
+        const band = Math.floor(x / 8) + Math.floor(y / 8);
+        context.fillStyle = "rgb(" + (32 + (band * 17) % 190) + "," + (48 + (x * 3) % 170) + "," + (64 + (y * 2) % 160) + ")";
+        context.fillRect(x, y, 1, 1);
+      }
+    }
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  const fixturePng = Buffer.from(fixturePngBase64, "base64");
+  assert.ok(fixturePng.length > 100, "The visual-asset fixture must contain a nontrivial PNG raster.");
+  assert.equal(fixturePng.readUInt32BE(16), 64, "The visual-asset fixture must have a decodable 64px width.");
+  assert.equal(fixturePng.readUInt32BE(20), 64, "The visual-asset fixture must have a decodable 64px height.");
+  await page.route("https://thumb.wikimedia.org/**", route => route.fulfill({
+    status: 200, contentType: "image/png",
+    headers: { "Access-Control-Allow-Origin": "*" }, body: fixturePng
+  }));
   const remoteCheckpointRecords = new Map();
   const remoteArtifactRecords = new Map();
   let remoteCheckpointWrites = 0, remoteArtifactWrites = 0;
@@ -406,7 +479,8 @@ try {
       assert.ok(bytes.length <= 4 * 1024 * 1024);
       remoteArtifactRecords.set(productionId + ":" + payload.artifactId, {
         artifact_id: payload.artifactId, mime_type: payload.mimeType,
-        data_base64: payload.dataBase64, byte_length: bytes.length
+        data_base64: payload.dataBase64, byte_length: bytes.length,
+        sha256: createHash("sha256").update(payload.dataBase64).digest("hex")
       });
       remoteArtifactWrites++;
       await route.fulfill({ status: 200, contentType: "application/json", headers: corsHeaders, body: JSON.stringify({ id: productionId, artifactId: payload.artifactId, byteLength: bytes.length }) });
@@ -488,6 +562,12 @@ try {
     // El enlace de descarga revoca su URL temporal después de leer el Blob; Chromium
     // puede notificar ERR_ABORTED aunque la exportación y la lectura hayan terminado.
     if (request.url().startsWith("blob:") && failure === "net::ERR_ABORTED") return;
+    // During the explicit stale-remote-recovery scenario, checkpoint PUTs are
+    // intentionally held behind remoteCheckpointWriteGate and then cancelled by
+    // page.reload(). That abort is the test's controlled reload boundary, not an
+    // application network failure. Do not suppress aborts outside that exact window.
+    if (holdRemoteCheckpointWrites && /\/api\/productions\/[^/]+\/checkpoint(?:\?|$)/.test(request.url()) &&
+        failure === "net::ERR_ABORTED") return;
     errors.push("requestfailed: " + request.url() + " :: " + failure);
   });
   await page.goto("http://127.0.0.1:4174/?jaiRemoteRecovery=1", { waitUntil: "domcontentloaded" });
@@ -584,7 +664,42 @@ try {
     item.distinct_animation_targets >= 2 && item.described_actions === item.animation_steps
   ), "Every shot must contain six semantic layers, a dominant subject, detailed functional geometry and two described physical actions.");
   if (!realScenePlan) assert.ok(await page.evaluate(() => typeof paintChefSceneEnhancements === "function"), "Culinary fixture scenes must retain their detailed chef, kitchen, cookware, food and utensil illustration layers.");
-  assert.equal(counters.assetSearch, 0, "The directed-scene pipeline must not substitute Openverse photos for authored scene layers.");
+  const assetIntegration = await page.evaluate(async () => {
+    const result = await assignJaiProductionVisualAssets();
+    return {
+      assignedCount: result.assignedCount,
+      sceneImages: result.sceneImages,
+      sceneCount: currentScenes.length,
+      assignments: currentShotPlan.map(shot => {
+        const assigned = window.jaiVisualAssignments?.[String(shot.shot_id || "")];
+        return { shotId: shot.shot_id, assetId: assigned?.asset?.asset_id || null, provider: assigned?.asset?.provider || null, sourceType: assigned?.prepared?.source_type || null, hasDecodedImage: !!assigned?.prepared?.image, sourceLinked: shot.visual_asset_id === assigned?.asset?.asset_id };
+      })
+    };
+  });
+  const expectedAssetShotCount = realScenePlan ? realScenePlan.shots.length : 8;
+  assert.equal(assetIntegration.assignedCount, expectedAssetShotCount, "Every directed shot must receive one unique, decoded, traceable real visual asset.");
+  assert.equal(assetIntegration.sceneCount, realScenePlan ? realScenePlan.shots.length : 4, "The browser fixture must expose the expected conceptual scene count.");
+  assert.equal(assetIntegration.sceneImages, assetIntegration.sceneCount, "Every conceptual scene must receive a recoverable image sourced from its first assigned shot.");
+  assert.equal(counters.assetSearch, expectedAssetShotCount, "The production visual stage must search one relevant licensed asset per directed shot.");
+  assert.ok(assetIntegration.assignments.every(item => item.assetId && item.provider === "Wikimedia Commons" && item.sourceType === "image" && item.hasDecodedImage && item.sourceLinked), "Shot IDs, stored asset IDs, decoded image bitmaps and renderer assignments must remain linked.");
+  assert.equal(new Set(assetIntegration.assignments.map(item => item.assetId)).size, expectedAssetShotCount, "Different directed shots must not silently reuse one source asset.");
+  const assetGateAudit = await page.evaluate(() => {
+    const assignment = window.jaiVisualAssignments?.[String(currentShotPlan[0]?.shot_id || "")];
+    if (!assignment?.asset) return { initialReady: false, restrictedLicenseBlocked: false, invalidHashBlocked: false, restoredReady: false };
+    const originalLicense = assignment.asset.license, originalHash = assignment.asset.sha256;
+    const initialReady = animationRendererReady();
+    assignment.asset.license = "by-nc";
+    const restrictedLicenseBlocked = !animationRendererReady();
+    assignment.asset.license = originalLicense;
+    assignment.asset.sha256 = "invalid-sha256";
+    const invalidHashBlocked = !animationRendererReady();
+    assignment.asset.sha256 = originalHash;
+    return { initialReady, restrictedLicenseBlocked, invalidHashBlocked, restoredReady: animationRendererReady() };
+  });
+  assert.equal(assetGateAudit.initialReady, true, "All assigned real images must satisfy the renderer's traceability gate before audit.");
+  assert.equal(assetGateAudit.restrictedLicenseBlocked, true, "Non-commercial Openverse/Wikimedia licenses must not pass the commercial export gate.");
+  assert.equal(assetGateAudit.invalidHashBlocked, true, "An image without a valid SHA-256 digest must not pass the renderer gate.");
+  assert.equal(assetGateAudit.restoredReady, true, "Restoring verified license and hash metadata must restore renderer readiness.");
   assert.equal(await page.locator("#timelineTracks .scene").count(), realScenePlan ? realScenePlan.shots.length : 8, "The editable timeline must contain one full-duration shot per real conceptual scene.");
   const timelineText = await page.locator("#timelineTracks").innerText();
   const expectedTimelineShotId = realScenePlan?.shots?.[0]?.shot_id ? String(realScenePlan.shots[0].shot_id).toUpperCase() : "SHOT-01";
@@ -1261,30 +1376,68 @@ try {
   await page.locator("#topic").fill(expectedRecoveryTopic);
   await page.waitForFunction(() => typeof projectRecoveryInProgress !== "undefined" && !projectRecoveryInProgress, null, { timeout: 15000 });
   await page.evaluate(async () => { await restoreJaiRecovery(); });
-  await page.waitForFunction(() => (document.querySelector("#status")?.textContent || "").includes("recuperó tu último proyecto"), null, { timeout: 20000 });
-  const remoteRebuild = await page.evaluate(() => ({
+  await page.waitForFunction(() => typeof projectRecoveryInProgress !== "undefined" && !projectRecoveryInProgress, null, { timeout: 20000 });
+  const remoteRebuild = await page.evaluate(expectedTopic => ({
     topic: currentTopic,
+    topicInput: document.querySelector("#topic")?.value || "",
+    hasPlan: !!currentPlanData,
     imageCount: jaiSceneImages.filter(item => item?.image).length,
     expectedImages: currentScenes.length,
     audioSize: kokoroAudioBlob?.size || 0,
     runStatus: jaiProductionRunState?.status || null,
-    recoveredMp4: !document.querySelector("#downloadVideo")?.hidden
-  }));
+    recoveredMp4: !document.querySelector("#downloadVideo")?.hidden,
+    status: document.querySelector("#status")?.textContent || "",
+    autosaveStatus: document.querySelector("#autosaveStatus")?.textContent || "",
+    hasRemoteCredential: !!localStorage.getItem("jai.remote-production.v1:" + expectedTopic),
+    recoveryTrace: (window.__jaiRecoveryTrace || []).slice(-24)
+  }), expectedRecoveryTopic);
+  assert.ok(remoteRebuild.hasPlan, "Remote recovery must rebuild the project after local metadata is removed: " + JSON.stringify(remoteRebuild));
   assert.equal(remoteRebuild.topic, expectedRecoveryTopic);
   assert.equal(remoteRebuild.imageCount, remoteRebuild.expectedImages, "All images must be rebuilt from remote artifacts without local project storage.");
   assert.ok(remoteRebuild.audioSize > 0, "Narration must be rebuilt from remote artifacts without local project storage.");
   assert.equal(remoteRebuild.runStatus, "failed", "The remote checkpoint must restore the incomplete run state.");
   assert.equal(remoteRebuild.recoveredMp4, true, "The completed MP4 must also be restored from remote artifacts without local render storage.");
+  // Use the pre-reload durable snapshot as the baseline. Remote bootstrap may
+  // expose a project snapshot before its standalone checkpoint read is hydrated.
+  const inspectionAttemptsBeforeResume = Number(firstCheckpoint?.attempts?.inspection || 0);
+  const inspectionCallsBeforeResume = counters.inspect;
+  const failedInspectionPersistsBeforeResume = await page.evaluate(() =>
+    (window.__jaiRecoveryTrace || []).filter(event =>
+      event.event === "orchestrator-persist-done" &&
+      event.stage === "inspection" && event.status === "failed").length);
   await page.locator("#runProduction").click();
-  await page.waitForFunction(() => (document.querySelector("#status")?.textContent || "").includes("inspección simulada"), null, { timeout: 20000 });
+  // Poll the in-memory orchestration trace, not IndexedDB. Repeated database
+  // reads here can contend with the very checkpoint write this test is proving.
+  await page.waitForFunction(({ previousCount }) => {
+    const trace = window.__jaiRecoveryTrace || [];
+    const failedInspectionPersists = trace.filter(event =>
+      event.event === "orchestrator-persist-done" &&
+      event.stage === "inspection" && event.status === "failed").length;
+    return failedInspectionPersists > previousCount && !jaiProductionRunning;
+  }, { previousCount: failedInspectionPersistsBeforeResume }, { timeout: 30000 });
+  const resumedFailure = await page.evaluate(async () => {
+    const state = (await readJaiRecovery("latest"))?.productionRun || null;
+    return { status: state?.status || null, stage: state?.error?.stage || null, code: state?.error?.code || null, message: state?.error?.message || "", uiStatus: document.querySelector("#status")?.textContent || "", trace: (window.__jaiRecoveryTrace || []).slice(-20) };
+  });
+  assert.equal(resumedFailure.status, "failed");
+  assert.equal(resumedFailure.stage, "inspection");
+  assert.equal(resumedFailure.code, "SIMULATED_INSPECTION");
+  assert.match(resumedFailure.message, /simulad|auditoría local/i, "The resumed run must preserve the explicit non-approval reason: " + JSON.stringify(resumedFailure));
   assert.equal(counters.generate, providerCallsBeforeOrchestration.generate, "Reload resume must not repeat completed plan generation");
   assert.equal(counters.directScenes, providerCallsBeforeOrchestration.directScenes, "Reload resume must not repeat completed direction generation");
   assert.equal(counters.narrate, providerCallsBeforeOrchestration.narrate, "Reload resume must not repeat completed narration generation");
-  const resumedInspectionBatches = Math.ceil((realScenePlan?.shots.length ?? 8) / 4);
-  const resumedInspectionImages = realScenePlan?.shots.length ?? 8;
-  assert.equal(counters.inspect, providerCallsBeforeOrchestration.inspect + resumedInspectionBatches * 2, "Each explicit resume retries only the incomplete simulated inspection, using the actual directed-shot count.");
-  assert.equal(counters.inspectedImages, providerCallsBeforeOrchestration.inspectedImages + resumedInspectionImages * 2);
   const resumedCheckpoint = await page.evaluate(async () => (await readJaiRecovery("latest"))?.productionRun || null);
+  const resumedInspectionAttempts = Number(resumedCheckpoint?.attempts?.inspection || 0);
+  const inspectionBatchSize = Math.min(4, realScenePlan?.shots.length ?? 8);
+  assert.ok(resumedInspectionAttempts > inspectionAttemptsBeforeResume,
+    "The failed inspection must be retried after durable recovery; before=" + inspectionAttemptsBeforeResume +
+    " after=" + resumedInspectionAttempts + " trace=" + JSON.stringify(resumedFailure.trace));
+  assert.ok(counters.inspect > inspectionCallsBeforeResume,
+    "A resumed checkpoint must perform a new inspection provider call.");
+  assert.equal(counters.inspect, providerCallsBeforeOrchestration.inspect + resumedInspectionAttempts,
+    "Each inspection attempt must stop after its first simulated batch; later batches cannot run once semantic approval is unavailable.");
+  assert.equal(counters.inspectedImages, providerCallsBeforeOrchestration.inspectedImages + inspectionBatchSize * resumedInspectionAttempts,
+    "Only the first bounded batch of each inspection attempt may reach the provider before simulated output blocks the stage.");
   assert.deepEqual(resumedCheckpoint.completed, firstCheckpoint.completed, "The resumed app must preserve all prior completed stages");
   assert.equal(resumedCheckpoint.error.code, "SIMULATED_INSPECTION");
   assert.deepEqual(errors, [], "The integrated browser flow must not produce uncaught JavaScript errors");

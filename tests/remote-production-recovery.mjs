@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { createRemoteProductionRecovery } from "../jai-remote-production-recovery.js";
 
 const records = new Map();
@@ -8,7 +9,14 @@ const storage = {
   setItem(key, value) { records.set(key, value); }
 };
 let cryptoCounter = 0;
-const fakeCrypto = { getRandomValues(bytes) { const seed = cryptoCounter++; for (let i = 0; i < bytes.length; i++) bytes[i] = (i * 17 + 29 + seed * 31) % 256; return bytes; } };
+const fakeCrypto = {
+  getRandomValues(bytes) { const seed = cryptoCounter++; for (let i = 0; i < bytes.length; i++) bytes[i] = (i * 17 + 29 + seed * 31) % 256; return bytes; },
+  subtle: { async digest(algorithm, value) {
+    assert.equal(algorithm, "SHA-256");
+    const digest = createHash("sha256").update(Buffer.from(value)).digest();
+    return digest.buffer.slice(digest.byteOffset, digest.byteOffset + digest.byteLength);
+  } }
+};
 const remote = new Map(), artifacts = new Map();
 const fetchImpl = async (url, init = {}) => {
   if (String(url).endsWith("/api/productions/trigger")) {
@@ -39,7 +47,8 @@ const fetchImpl = async (url, init = {}) => {
     const bytes = Uint8Array.from(atob(payload.dataBase64), char => char.charCodeAt(0));
     artifacts.set(id + ":" + payload.artifactId, {
       artifact_id: payload.artifactId, mime_type: payload.mimeType,
-      data_base64: payload.dataBase64, byte_length: bytes.byteLength
+      data_base64: payload.dataBase64, byte_length: bytes.byteLength,
+      sha256: createHash("sha256").update(payload.dataBase64).digest("hex")
     });
     return Response.json({ id, artifactId: payload.artifactId, byteLength: bytes.byteLength });
   }
@@ -101,6 +110,13 @@ const largeRestored = await recovery.loadMedia("Tema de prueba", largeManifest);
 assert.equal(largeRestored.size, largeVideo.size);
 assert.equal(largeRestored.type, "video/mp4");
 assert.deepEqual(new Uint8Array(await largeRestored.arrayBuffer()), new Uint8Array(await largeVideo.arrayBuffer()));
+const topicIdentity = JSON.parse(records.get("jai.remote-production.v1:Tema de prueba"));
+const firstChunkKey = topicIdentity.id + ":" + largeManifest.chunks[0].artifactId;
+const originalChunk = artifacts.get(firstChunkKey);
+const corruptedBase64 = (originalChunk.data_base64[0] === "A" ? "B" : "A") + originalChunk.data_base64.slice(1);
+artifacts.set(firstChunkKey, { ...originalChunk, data_base64: corruptedBase64 });
+await assert.rejects(() => recovery.loadMedia("Tema de prueba", largeManifest), /SHA-256/);
+artifacts.set(firstChunkKey, originalChunk);
 await assert.rejects(() => recovery.loadMedia("Tema de prueba", { ...manifest, byteLength: 99 }), /tamaño total/);
 await assert.rejects(() => recovery.saveMedia("Tema de prueba", "../bad", media), /Identificador/);
 assert.equal(records.size, 1, "The capability token and production ID must persist for recovery after reload.");

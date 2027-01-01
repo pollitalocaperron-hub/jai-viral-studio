@@ -1,6 +1,7 @@
 import { applyApiCors } from "../cors.js";
 import { fetchGeminiWithRetry, parseGeminiRetryAfter } from "./gemini-request.js";
 import { buildLocalEditorialPlan } from "./local-editorial-fallback.js";
+import { assessEditorialProduction } from "./editorial-quality-gate.js";
 async function generatePlanHandler(req, res) {
   if (!applyApiCors(req, res)) {
     return res.status(403).json({ error: "Origen no autorizado." });
@@ -26,14 +27,24 @@ async function generatePlanHandler(req, res) {
   const safeCtaGoal = allowedCtas.has(cta_goal) ? cta_goal : "follow";
   const safeCtaCustom = typeof cta_custom === "string" ? cta_custom.trim().slice(0, 120) : "";
   const ctaInstruction = safeCtaGoal === "share" ? "Comparte este video" : safeCtaGoal === "comment" ? "Comenta tu opinión" : safeCtaGoal === "save" ? "Guarda este video" : safeCtaGoal === "custom" ? (safeCtaCustom || "Síguenos para la siguiente parte") : "Síguenos para la siguiente parte";
+  // One wall-clock budget covers research, providers and storyboard repair.
+  // Keep headroom for validation and the HTTP response inside the platform limit.
+  const generationDeadline = Date.now() + 52000;
+  const remainingGenerationMs = () => Math.max(0, generationDeadline - Date.now());
+  const boundedGenerationTimeout = (maximumMs, reserveMs = 1200) => {
+    const remaining = remainingGenerationMs() - reserveMs;
+    return remaining < 1000 ? 0 : Math.min(maximumMs, remaining);
+  };
   // Investigación académica abierta mediante OpenAlex; no requiere clave ni tarjeta.
   async function fetchResearchSources(query) {
     try {
-      const url = "https://api.openalex.org/works?search=" + encodeURIComponent(query) + "&sort=relevance_score:desc&per-page=8&select=id,doi,title,type,publication_year,authorships,primary_location,abstract_inverted_index,cited_by_count";
-      const response = await fetch(url, { signal: AbortSignal.timeout(2500), headers: { "Accept": "application/json" } });
+      const url = "https://api.openalex.org/works?search=" + encodeURIComponent(query) + "&sort=relevance_score:desc&per-page=16&select=id,doi,title,type,publication_year,authorships,primary_location,abstract_inverted_index,cited_by_count";
+      const researchTimeout = boundedGenerationTimeout(6000);
+      if (!researchTimeout) return [];
+      const response = await fetch(url, { signal: AbortSignal.timeout(researchTimeout), headers: { "Accept": "application/json", "User-Agent": "JAI-Viral-Studio/1.0 (open educational production)" } });
       if (!response.ok) throw new Error("OpenAlex HTTP " + response.status);
       const body = await response.json();
-      return (body.results || []).slice(0, 3).map((work, index) => {
+      return (body.results || []).slice(0, 6).map((work, index) => {
         let abstract = "";
         if (work.abstract_inverted_index && typeof work.abstract_inverted_index === "object") {
           const words = [];
@@ -77,7 +88,7 @@ async function generatePlanHandler(req, res) {
     "",
     "FUENTES RECUPERADAS (OpenAlex):",
     researchContext,
-    "Solo usa IDs [S1]...[S3] existentes. No atribuyas respaldo directo por coincidencia de palabras. Copia las fuentes usadas en research_sources; descarta las irrelevantes.",
+    "Solo usa IDs [S1]...[S6] existentes. No atribuyas respaldo directo por coincidencia de palabras. Copia únicamente las fuentes realmente usadas en research_sources; descarta las irrelevantes.",
     "",
     "ENTREGABLE:",
     "- clarification_required (boolean), clarification_question (string o null) y clarification_options (array de 3–5 opciones breves en español, strings). Si se requiere aclaración, formula una sola pregunta y ofrece opciones concretas, mutuamente distinguibles y pertinentes al tema; incluye una opción amplia tipo Otro solo si hace falta. Si se requiere aclaración, no generes guion ni storyboard: story=[], retention_map=[] y script vacío.",
@@ -111,6 +122,8 @@ async function generatePlanHandler(req, res) {
     const groqKey = process.env.GROQ_API_KEY;
     if (groqKey) {
       try {
+        const groqTimeout = boundedGenerationTimeout(12000);
+        if (!groqTimeout) throw new Error("Se agotó el presupuesto global antes de llamar a Groq.");
         const groqResponse = await fetch("https://api.groq.com/openai/v1/chat/completions", {
           method: "POST",
           headers: {
@@ -127,7 +140,7 @@ async function generatePlanHandler(req, res) {
             temperature: 0.55,
             max_completion_tokens: 7000
           }),
-          signal: AbortSignal.timeout(15000)
+          signal: AbortSignal.timeout(groqTimeout)
         });
         const groqBody = await groqResponse.text();
         let groqData;
@@ -190,7 +203,9 @@ async function generatePlanHandler(req, res) {
             signal: AbortSignal.timeout(timeoutMs)
           }
         );
-        const geminiAttempt = await fetchGeminiWithRetry(geminiRequest, { timeoutMs: 12000, budgetMs: 15000, maxAttempts: 2 });
+        const geminiBudget = Math.min(15000, Math.max(0, remainingGenerationMs() - 1200));
+        if (geminiBudget < 2000) throw Object.assign(new Error("Se agotó el presupuesto global antes del respaldo Gemini."), { name: "TimeoutError" });
+        const geminiAttempt = await fetchGeminiWithRetry(geminiRequest, { timeoutMs: Math.min(12000, geminiBudget - 1000), budgetMs: geminiBudget, maxAttempts: 2 });
         geminiResponse = geminiAttempt.response;
         var geminiDeferredRetryAfterSeconds = geminiAttempt.deferredRetryAfterSeconds;
       } catch (error) {
@@ -421,6 +436,11 @@ Return no other keys and no markdown.`;
       for (const repairProvider of repairOrder) {
         if (repairedText) break;
         try {
+          const repairTimeout = boundedGenerationTimeout(8000, 900);
+          if (!repairTimeout) {
+            repairErrors.push("Presupuesto global agotado antes de la reparación.");
+            break;
+          }
           if (repairProvider === "Groq" && groqKey) {
             const repairResponse = await fetch("https://api.groq.com/openai/v1/chat/completions", {
               method: "POST",
@@ -432,24 +452,24 @@ Return no other keys and no markdown.`;
                 temperature: 0.25,
                 max_completion_tokens: 7000
               }),
-              signal: AbortSignal.timeout(12000)
+              signal: AbortSignal.timeout(repairTimeout)
             });
             const repairRaw = await repairResponse.text();
             let repairBody = {};
             try { repairBody = JSON.parse(repairRaw); } catch {}
-            if (!repairResponse.ok) throw new Error("Groq HTTP " + repairResponse.status + ": " + String(repairBody?.error?.message || "").replace(/[\\r\\n\\t]+/g, " ").slice(0, 160));
+            if (!repairResponse.ok) throw new Error("Groq HTTP " + repairResponse.status + ": " + String(repairBody?.error?.message || "").replaceAll("\r", " ").replaceAll("\n", " ").replaceAll("\t", " ").slice(0, 160));
             repairedText = repairBody.choices?.[0]?.message?.content || "";
           } else if (repairProvider === "Gemini" && process.env.GEMINI_API_KEY) {
             const repairResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent", {
               method: "POST",
               headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
               body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: repairPrompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.25, maxOutputTokens: 7000 } }),
-              signal: AbortSignal.timeout(12000)
+              signal: AbortSignal.timeout(repairTimeout)
             });
             const repairRaw = await repairResponse.text();
             let repairBody = {};
             try { repairBody = JSON.parse(repairRaw); } catch {}
-            if (!repairResponse.ok) throw new Error("Gemini HTTP " + repairResponse.status + ": " + String(repairBody?.error?.message || "").replace(/[\\r\\n\\t]+/g, " ").slice(0, 160));
+            if (!repairResponse.ok) throw new Error("Gemini HTTP " + repairResponse.status + ": " + String(repairBody?.error?.message || "").replaceAll("\r", " ").replaceAll("\n", " ").replaceAll("\t", " ").slice(0, 160));
             repairedText = repairBody.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("") || "";
           }
           if (!repairedText) throw new Error("El proveedor no devolvió el storyboard reparado.");
@@ -484,8 +504,17 @@ Return no other keys and no markdown.`;
       console.info("[JAI][Storyboard] Reparación completada:", storyboardCheck.seconds, "s");
     }
 
+    const editorialGate = assessEditorialProduction({ topic, plan });
+    plan.production_readiness = { ready: editorialGate.ready, issues: editorialGate.issues, script_word_count: editorialGate.script_word_count, topic_terms_matched: editorialGate.topic_terms_matched };
+    if (!editorialGate.ready) {
+      plan.editorial_warnings = [...(Array.isArray(plan.editorial_warnings) ? plan.editorial_warnings : []), ...editorialGate.issues.map(reason => ({ claim: "Calidad editorial insuficiente", reason }))];
+      console.warn("[JAI][EditorialGate] El plan no puede pasar a producción:", editorialGate.issues);
+    }
+
     const validSourceIds = new Set(researchSources.map(source => source.id));
-    plan.research_sources = researchSources;
+    const modelSelectedSourceIds = new Set((Array.isArray(plan.research_sources) ? plan.research_sources : [])
+      .map(source => typeof source === "string" ? source : source?.id)
+      .filter(id => typeof id === "string" && validSourceIds.has(id)));
     const auditStopWords = new Set(["cuando","porque","sobre","durante","entre","despues","proceso","afirmacion","conocimiento","general","temperatura","molecular","cambio","forma"]);
     if (Array.isArray(plan.fact_audit)) plan.fact_audit = plan.fact_audit.map(item => {
       const claimTokens = String(item.claim || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").match(/[a-z]{5,}/g) || [];
@@ -504,6 +533,29 @@ Return no other keys and no markdown.`;
     });
     // Las afirmaciones sin cita específica no son automáticamente falsas.
     // Se muestran como pendientes de documentación, pero no se bloquea el plan por coincidencias léxicas.
+    const factAuditSourceIds = new Set((Array.isArray(plan.fact_audit) ? plan.fact_audit : []).flatMap(item => Array.isArray(item.source_ids) ? item.source_ids : []));
+    const researchBriefText = JSON.stringify(plan.research_brief || "");
+    for (const match of researchBriefText.matchAll(/\[S[1-6]\]/g)) modelSelectedSourceIds.add(match[0].slice(1, -1));
+    for (const id of factAuditSourceIds) modelSelectedSourceIds.add(id);
+    plan.research_sources = researchSources.filter(source => modelSelectedSourceIds.has(source.id));
+    // Re-evaluate after source IDs have been resolved against actual OpenAlex
+    // results. Model-invented IDs and unselected search results cannot satisfy
+    // the production research gate.
+    const verifiedEditorialGate = assessEditorialProduction({ topic, plan });
+    plan.production_readiness = {
+      ready: verifiedEditorialGate.ready,
+      issues: verifiedEditorialGate.issues,
+      script_word_count: verifiedEditorialGate.script_word_count,
+      topic_terms_matched: verifiedEditorialGate.topic_terms_matched,
+      research_brief_count: verifiedEditorialGate.research_brief_count,
+      fact_audit_count: verifiedEditorialGate.fact_audit_count,
+      source_count: verifiedEditorialGate.source_count,
+      cited_source_count: verifiedEditorialGate.cited_source_count
+    };
+    if (!verifiedEditorialGate.ready) {
+      const prior = Array.isArray(plan.editorial_warnings) ? plan.editorial_warnings : [];
+      plan.editorial_warnings = [...prior, ...verifiedEditorialGate.issues.map(reason => ({ claim: "Preparación editorial y de investigación insuficiente", reason }))];
+    }
     const unverifiedClaimWarnings = (Array.isArray(plan.fact_audit) ? plan.fact_audit : [])
       .filter(item => item.status === "no verificada")
       .map(item => ({ claim: item.claim, reason: "No se vinculó una fuente académica recuperada; requiere revisión antes de publicar como dato especializado." }));

@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { buildLocalEditorialPlan } from "../api/local-editorial-fallback.js";
 const plan = buildLocalEditorialPlan({ topic: "Historia de la imprenta", duration: "30–45 segundos", format_mode: "serie-viral", cta_goal: "save" });
 assert.equal(plan.fallback_mode, true);
+assert.equal(plan.production_readiness.ready, false);
+assert.ok(plan.production_readiness.issues.length > 0);
 assert.equal(plan.provider, "Editor local determinista (sin IA)");
 assert.equal(plan.story.length, 4);
 assert.equal(plan.retention_map.length, 12);
