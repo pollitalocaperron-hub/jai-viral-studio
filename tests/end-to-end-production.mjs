@@ -562,6 +562,12 @@ try {
     // El enlace de descarga revoca su URL temporal después de leer el Blob; Chromium
     // puede notificar ERR_ABORTED aunque la exportación y la lectura hayan terminado.
     if (request.url().startsWith("blob:") && failure === "net::ERR_ABORTED") return;
+    // During the explicit stale-remote-recovery scenario, checkpoint PUTs are
+    // intentionally held behind remoteCheckpointWriteGate and then cancelled by
+    // page.reload(). That abort is the test's controlled reload boundary, not an
+    // application network failure. Do not suppress aborts outside that exact window.
+    if (holdRemoteCheckpointWrites && /\/api\/productions\/[^/]+\/checkpoint(?:\?|$)/.test(request.url()) &&
+        failure === "net::ERR_ABORTED") return;
     errors.push("requestfailed: " + request.url() + " :: " + failure);
   });
   await page.goto("http://127.0.0.1:4174/?jaiRemoteRecovery=1", { waitUntil: "domcontentloaded" });
